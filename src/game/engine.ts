@@ -6,6 +6,8 @@ import {
   MAP_ORDER,
   MAPS,
   MERIDIAN_NODES,
+  MOB_PACK_MAX,
+  MOB_PACK_MIN,
   MOUNT_BLESSING_MAX,
   MOUNTS,
   QINGGONG,
@@ -31,9 +33,14 @@ import {
   totalMeridian,
 } from './formulas'
 import { makeItem, rollRarity, sectWeaponName, strongerThanEquipped } from './loot'
+import { claimQuest, questViews, titleBadge } from './quests'
+import { drawWorld } from './render'
 import { writeSave } from './save'
 import type {
   Afterimage,
+  AmbientMote,
+  BrushPop,
+  CombatLog,
   DerivedStats,
   Enemy,
   FloatText,
@@ -42,11 +49,15 @@ import type {
   LootDrop,
   MapId,
   MeridianId,
+  MountTrail,
   Particle,
   PersistState,
   Projectile,
+  SkillFx,
+  SkillFxKind,
   SlotId,
   Telegraph,
+  WorldProp,
 } from './types'
 
 interface InputState {
@@ -56,6 +67,19 @@ interface InputState {
   skill: number
   qinggong: boolean
   potion: boolean
+  mpPotion: boolean
+}
+
+function hash(n: number): number {
+  const x = Math.sin(n * 127.1) * 43758.5453
+  return x - Math.floor(x)
+}
+
+function spriteForName(name: string, boss: boolean): Enemy['sprite'] {
+  if (boss) return 'boss'
+  if (/蛇|蠍|蛟|蝠/.test(name)) return 'serpent'
+  if (/傀|衛/.test(name)) return 'golem'
+  return 'bandit'
 }
 
 export class GameEngine {
@@ -73,10 +97,13 @@ export class GameEngine {
   savedAt = 0
   dead = false
   reviveTimer = 0
+  time = 0
+  hitStop = 0
 
   px = WORLD_W / 2
   py = WORLD_H / 2
   facing = 0
+  faceRight = true
   vx = 0
   vy = 0
   z = 0
@@ -100,7 +127,7 @@ export class GameEngine {
   meditating = false
   wave = 1
   spawnTimer = 0
-  bossTimer = 28
+  bossTimer = 22
   nextId = 1
 
   enemies: Enemy[] = []
@@ -110,8 +137,22 @@ export class GameEngine {
   projectiles: Projectile[] = []
   telegraphs: Telegraph[] = []
   afterimages: Afterimage[] = []
+  skillFx: SkillFx[] = []
+  brushPops: BrushPop[] = []
+  props: WorldProp[] = []
+  ambient: AmbientMote[] = []
+  mountTrails: MountTrail[] = []
+  logs: CombatLog[] = []
 
-  input: InputState = { mx: 0, my: 0, attack: false, skill: -1, qinggong: false, potion: false }
+  input: InputState = {
+    mx: 0,
+    my: 0,
+    attack: false,
+    skill: -1,
+    qinggong: false,
+    potion: false,
+    mpPotion: false,
+  }
   joyX = 0
   joyY = 0
   keys = new Set<string>()
@@ -135,7 +176,9 @@ export class GameEngine {
     this.save.hp = clamp(this.save.hp, 1, this.stats.maxHp)
     this.save.mp = clamp(this.save.mp, 0, this.stats.maxMp)
     this.stamina = QINGGONG[this.save.qinggongTier]!.stamina
+    this.buildProps()
     this.spawnWave(true)
+    this.pushLog(`踏入${MAPS[this.save.mapId].name}，江湖路遠。`, 'info')
   }
 
   start(): void {
@@ -196,6 +239,10 @@ export class GameEngine {
 
   pressPotion(): void {
     this.input.potion = true
+  }
+
+  pressMpPotion(): void {
+    this.input.mpPotion = true
   }
 
   setPointerWorld(x: number, y: number): void {
@@ -259,12 +306,26 @@ export class GameEngine {
     this.loot = []
     this.telegraphs = []
     this.projectiles = []
+    this.skillFx = []
     this.wave = 1
-    this.bossTimer = 40
+    this.bossTimer = 28
+    this.buildProps()
     this.spawnWave(true)
     this.note(`抵達${MAPS[id].name}`)
     this.persist()
     this.audio.ui()
+  }
+
+  claimQuestReward(id: string): void {
+    const def = claimQuest(this.save, id, this.save.bestCombo ?? 0)
+    if (!def) {
+      this.note('任務尚未完成或已領取')
+      return
+    }
+    this.note(`領取任務獎勵：${def.title}`)
+    this.pushLog(`任務完成：${def.title}，獲得${def.gold}銅幣`, 'quest')
+    this.audio.success()
+    this.persist()
   }
 
   equipItem(id: string): void {
@@ -483,10 +544,13 @@ export class GameEngine {
     const qg = QINGGONG[this.save.qinggongTier]!
     const mount = MOUNTS[this.save.mountTier]!
     const tier = comboTier(this.combo)
+    const boss = this.enemies.find((e) => e.alive && e.boss)
     return {
       name: this.save.name,
+      sect: this.save.sect,
       sectName: sect.name,
       sectColor: sect.color,
+      titleBadge: titleBadge(this.save),
       level: this.save.level,
       exp: this.save.exp,
       expNeed: expNeed(this.save.level),
@@ -500,6 +564,7 @@ export class GameEngine {
       stones: this.save.stones,
       pills: this.save.pills,
       potions: this.save.potions,
+      mpPotions: this.save.mpPotions ?? 0,
       power: this.stats.power,
       atk: this.stats.atk,
       def: this.stats.def,
@@ -543,10 +608,20 @@ export class GameEngine {
       kills: this.save.kills,
       bosses: this.save.bosses,
       wave: this.wave,
-      bossAlive: this.enemies.some((e) => e.alive && e.boss),
+      bossAlive: !!boss,
       toast: this.toastLife > 0 ? this.toast : '',
       dead: this.dead,
       savedAt: this.savedAt,
+      px: this.px,
+      py: this.py,
+      worldW: WORLD_W,
+      worldH: WORLD_H,
+      bossName: boss?.name ?? '',
+      bossHp: boss?.hp ?? 0,
+      bossMaxHp: boss?.maxHp ?? 1,
+      logs: this.logs.slice(-18),
+      quests: questViews(this.save, this.save.bestCombo ?? 0),
+      minimap: this.enemies.filter((e) => e.alive).map((e) => ({ x: e.x, y: e.y, boss: e.boss })),
     }
   }
 
@@ -563,17 +638,37 @@ export class GameEngine {
     this.toastLife = 2.4
   }
 
+  private pushLog(text: string, tone: CombatLog['tone']): void {
+    this.logs.push({ id: this.nextId++, text, tone })
+    if (this.logs.length > 40) this.logs.splice(0, this.logs.length - 40)
+  }
+
   private emitHud(): void {
     this.onHud?.(this.snapshot())
   }
 
   private update(dt: number): void {
+    this.time += dt
     this.save.playTime += dt
     this.toastLife = Math.max(0, this.toastLife - dt)
     this.saveTimer += dt
     if (this.saveTimer > 5) {
       this.saveTimer = 0
       this.persist()
+    }
+
+    this.updateAmbient(dt)
+
+    if (this.hitStop > 0) {
+      this.hitStop -= dt
+      this.shake = Math.max(0, this.shake - dt * 8)
+      this.updateFx(dt * 0.25)
+      this.accHud += dt
+      if (this.accHud > 0.08) {
+        this.accHud = 0
+        this.emitHud()
+      }
+      return
     }
 
     if (this.dead) {
@@ -606,6 +701,7 @@ export class GameEngine {
     this.input.skill = -1
     this.input.qinggong = false
     this.input.potion = false
+    this.input.mpPotion = false
 
     this.accHud += dt
     if (this.accHud > 0.08) {
@@ -653,6 +749,7 @@ export class GameEngine {
     if (this.save.hp < this.stats.maxHp) this.save.hp = clamp(this.save.hp + dt * 1.6, 0, this.stats.maxHp)
 
     if (this.input.potion) this.usePotion()
+    if (this.input.mpPotion) this.useMpPotion()
 
     if (this.qgTime > 0) {
       this.qgTime -= dt
@@ -665,12 +762,13 @@ export class GameEngine {
         y: this.py,
         z: this.z,
         facing: this.facing,
+        faceRight: this.faceRight,
         life: 0.28,
-        color: SECTS[this.save.sect].color,
+        color: this.save.qinggongTier >= 2 ? '#f0d9a0' : '#7fe7ff',
       })
       this.clampPlayer()
       if (this.qgTime <= 0) this.z = 0
-      this.updateCamera()
+      this.updateCamera(dt)
       return
     }
 
@@ -699,12 +797,22 @@ export class GameEngine {
     }
     if (this.moving) {
       this.facing = Math.atan2(my, mx)
+      if (Math.abs(mx) > 0.08) this.faceRight = mx > 0
       const spd = this.stats.spd * (this.save.mounted ? 1 : 0.92)
       this.px += mx * spd * dt
       this.py += my * spd * dt
+      if (this.save.mounted) {
+        this.mountTrails.push({
+          x: this.px - mx * 18,
+          y: this.py + 6,
+          life: 0.38,
+          color: this.save.mountTier >= 3 ? '#ffd36a' : '#ff8ad4',
+          size: this.save.mountTier >= 3 ? 10 : 7,
+        })
+      }
     }
     this.clampPlayer()
-    this.updateCamera()
+    this.updateCamera(dt)
   }
 
   private tryQinggong(dirX?: number, dirY?: number): void {
@@ -727,9 +835,11 @@ export class GameEngine {
     this.qgDy = (dy * qg.dist) / this.qgDur
     this.iframe = qg.iframe
     this.facing = Math.atan2(dy, dx)
+    if (Math.abs(dx) > 0.08) this.faceRight = dx > 0
     this.note(`施展輕功：${qg.name}`)
     this.audio.qinggong()
-    this.burst(this.px, this.py, SECTS[this.save.sect].accent, 10)
+    this.burst(this.px, this.py, this.save.qinggongTier >= 2 ? '#f0d9a0' : '#7fe7ff', 12)
+    this.spawnFx('shield', this.px, this.py - 20, 180, 0.32, 0)
   }
 
   private tryAttack(): void {
@@ -742,6 +852,7 @@ export class GameEngine {
     const mul = 1 + this.comboStep * 0.18
     this.audio.slash()
     this.slashFx(reach, sect.color)
+    this.spawnFx('blade', this.px + Math.cos(this.facing) * 36, this.py - 28 + Math.sin(this.facing) * 18, 200, 0.28, this.facing)
     for (const e of this.enemies) {
       if (!e.alive) continue
       if (dist(e.x, e.y, this.px, this.py) <= reach + e.radius) {
@@ -766,10 +877,12 @@ export class GameEngine {
     this.audio.skill()
     this.attackAnim = 0.28
     const dmgMul = skill.mul
+    this.popBrush(this.px, this.py - 70, '「攻」', '#ffe7a0')
 
     if (skill.shape === 'dash') {
       this.tryQinggong(Math.cos(this.facing), Math.sin(this.facing))
       this.hitArc(skill.radius, dmgMul, 1.4)
+      this.spawnFx('blade', this.px, this.py - 24, 260, 0.38, this.facing)
     } else if (skill.shape === 'line') {
       this.projectiles.push({
         x: this.px,
@@ -784,6 +897,7 @@ export class GameEngine {
         slow: this.save.sect === 'hanshuang' ? 1.4 : 0,
       })
       this.burst(this.px, this.py, skill.color, 12)
+      this.spawnFx(this.save.sect === 'hanshuang' ? 'ice' : 'blade', this.px + Math.cos(this.facing) * 50, this.py - 20, 240, 0.4, this.facing)
     } else if (skill.shape === 'blink') {
       const target = this.nearestEnemy(skill.radius + 40)
       if (target) {
@@ -794,19 +908,26 @@ export class GameEngine {
       }
       this.hitArc(90, dmgMul * 0.7, Math.PI)
       this.burst(this.px, this.py, skill.color, 16)
+      this.spawnFx('blade', this.px, this.py - 20, 280, 0.36, this.facing + 0.6)
     } else if (skill.shape === 'cone') {
       this.hitArc(skill.radius, dmgMul, 0.9)
       this.burst(this.px + Math.cos(this.facing) * 50, this.py + Math.sin(this.facing) * 50, skill.color, 18)
+      this.spawnFx('fire', this.px + Math.cos(this.facing) * 40, this.py - 10, 300, 0.42, this.facing)
     } else if (skill.shape === 'nova' || skill.shape === 'rain') {
       this.hitArc(skill.radius, dmgMul, Math.PI)
       this.ring(this.px, this.py, skill.radius, skill.color)
+      const kind: SkillFxKind =
+        this.save.sect === 'hanshuang' ? 'ice' : this.save.sect === 'xuanyang' ? 'fire' : skill.shape === 'rain' ? 'seal' : 'ice'
+      this.spawnFx(kind, this.px, this.py - 8, skill.shape === 'rain' ? 400 : 320, 0.55, 0)
+      this.spawnFx('seal', this.px, this.py, 360, 0.6, 0)
       if (this.save.sect === 'hanshuang') {
         for (const e of this.enemies) {
           if (e.alive && dist(e.x, e.y, this.px, this.py) < skill.radius + e.radius) e.slow = 1.8
         }
       }
     }
-    this.shake = Math.max(this.shake, 4)
+    this.shake = Math.max(this.shake, 5)
+    this.hitStop = Math.max(this.hitStop, 0.045)
   }
 
   private hitArc(radius: number, mul: number, half: number): void {
@@ -828,22 +949,27 @@ export class GameEngine {
     let dmg = Math.max(1, this.stats.atk * mul * rand(0.9, 1.12) - e.def * 0.45)
     if (crit) dmg *= 1.85
     e.hp -= dmg
-    e.hitFlash = 0.12
+    e.hitFlash = 0.14
     const ang = Math.atan2(e.y - this.py, e.x - this.px)
-    e.x += Math.cos(ang) * (e.boss ? 4 : 10)
-    e.y += Math.sin(ang) * (e.boss ? 4 : 10)
+    e.x += Math.cos(ang) * (e.boss ? 5 : 14)
+    e.y += Math.sin(ang) * (e.boss ? 5 : 14)
     this.floats.push({
       x: e.x,
-      y: e.y - 24,
-      vy: -36,
-      life: 0.7,
-      text: `${crit ? '會心 ' : ''}${Math.floor(dmg)}`,
-      color: crit ? '#ffd36a' : '#fff4d8',
-      size: crit ? 20 : 15,
+      y: e.y - 36,
+      vy: crit ? -48 : -36,
+      life: crit ? 0.9 : 0.7,
+      text: `${Math.floor(dmg)}`,
+      color: crit ? '#ffcf4a' : '#fff8ee',
+      size: crit ? 26 : 15,
+      crit,
     })
-    this.burst(e.x, e.y, crit ? '#ffd36a' : '#f2e2c4', crit ? 10 : 5)
-    if (crit) this.audio.crit()
-    else this.audio.hit()
+    this.burst(e.x, e.y, crit ? '#ffd36a' : '#f2e2c4', crit ? 12 : 5)
+    if (crit) {
+      this.audio.crit()
+      this.popBrush(e.x, e.y - 58, Math.random() < 0.5 ? '「暴」' : '「斬」', '#ffb347')
+      this.hitStop = Math.max(this.hitStop, 0.05)
+      this.shake = Math.max(this.shake, 6)
+    } else this.audio.hit()
     if (e.hp <= 0) this.killEnemy(e)
   }
 
@@ -853,12 +979,15 @@ export class GameEngine {
     this.save.kills += 1
     this.combo += 1
     this.comboTimer = COMBO_WINDOW
+    this.save.bestCombo = Math.max(this.save.bestCombo ?? 0, this.combo)
     const prevTier = comboTier(this.combo - 1)
     const nowTier = comboTier(this.combo)
     if (nowTier > prevTier) {
       this.note(`${COMBO_TIERS[nowTier]!.label}！攻擊、會心、經驗提升`)
       this.audio.combo()
       this.shake = 7
+      this.popBrush(this.px, this.py - 90, '「斬」', '#ffd27a')
+      this.hitStop = Math.max(this.hitStop, 0.055)
     }
     const exp = Math.floor((e.boss ? 48 : 10) * (1 + this.save.level * 0.08) * (1 + this.stats.comboExp))
     this.gainExp(exp)
@@ -867,11 +996,14 @@ export class GameEngine {
     this.save.xiuwei += e.boss ? 6 : Math.random() < 0.25 ? 1 : 0
     this.dropLoot(e)
     this.burst(e.x, e.y, e.accent, e.boss ? 28 : 10)
+    this.popBrush(e.x, e.y - 40, '「破」', '#f0d9a0')
     if (e.boss) {
       this.save.bosses += 1
       this.note(`${e.name} 伏誅！寶光沖天`)
+      this.pushLog(`${e.name} 伏誅，寶光沖天`, 'combat')
       this.audio.loot()
       this.bossTimer = 70
+      this.spawnFx('fire', e.x, e.y - 20, 420, 0.7, 0)
     }
   }
 
@@ -941,6 +1073,7 @@ export class GameEngine {
       }
       this.save.inventory.push(drop.item)
       this.note(`拾取 ${drop.item.name}`)
+      this.pushLog(`拾取 ${drop.item.name}`, 'loot')
     } else if (drop.kind === 'stone') {
       this.save.stones += drop.amount
       this.note(`拾取強化石 ×${drop.amount}`)
@@ -991,6 +1124,27 @@ export class GameEngine {
     this.audio.success()
   }
 
+  private useMpPotion(): void {
+    const n = this.save.mpPotions ?? 0
+    if (n <= 0) {
+      this.note('凝神散已用盡')
+      return
+    }
+    if (this.save.mp >= this.stats.maxMp) return
+    this.save.mpPotions = n - 1
+    this.save.mp = clamp(this.save.mp + this.stats.maxMp * 0.45, 0, this.stats.maxMp)
+    this.floats.push({
+      x: this.px,
+      y: this.py - 30,
+      vy: -24,
+      life: 0.7,
+      text: '凝神',
+      color: '#8fd4ff',
+      size: 16,
+    })
+    this.audio.success()
+  }
+
   private updateAuto(dt: number): void {
     if (!this.autoBattle || this.dead) return
     const danger = this.telegraphs.find((t) => dist(t.x, t.y, this.px, this.py) < t.radius + 10)
@@ -1012,6 +1166,7 @@ export class GameEngine {
     } else if (enemy) {
       const d = dist(enemy.x, enemy.y, this.px, this.py)
       this.facing = Math.atan2(enemy.y - this.py, enemy.x - this.px)
+      if (Math.abs(enemy.x - this.px) > 4) this.faceRight = enemy.x >= this.px
       if (d > 54) this.pointerTarget = { x: enemy.x, y: enemy.y }
       else {
         this.pointerTarget = null
@@ -1040,8 +1195,12 @@ export class GameEngine {
       const d = dist(e.x, e.y, this.px, this.py)
       const spd = e.spd * (e.slow > 0 ? 0.45 : 1)
       if (d > e.radius + 28) {
-        e.x += ((this.px - e.x) / d) * spd * dt
-        e.y += ((this.py - e.y) / d) * spd * dt
+        const dx = (this.px - e.x) / d
+        const dy = (this.py - e.y) / d
+        e.x += dx * spd * dt
+        e.y += dy * spd * dt
+        e.facing = Math.atan2(dy, dx)
+        if (Math.abs(dx) > 0.05) e.faceRight = dx > 0
       } else if (e.attackCd <= 0) {
         e.attackCd = e.boss ? 1.15 : 1.35
         this.hurtPlayer(e.atk, e.x, e.y)
@@ -1134,6 +1293,7 @@ export class GameEngine {
       if (t.life <= 0) {
         this.ring(t.x, t.y, t.radius, '#ff5a4a')
         this.burst(t.x, t.y, '#ff7a4a', 16)
+        this.spawnFx('fire', t.x, t.y - 10, 280, 0.4, 0)
         if (dist(t.x, t.y, this.px, this.py) < t.radius && this.iframe <= 0) {
           this.hurtPlayer(t.damage, t.x, t.y)
         }
@@ -1167,17 +1327,27 @@ export class GameEngine {
     this.floats = this.floats.filter((f) => f.life > 0)
     for (const a of this.afterimages) a.life -= dt
     this.afterimages = this.afterimages.filter((a) => a.life > 0).slice(-18)
+    for (const fx of this.skillFx) fx.life -= dt
+    this.skillFx = this.skillFx.filter((fx) => fx.life > 0).slice(-24)
+    for (const b of this.brushPops) b.life -= dt
+    this.brushPops = this.brushPops.filter((b) => b.life > 0).slice(-12)
+    for (const t of this.mountTrails) t.life -= dt
+    this.mountTrails = this.mountTrails.filter((t) => t.life > 0).slice(-40)
+  }
+
+  private packTarget(): number {
+    return clamp(MOB_PACK_MIN + Math.min(8, this.wave), MOB_PACK_MIN, MOB_PACK_MAX)
   }
 
   private updateSpawn(dt: number): void {
     this.spawnTimer -= dt
     this.bossTimer -= dt
-    const alive = this.enemies.filter((e) => e.alive).length
-    if (alive < 7 && this.spawnTimer <= 0) {
+    const mobs = this.enemies.filter((e) => e.alive && !e.boss).length
+    if (mobs < this.packTarget() && this.spawnTimer <= 0) {
       this.spawnEnemy(false)
-      this.spawnTimer = 0.55
+      this.spawnTimer = 0.28
     }
-    if (alive === 0) {
+    if (mobs === 0) {
       this.wave += 1
       this.spawnWave(false)
     }
@@ -1190,21 +1360,22 @@ export class GameEngine {
   }
 
   private spawnWave(initial: boolean): void {
-    const n = initial ? 8 : 6 + Math.min(6, this.wave)
+    const n = initial ? this.packTarget() : Math.max(8, this.packTarget() - 4)
     for (let i = 0; i < n; i++) this.spawnEnemy(false)
   }
 
   private spawnEnemy(boss: boolean): void {
     const map = MAPS[this.save.mapId]
     const ang = rand(0, Math.PI * 2)
-    const rad = boss ? 280 : rand(180, 420)
+    const rad = boss ? 280 : rand(140, 380)
     const x = clamp(this.px + Math.cos(ang) * rad, 40, WORLD_W - 40)
     const y = clamp(this.py + Math.sin(ang) * rad, 40, WORLD_H - 40)
     const lv = this.save.level + MAP_ORDER.indexOf(this.save.mapId) * 2
     const hp = (boss ? 220 : 36) + lv * (boss ? 38 : 10)
+    const name = boss ? map.boss : pick(map.enemies)
     this.enemies.push({
       id: this.nextId++,
-      name: boss ? map.boss : pick(map.enemies),
+      name,
       x,
       y,
       hp,
@@ -1221,6 +1392,9 @@ export class GameEngine {
       hitFlash: 0,
       slow: 0,
       alive: true,
+      facing: Math.PI,
+      faceRight: false,
+      sprite: spriteForName(name, boss),
     })
   }
 
@@ -1281,9 +1455,12 @@ export class GameEngine {
     this.py = clamp(this.py, 24, WORLD_H - 24)
   }
 
-  private updateCamera(): void {
-    this.camX = clamp(this.px - this.viewW / 2, 0, Math.max(0, WORLD_W - this.viewW))
-    this.camY = clamp(this.py - this.viewH / 2, 0, Math.max(0, WORLD_H - this.viewH))
+  private updateCamera(dt: number): void {
+    const tx = clamp(this.px - this.viewW / 2, 0, Math.max(0, WORLD_W - this.viewW))
+    const ty = clamp(this.py - this.viewH / 2, 0, Math.max(0, WORLD_H - this.viewH))
+    const k = 1 - Math.exp(-dt * 7.5)
+    this.camX += (tx - this.camX) * k
+    this.camY += (ty - this.camY) * k
   }
 
   private slashFx(reach: number, color: string): void {
@@ -1341,393 +1518,77 @@ export class GameEngine {
     }
   }
 
-  draw(): void {
-    drawWorld(this)
-  }
-}
-
-export function drawWorld(g: GameEngine): void {
-  const ctx = g.ctx
-  const map = MAPS[g.save.mapId]
-  ctx.save()
-  const shakeX = g.shake ? rand(-g.shake, g.shake) : 0
-  const shakeY = g.shake ? rand(-g.shake, g.shake) : 0
-  ctx.translate(-g.camX + shakeX, -g.camY + shakeY)
-
-  const grd = ctx.createLinearGradient(0, 0, 0, WORLD_H)
-  grd.addColorStop(0, map.ground[0])
-  grd.addColorStop(1, map.ground[1])
-  ctx.fillStyle = grd
-  ctx.fillRect(g.camX - 20, g.camY - 20, g.viewW + 40, g.viewH + 40)
-
-  drawGroundPattern(g)
-  drawDecor(g)
-
-  for (const t of g.telegraphs) {
-    const p = 1 - t.life / t.max
-    ctx.beginPath()
-    ctx.fillStyle = `rgba(220, 40, 40, ${0.18 + p * 0.28})`
-    ctx.strokeStyle = `rgba(255, 90, 70, ${0.55 + p * 0.4})`
-    ctx.lineWidth = 3
-    ctx.ellipse(t.x, t.y, t.radius, t.radius * 0.72, 0, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.stroke()
-    ctx.beginPath()
-    ctx.strokeStyle = 'rgba(255, 220, 160, 0.85)'
-    ctx.ellipse(t.x, t.y, t.radius * p, t.radius * 0.72 * p, 0, 0, Math.PI * 2)
-    ctx.stroke()
-  }
-
-  for (const d of g.loot) drawLoot(ctx, d)
-
-  type DrawItem = { y: number; draw: () => void }
-  const list: DrawItem[] = []
-  for (const e of g.enemies) {
-    if (!e.alive) continue
-    list.push({ y: e.y, draw: () => drawEnemy(ctx, e) })
-  }
-  for (const a of g.afterimages) {
-    list.push({
-      y: a.y - 0.1,
-      draw: () => {
-        ctx.globalAlpha = a.life * 2
-        drawHero(ctx, a.x, a.y, a.z, a.facing, g, true)
-        ctx.globalAlpha = 1
-      },
+  private spawnFx(kind: SkillFxKind, x: number, y: number, size: number, life: number, facing: number): void {
+    this.skillFx.push({
+      kind,
+      x,
+      y,
+      facing,
+      life,
+      max: life,
+      size: clamp(size, 180, 420),
+      rot: kind === 'blade' ? facing - 0.4 : 0,
+      spin: kind === 'blade' ? 1.8 : kind === 'seal' ? 0.8 : 0.35,
     })
   }
-  list.push({ y: g.py, draw: () => drawHero(ctx, g.px, g.py, g.z, g.facing, g, false) })
-  list.sort((a, b) => a.y - b.y)
-  for (const it of list) it.draw()
 
-  for (const p of g.projectiles) {
-    ctx.fillStyle = p.color
-    ctx.beginPath()
-    ctx.arc(p.x, p.y - 10, p.radius * 0.45, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.strokeStyle = '#fff'
-    ctx.globalAlpha = 0.5
-    ctx.beginPath()
-    ctx.moveTo(p.x, p.y - 10)
-    ctx.lineTo(p.x - p.vx * 0.04, p.y - 10 - p.vy * 0.04)
-    ctx.stroke()
-    ctx.globalAlpha = 1
+  private popBrush(x: number, y: number, text: string, color: string): void {
+    this.brushPops.push({ x, y, text, life: 0.7, max: 0.7, color })
   }
 
-  for (const p of g.particles) {
-    ctx.globalAlpha = clamp(p.life / p.max, 0, 1)
-    ctx.fillStyle = p.color
-    ctx.beginPath()
-    ctx.arc(p.x, p.y - p.z, p.size, 0, Math.PI * 2)
-    ctx.fill()
-  }
-  ctx.globalAlpha = 1
-
-  for (const f of g.floats) {
-    ctx.globalAlpha = clamp(f.life * 1.6, 0, 1)
-    ctx.fillStyle = f.color
-    ctx.font = `700 ${f.size}px "Noto Sans TC", sans-serif`
-    ctx.textAlign = 'center'
-    ctx.strokeStyle = 'rgba(0,0,0,0.55)'
-    ctx.lineWidth = 3
-    ctx.strokeText(f.text, f.x, f.y)
-    ctx.fillText(f.text, f.x, f.y)
-  }
-  ctx.globalAlpha = 1
-
-  ctx.restore()
-
-  const fog = ctx.createRadialGradient(
-    g.viewW / 2,
-    g.viewH / 2,
-    g.viewH * 0.2,
-    g.viewW / 2,
-    g.viewH / 2,
-    g.viewH * 0.75,
-  )
-  fog.addColorStop(0, 'rgba(0,0,0,0)')
-  fog.addColorStop(1, 'rgba(0,0,0,0.38)')
-  ctx.fillStyle = fog
-  ctx.fillRect(0, 0, g.viewW, g.viewH)
-  ctx.fillStyle = map.fog
-  ctx.fillRect(0, 0, g.viewW, g.viewH)
-
-  if (g.hitFlash > 0) {
-    ctx.fillStyle = `rgba(180, 20, 20, ${g.hitFlash * 1.4})`
-    ctx.fillRect(0, 0, g.viewW, g.viewH)
-  }
-  if (g.dead) {
-    ctx.fillStyle = 'rgba(8, 4, 4, 0.55)'
-    ctx.fillRect(0, 0, g.viewW, g.viewH)
-    ctx.fillStyle = '#f3e2b8'
-    ctx.font = '700 28px "Noto Serif TC", serif'
-    ctx.textAlign = 'center'
-    ctx.fillText('力竭倒地', g.viewW / 2, g.viewH / 2)
-  }
-}
-
-function drawGroundPattern(g: GameEngine): void {
-  const ctx = g.ctx
-  ctx.save()
-  ctx.strokeStyle = 'rgba(255,255,255,0.045)'
-  ctx.lineWidth = 1
-  const step = 64
-  const x0 = Math.floor(g.camX / step) * step
-  const y0 = Math.floor(g.camY / step) * step
-  for (let x = x0; x < g.camX + g.viewW + step; x += step) {
-    ctx.beginPath()
-    ctx.moveTo(x, g.camY)
-    ctx.lineTo(x + 28, g.camY + g.viewH)
-    ctx.stroke()
-  }
-  for (let y = y0; y < g.camY + g.viewH + step; y += step) {
-    ctx.beginPath()
-    ctx.moveTo(g.camX, y)
-    ctx.lineTo(g.camX + g.viewW, y + 18)
-    ctx.stroke()
-  }
-  ctx.restore()
-}
-
-function hash(n: number): number {
-  const x = Math.sin(n * 127.1) * 43758.5453
-  return x - Math.floor(x)
-}
-
-function drawDecor(g: GameEngine): void {
-  const ctx = g.ctx
-  const map = g.save.mapId
-  const x0 = Math.floor(g.camX / 90) - 1
-  const y0 = Math.floor(g.camY / 90) - 1
-  const x1 = Math.ceil((g.camX + g.viewW) / 90) + 1
-  const y1 = Math.ceil((g.camY + g.viewH) / 90) + 1
-  for (let iy = y0; iy <= y1; iy++) {
-    for (let ix = x0; ix <= x1; ix++) {
-      const h = hash(ix * 19.1 + iy * 7.7 + map.length * 13)
-      if (h < 0.55) continue
-      const x = ix * 90 + h * 40
-      const y = iy * 90 + hash(ix + iy * 3) * 40
-      if (map === 'bamboo') {
-        ctx.fillStyle = '#1f5a38'
-        ctx.fillRect(x, y - 46, 5, 50)
-        ctx.fillStyle = '#2f8a52'
-        ctx.beginPath()
-        ctx.ellipse(x + 8, y - 40, 12, 5, -0.6, 0, Math.PI * 2)
-        ctx.fill()
-      } else if (map === 'desert') {
-        ctx.fillStyle = 'rgba(90, 55, 20, 0.28)'
-        ctx.beginPath()
-        ctx.ellipse(x, y, 28, 10, 0, 0, Math.PI * 2)
-        ctx.fill()
-        if (h > 0.82) {
-          ctx.fillStyle = '#6b4a28'
-          ctx.fillRect(x, y - 18, 4, 18)
-        }
-      } else if (map === 'frost') {
-        ctx.fillStyle = 'rgba(220, 240, 255, 0.55)'
-        ctx.beginPath()
-        ctx.moveTo(x, y - 22)
-        ctx.lineTo(x + 10, y)
-        ctx.lineTo(x - 10, y)
-        ctx.fill()
-      } else {
-        ctx.fillStyle = '#4a3048'
-        ctx.fillRect(x - 6, y - 28, 12, 28)
-        ctx.fillStyle = '#c45a4a'
-        ctx.beginPath()
-        ctx.arc(x, y - 32, 4, 0, Math.PI * 2)
-        ctx.fill()
-      }
+  private buildProps(): void {
+    const map = this.save.mapId
+    const props: WorldProp[] = []
+    const count = 18
+    for (let i = 0; i < count; i++) {
+      const hx = hash(i * 17.3 + map.length * 9)
+      const hy = hash(i * 11.1 + 4.7 + map.charCodeAt(0))
+      const x = 120 + hx * (WORLD_W - 240)
+      const y = 140 + hy * (WORLD_H - 260)
+      let kind: WorldProp['kind'] = 'pillar'
+      if (map === 'bamboo') kind = i % 3 === 0 ? 'lantern' : i % 2 === 0 ? 'tree' : 'pillar'
+      else if (map === 'desert') kind = i % 3 === 0 ? 'tree' : 'pillar'
+      else if (map === 'frost') kind = i % 2 === 0 ? 'tree' : 'pillar'
+      else kind = i % 2 === 0 ? 'lantern' : 'pillar'
+      props.push({ kind, x, y, scale: 0.72 + hash(i * 3.3) * 0.28 })
     }
+    this.props = props
   }
-}
 
-function drawLoot(ctx: CanvasRenderingContext2D, d: LootDrop): void {
-  const colors: Record<string, string> = {
-    white: '#d9d3c5',
-    green: '#6dcc7a',
-    blue: '#5aa7ff',
-    purple: '#c084fc',
-    orange: '#ffb347',
-    red: '#ff5d5d',
-  }
-  const c = colors[d.rarity] ?? '#fff'
-  const beam = ctx.createLinearGradient(d.x, d.y - 70, d.x, d.y)
-  beam.addColorStop(0, 'rgba(255,255,255,0)')
-  beam.addColorStop(1, c)
-  ctx.globalAlpha = 0.55
-  ctx.fillStyle = beam
-  ctx.fillRect(d.x - 4, d.y - 70, 8, 70)
-  ctx.globalAlpha = 1
-  ctx.fillStyle = c
-  ctx.beginPath()
-  ctx.ellipse(d.x, d.y, 8, 5, 0, 0, Math.PI * 2)
-  ctx.fill()
-  ctx.fillStyle = '#fff8e8'
-  ctx.font = '600 11px "Noto Sans TC", sans-serif'
-  ctx.textAlign = 'center'
-  const label =
-    d.kind === 'item' && d.item
-      ? d.item.name
-      : d.kind === 'stone'
-        ? '強化石'
-        : d.kind === 'pill'
-          ? '進階丹'
-          : d.kind === 'potion'
-            ? '金創藥'
-            : '戰利品'
-  ctx.fillText(label, d.x, d.y - 14)
-}
-
-function drawEnemy(ctx: CanvasRenderingContext2D, e: Enemy): void {
-  ctx.fillStyle = 'rgba(0,0,0,0.28)'
-  ctx.beginPath()
-  ctx.ellipse(e.x, e.y + 6, e.radius * 0.9, e.radius * 0.38, 0, 0, Math.PI * 2)
-  ctx.fill()
-  ctx.fillStyle = e.hitFlash > 0 ? '#fff' : e.color
-  ctx.beginPath()
-  ctx.moveTo(e.x - e.radius * 0.7, e.y + 2)
-  ctx.quadraticCurveTo(e.x - e.radius * 0.85, e.y - e.radius * 0.9, e.x, e.y - e.radius * 1.15)
-  ctx.quadraticCurveTo(e.x + e.radius * 0.85, e.y - e.radius * 0.9, e.x + e.radius * 0.7, e.y + 2)
-  ctx.closePath()
-  ctx.fill()
-  ctx.fillStyle = e.accent
-  ctx.beginPath()
-  ctx.arc(e.x, e.y - e.radius * 1.35, e.radius * 0.36, 0, Math.PI * 2)
-  ctx.fill()
-  ctx.fillStyle = '#2a1a12'
-  ctx.fillRect(e.x - 3, e.y - e.radius * 1.7, 6, 5)
-  ctx.strokeStyle = e.boss ? '#ffd27a' : '#3a2a1c'
-  ctx.lineWidth = e.boss ? 3 : 2
-  ctx.beginPath()
-  ctx.moveTo(e.x + e.radius * 0.35, e.y - e.radius * 0.4)
-  ctx.lineTo(e.x + e.radius * 1.05, e.y - e.radius * 1.15)
-  ctx.stroke()
-  if (e.boss) {
-    ctx.strokeStyle = '#ffd27a'
-    ctx.lineWidth = 2
-    ctx.beginPath()
-    ctx.arc(e.x, e.y - e.radius * 1.35, e.radius * 0.52, 0, Math.PI * 2)
-    ctx.stroke()
-  }
-  const w = e.boss ? 54 : 32
-  ctx.fillStyle = 'rgba(0,0,0,0.5)'
-  ctx.fillRect(e.x - w / 2, e.y - e.radius * 2.1, w, 4)
-  ctx.fillStyle = e.boss ? '#ffb347' : '#e85d4c'
-  ctx.fillRect(e.x - w / 2, e.y - e.radius * 2.1, w * clamp(e.hp / e.maxHp, 0, 1), 4)
-  ctx.fillStyle = '#f6ead0'
-  ctx.font = `${e.boss ? 13 : 11}px "Noto Sans TC", sans-serif`
-  ctx.textAlign = 'center'
-  ctx.fillText(e.name, e.x, e.y - e.radius * 2.1 - 4)
-}
-
-function drawHero(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  z: number,
-  facing: number,
-  g: GameEngine,
-  ghost: boolean,
-): void {
-  const sect = SECTS[g.save.sect]
-  const mount = MOUNTS[g.save.mountTier]!
-  ctx.fillStyle = 'rgba(0,0,0,0.3)'
-  ctx.beginPath()
-  ctx.ellipse(x, y + 8, 16, 7, 0, 0, Math.PI * 2)
-  ctx.fill()
-
-  const yy = y - z
-  const ride = g.save.mounted && !ghost ? 12 : 0
-  if (g.save.mounted && !ghost) {
-    ctx.fillStyle = mount.color
-    ctx.beginPath()
-    ctx.ellipse(x, yy + 8, 24, 11, 0, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.beginPath()
-    ctx.ellipse(x + Math.cos(facing) * 18, yy + 2, 9, 7, facing, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.fillStyle = mount.mane
-    ctx.beginPath()
-    ctx.moveTo(x - 6, yy + 2)
-    ctx.quadraticCurveTo(x - 2, yy - 10, x + 10, yy - 4)
-    ctx.quadraticCurveTo(x + 2, yy + 2, x - 6, yy + 2)
-    ctx.fill()
-    ctx.fillStyle = '#2a1a12'
-    ctx.fillRect(x - 14, yy + 12, 4, 9)
-    ctx.fillRect(x + 8, yy + 12, 4, 9)
-    if (g.save.mountTier >= 3) {
-      ctx.fillStyle = mount.mane
-      ctx.beginPath()
-      ctx.moveTo(x - 18, yy + 4)
-      ctx.lineTo(x - 30, yy - 6)
-      ctx.lineTo(x - 16, yy + 8)
-      ctx.fill()
+  private updateAmbient(dt: number): void {
+    if (this.ambient.length < 36) {
+      const map = this.save.mapId
+      const color =
+        map === 'bamboo'
+          ? 'rgba(170, 210, 120, 0.85)'
+          : map === 'desert'
+            ? 'rgba(230, 196, 130, 0.7)'
+            : map === 'frost'
+              ? 'rgba(210, 236, 255, 0.7)'
+              : 'rgba(255, 140, 60, 0.85)'
+      this.ambient.push({
+        x: this.camX + rand(0, this.viewW),
+        y: this.camY + rand(-20, this.viewH),
+        vx: map === 'desert' ? rand(18, 46) : rand(-16, 16),
+        vy: map === 'altar' ? rand(-28, -8) : rand(12, 36),
+        life: rand(2.4, 5.2),
+        max: 5.2,
+        size: map === 'bamboo' ? rand(2.2, 4.4) : rand(1.2, 2.8),
+        color,
+        rot: rand(0, Math.PI * 2),
+        spin: rand(-1.4, 1.4),
+      })
     }
+    for (const m of this.ambient) {
+      m.life -= dt
+      m.x += m.vx * dt
+      m.y += m.vy * dt
+      m.rot += m.spin * dt
+    }
+    this.ambient = this.ambient.filter((m) => m.life > 0)
   }
 
-  ctx.fillStyle = g.hitFlash > 0 && !ghost ? '#fff' : sect.robe
-  ctx.beginPath()
-  ctx.moveTo(x - 12, yy + 4 - ride)
-  ctx.lineTo(x - 9, yy - 16 - ride)
-  ctx.lineTo(x + 9, yy - 16 - ride)
-  ctx.lineTo(x + 12, yy + 4 - ride)
-  ctx.closePath()
-  ctx.fill()
-  ctx.fillStyle = sect.color
-  ctx.fillRect(x - 10, yy - 8 - ride, 20, 3)
-  ctx.fillStyle = sect.accent
-  ctx.beginPath()
-  ctx.arc(x, yy - 26 - ride, 7, 0, Math.PI * 2)
-  ctx.fill()
-  ctx.fillStyle = '#1a120c'
-  ctx.beginPath()
-  ctx.arc(x, yy - 30 - ride, 6, Math.PI, 0)
-  ctx.fill()
-
-  const swing = g.attackAnim > 0 ? 0.9 : 0.15
-  const wx = x + Math.cos(facing + swing) * 18
-  const wy = yy - 10 - ride + Math.sin(facing + swing) * 12
-  ctx.strokeStyle = sect.color
-  ctx.fillStyle = sect.color
-  ctx.lineWidth = g.save.sect === 'xuanyang' ? 5 : g.save.sect === 'cangming' ? 2 : 3
-  ctx.beginPath()
-  ctx.moveTo(x + Math.cos(facing) * 6, yy - 8 - ride)
-  ctx.lineTo(wx, wy)
-  ctx.stroke()
-  if (g.save.sect === 'cangming') {
-    ctx.beginPath()
-    ctx.moveTo(x - Math.cos(facing) * 4, yy - 6 - ride)
-    ctx.lineTo(x - Math.cos(facing) * 16, yy - 2 - ride)
-    ctx.stroke()
-  } else if (g.save.sect === 'hanshuang') {
-    ctx.beginPath()
-    ctx.arc(wx, wy, 4, 0, Math.PI * 2)
-    ctx.fill()
-  } else if (g.save.sect === 'xuanyang') {
-    ctx.beginPath()
-    ctx.moveTo(wx, wy)
-    ctx.lineTo(wx + Math.cos(facing) * 8, wy + Math.sin(facing) * 8)
-    ctx.lineTo(wx + Math.cos(facing + 1.2) * 7, wy + Math.sin(facing + 1.2) * 7)
-    ctx.fill()
-  }
-
-  if (!ghost) {
-    ctx.fillStyle = '#f6ead0'
-    ctx.font = '700 12px "Noto Sans TC", sans-serif'
-    ctx.textAlign = 'center'
-    ctx.fillText(g.save.name, x, yy - 42)
-    if (g.meditating) {
-      ctx.strokeStyle = 'rgba(180, 230, 255, 0.7)'
-      ctx.beginPath()
-      ctx.arc(x, yy - 10, 22 + Math.sin(performance.now() / 200) * 3, 0, Math.PI * 2)
-      ctx.stroke()
-    }
-    if (g.iframe > 0) {
-      ctx.strokeStyle = 'rgba(255,255,255,0.55)'
-      ctx.beginPath()
-      ctx.arc(x, yy - 10, 20, 0, Math.PI * 2)
-      ctx.stroke()
-    }
+  draw(): void {
+    drawWorld(this)
   }
 }

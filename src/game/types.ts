@@ -55,6 +55,7 @@ export interface MapDef {
   fog: string
   enemies: string[]
   boss: string
+  art: 'maps/map_bamboo.webp' | 'maps/map_desert.webp' | 'maps/map_cliff.webp' | 'maps/map_altar.webp'
 }
 
 export interface Item {
@@ -99,6 +100,9 @@ export interface PersistState {
   autoMount: boolean
   muted: boolean
   playTime: number
+  claimedQuests?: string[]
+  mpPotions?: number
+  bestCombo?: number
 }
 
 export interface DerivedStats {
@@ -114,10 +118,35 @@ export interface DerivedStats {
   comboExp: number
 }
 
+export interface CombatLog {
+  id: number
+  text: string
+  tone: 'info' | 'loot' | 'combat' | 'quest'
+}
+
+export interface QuestHud {
+  id: string
+  title: string
+  desc: string
+  progress: number
+  need: number
+  done: boolean
+  claimed: boolean
+  reward: string
+}
+
+export interface MinimapDot {
+  x: number
+  y: number
+  boss: boolean
+}
+
 export interface HudSnapshot {
   name: string
+  sect: SectId
   sectName: string
   sectColor: string
+  titleBadge: string
   level: number
   exp: number
   expNeed: number
@@ -131,6 +160,7 @@ export interface HudSnapshot {
   stones: number
   pills: number
   potions: number
+  mpPotions: number
   power: number
   atk: number
   def: number
@@ -171,6 +201,16 @@ export interface HudSnapshot {
   toast: string
   dead: boolean
   savedAt: number
+  px: number
+  py: number
+  worldW: number
+  worldH: number
+  bossName: string
+  bossHp: number
+  bossMaxHp: number
+  logs: CombatLog[]
+  quests: QuestHud[]
+  minimap: MinimapDot[]
 }
 
 export interface FloatText {
@@ -181,6 +221,7 @@ export interface FloatText {
   text: string
   color: string
   size: number
+  crit?: boolean
 }
 
 export interface Particle {
@@ -215,6 +256,9 @@ export interface Enemy {
   hitFlash: number
   slow: number
   alive: boolean
+  facing: number
+  faceRight: boolean
+  sprite: 'bandit' | 'serpent' | 'golem' | 'boss'
 }
 
 export interface LootDrop {
@@ -255,6 +299,58 @@ export interface Afterimage {
   y: number
   z: number
   facing: number
+  faceRight: boolean
   life: number
   color: string
+}
+
+export type SkillFxKind = 'blade' | 'fire' | 'ice' | 'shield' | 'seal'
+
+export interface SkillFx {
+  kind: SkillFxKind
+  x: number
+  y: number
+  facing: number
+  life: number
+  max: number
+  size: number
+  rot: number
+  spin: number
+}
+
+export interface BrushPop {
+  x: number
+  y: number
+  text: string
+  life: number
+  max: number
+  color: string
+}
+
+export interface WorldProp {
+  kind: 'pillar' | 'tree' | 'lantern'
+  x: number
+  y: number
+  scale: number
+}
+
+export interface AmbientMote {
+  x: number
+  y: number
+  vx: number
+  vy: number
+  life: number
+  max: number
+  size: number
+  color: string
+  rot: number
+  spin: number
+}
+
+export interface MountTrail {
+  x: number
+  y: number
+  life: number
+  color: string
+  size: number
 }

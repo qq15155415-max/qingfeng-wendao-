@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
+import { assetUrl } from '../game/assets'
 import { GameEngine } from '../game/engine'
 import type { HudSnapshot, PanelId, PersistState } from '../game/types'
 import { Panels } from './Panels'
@@ -17,6 +18,8 @@ export function GameScreen({ save, onReset }: Props) {
   const [engine, setEngine] = useState<GameEngine | null>(null)
   const [panel, setPanel] = useState<PanelId>('none')
   const [stick, setStick] = useState({ x: 0, y: 0 })
+  const [questOpen, setQuestOpen] = useState(() => window.innerWidth > 820)
+  const [logOpen, setLogOpen] = useState(() => window.innerWidth > 820)
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -41,9 +44,11 @@ export function GameScreen({ save, onReset }: Props) {
       if (e.code === 'Digit1') engine.pressSkill(0)
       if (e.code === 'Digit2') engine.pressSkill(1)
       if (e.code === 'Digit3') engine.pressSkill(2)
+      if (e.code === 'Digit4') engine.pressAttack()
       if (e.code === 'KeyQ') engine.pressPotion()
+      if (e.code === 'KeyR') engine.pressMpPotion()
       if (e.code === 'KeyF') engine.toggleAuto()
-      if (e.code === 'KeyE') engine.toggleMount()
+      if (e.code === 'KeyE' || e.code === 'KeyM') engine.toggleMount()
       if (e.code === 'Escape') setPanel('none')
     }
     const onKeyUp = (e: KeyboardEvent) => engine.keys.delete(e.code)
@@ -103,6 +108,8 @@ export function GameScreen({ save, onReset }: Props) {
   const expPct = hud ? (hud.exp / hud.expNeed) * 100 : 0
   const comboPct = hud && hud.combo > 0 ? (hud.comboTimer / hud.comboMax) * 100 : 0
   const stamPct = hud ? (hud.stamina / hud.maxStamina) * 100 : 0
+  const bossPct = hud && hud.bossAlive ? (hud.bossHp / hud.bossMaxHp) * 100 : 0
+  const activeQuest = hud?.quests.find((q) => !q.claimed) ?? hud?.quests[0]
 
   return (
     <div className="game-root">
@@ -115,43 +122,107 @@ export function GameScreen({ save, onReset }: Props) {
 
       {hud && (
         <>
-          <div className="hud-top">
-            <div className="portrait" style={{ borderColor: hud.sectColor }}>
-              <b>{hud.name}</b>
-              <small>
-                {hud.sectName} · {hud.realmName} · {hud.level}級
-              </small>
+          <div className="hud-portrait ornate">
+            <div className="portrait-frame">
+              <img src={assetUrl(`portraits/portrait_${hud.sect}.webp`)} alt={hud.sectName} />
+              <b className="lv-badge">{hud.level}</b>
             </div>
-            <div className="bars">
-              <div className="bar hp">
+            <div className="portrait-meta">
+              <strong>{hud.name}</strong>
+              <small>
+                {hud.sectName} · {hud.realmName}
+              </small>
+              <em className="title-badge">{hud.titleBadge}</em>
+              <div className="bar hp glossy">
                 <i style={{ width: `${hpPct}%` }} />
                 <span>
                   氣血 {Math.ceil(hud.hp)}/{hud.maxHp}
                 </span>
               </div>
-              <div className="bar mp">
+              <div className="bar mp glossy">
                 <i style={{ width: `${mpPct}%` }} />
                 <span>
                   內力 {Math.ceil(hud.mp)}/{hud.maxMp}
                 </span>
               </div>
-              <div className="bar exp">
-                <i style={{ width: `${expPct}%` }} />
-                <span>
-                  經驗 {hud.exp}/{hud.expNeed}
-                </span>
+              <div className="status-row">
+                <span className="power-badge">戰力 {hud.power}</span>
+                <span>{hud.mounted ? hud.mountName : '步行'}</span>
+                <span>真氣 {Math.floor(hud.qi)}</span>
               </div>
-            </div>
-            <div className="power-box">
-              <small>戰力</small>
-              <strong>{hud.power}</strong>
-              <em>
-                {hud.mapName} · 第{hud.wave}波{hud.bossAlive ? ' · 魔頭現世' : ''}
-              </em>
             </div>
           </div>
 
-          <div className={`combo-box tier-${hud.comboTier} ${hud.combo > 0 ? 'show' : ''}`}>
+          <div className="hud-tr">
+            <div className="sys-grid ornate">
+              {(
+                [
+                  ['mount', '坐騎'],
+                  ['meridian', '經脈'],
+                  ['bag', '裝備'],
+                  ['enhance', '強化'],
+                  ['qinggong', '輕功'],
+                  ['map', '地圖'],
+                  ['auto', '掛機'],
+                  ['mute', '音效'],
+                  ['system', '系統'],
+                ] as const
+              ).map(([id, label]) => (
+                <button
+                  key={id}
+                  className={`sys-btn ${id === 'auto' && hud.autoBattle ? 'on' : ''}`}
+                  onClick={() => {
+                    if (id === 'auto') engine?.toggleAuto()
+                    else if (id === 'mute') engine?.toggleMute()
+                    else setPanel(id)
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <div className="minimap ornate">
+              <header>
+                <b>{hud.mapName}</b>
+                <span>
+                  ({Math.round(hud.px)}, {Math.round(hud.py)})
+                </span>
+              </header>
+              <div className="minimap-view">
+                {hud.minimap.map((d, i) => (
+                  <i
+                    key={`${d.x}-${d.y}-${i}`}
+                    className={d.boss ? 'boss' : 'mob'}
+                    style={{
+                      left: `${(d.x / hud.worldW) * 100}%`,
+                      top: `${(d.y / hud.worldH) * 100}%`,
+                    }}
+                  />
+                ))}
+                <i
+                  className="hero"
+                  style={{
+                    left: `${(hud.px / hud.worldW) * 100}%`,
+                    top: `${(hud.py / hud.worldH) * 100}%`,
+                  }}
+                />
+              </div>
+            </div>
+          </div>
+
+          {hud.bossAlive && (
+            <div className="boss-bar ornate">
+              <b>{hud.bossName}</b>
+              <div className="bar hp glossy">
+                <i style={{ width: `${bossPct}%` }} />
+                <span>
+                  {Math.ceil(hud.bossHp)} / {hud.bossMaxHp}
+                </span>
+              </div>
+            </div>
+          )}
+
+          <div className={`combo-box ornate tier-${hud.comboTier} ${hud.combo > 0 ? 'show' : ''}`}>
             <div className="combo-num">
               {hud.combo}
               <small>連斬</small>
@@ -164,48 +235,57 @@ export function GameScreen({ save, onReset }: Props) {
             </div>
           </div>
 
-          <div className="hud-res">
-            <span>銅幣 {hud.gold}</span>
-            <span>真氣 {Math.floor(hud.qi)}</span>
-            <span>修為 {Math.floor(hud.xiuwei)}</span>
-            <span>強化石 {hud.stones}</span>
-          </div>
+          <button className="fold-btn quest-fold" onClick={() => setQuestOpen((v) => !v)}>
+            任務
+          </button>
+          <button className="fold-btn log-fold" onClick={() => setLogOpen((v) => !v)}>
+            戰報
+          </button>
 
-          <div className="menu-col">
-            {(
-              [
-                ['bag', '背包'],
-                ['enhance', '強化'],
-                ['meridian', '經脈'],
-                ['mount', '坐騎'],
-                ['qinggong', '輕功'],
-                ['map', '地圖'],
-                ['system', '系統'],
-              ] as [PanelId, string][]
-            ).map(([id, label]) => (
-              <button key={id} className="menu-btn" onClick={() => setPanel(id)}>
-                {label}
+          <aside className={`quest-panel ornate ${questOpen ? 'open' : ''}`}>
+            <header>
+              <b>任務追蹤</b>
+              <button className="tiny" onClick={() => setQuestOpen(false)}>
+                收
               </button>
-            ))}
-          </div>
+            </header>
+            {hud.quests
+              .filter((q) => !q.claimed)
+              .slice(0, 4)
+              .map((q) => (
+                <div key={q.id} className={`quest-line ${q.done ? 'done' : ''}`}>
+                  <strong>{q.title}</strong>
+                  <small>
+                    {q.desc} ({Math.min(q.progress, q.need)}/{q.need})
+                  </small>
+                  {q.done && (
+                    <button className="btn gold tiny-btn" onClick={() => engineRef.current?.claimQuestReward(q.id)}>
+                      領賞
+                    </button>
+                  )}
+                </div>
+              ))}
+            {!activeQuest && <p className="muted">江湖已無未竟之事。</p>}
+          </aside>
 
-          <div className="left-actions">
-            <button className={`act ${hud.autoBattle ? 'on' : ''}`} onClick={() => engine?.toggleAuto()}>
-              掛機
-            </button>
-            <button className={`act ${hud.meditating ? 'on' : ''}`} onClick={() => engine?.toggleMeditate()}>
-              打坐
-            </button>
-            <button className="act" onClick={() => engineRef.current?.pressPotion()}>
-              金創藥 {hud.potions}
-            </button>
-            <button className="act" onClick={() => engineRef.current?.toggleMount()}>
-              {hud.mounted ? hud.mountName : '上馬'}
-            </button>
-          </div>
+          <aside className={`chat-panel ornate ${logOpen ? 'open' : ''}`}>
+            <header>
+              <b>江湖日誌</b>
+              <button className="tiny" onClick={() => setLogOpen(false)}>
+                收
+              </button>
+            </header>
+            <div className="chat-lines">
+              {hud.logs.map((line) => (
+                <p key={line.id} className={`tone-${line.tone}`}>
+                  {line.text}
+                </p>
+              ))}
+            </div>
+          </aside>
 
           <div
-            className="joystick"
+            className="joystick ornate"
             ref={stickRef}
             onPointerDown={(e) => {
               e.currentTarget.setPointerCapture(e.pointerId)
@@ -221,28 +301,70 @@ export function GameScreen({ save, onReset }: Props) {
             <div className="knob" style={{ transform: `translate(${stick.x}px, ${stick.y}px)` }} />
           </div>
 
-          <div className="skill-pad">
-            <button className="skill qg" onClick={() => engineRef.current?.pressQinggong()}>
-              輕功
-              <i style={{ height: `${stamPct}%` }} />
+          <div className="hotbar ornate">
+            <button className="potion hp-pot" onClick={() => engineRef.current?.pressPotion()}>
+              金創
+              <em>{hud.potions}</em>
             </button>
-            {hud.skillNames.map((name, i) => (
-              <button
-                key={name}
-                className={`skill ${hud.skillCds[i]! > 0 ? 'cd' : ''}`}
-                onClick={() => engineRef.current?.pressSkill(i)}
-              >
-                <span>{name}</span>
-                {hud.skillCds[i]! > 0 && <em>{hud.skillCds[i]!.toFixed(1)}</em>}
-              </button>
-            ))}
-            <button className="skill atk" onClick={() => engineRef.current?.pressAttack()}>
-              攻擊
+            <button className="skill-slot" onClick={() => engineRef.current?.pressSkill(0)}>
+              <span>{hud.skillNames[0]}</span>
+              <i>1</i>
+              {hud.skillCds[0]! > 0 && (
+                <b className="cd-sweep" style={{ ['--cd' as string]: `${(hud.skillCds[0]! / hud.skillMax[0]!) * 100}%` }}>
+                  {hud.skillCds[0]!.toFixed(1)}
+                </b>
+              )}
+            </button>
+            <button className="skill-slot" onClick={() => engineRef.current?.pressSkill(1)}>
+              <span>{hud.skillNames[1]}</span>
+              <i>2</i>
+              {hud.skillCds[1]! > 0 && (
+                <b className="cd-sweep" style={{ ['--cd' as string]: `${(hud.skillCds[1]! / hud.skillMax[1]!) * 100}%` }}>
+                  {hud.skillCds[1]!.toFixed(1)}
+                </b>
+              )}
+            </button>
+            <div className="qi-orb" title={`輕功 ${hud.qinggongName}`}>
+              <strong>氣</strong>
+              <small>{Math.floor(hud.stamina)}</small>
+              <i style={{ height: `${stamPct}%` }} />
+            </div>
+            <button className="skill-slot" onClick={() => engineRef.current?.pressSkill(2)}>
+              <span>{hud.skillNames[2]}</span>
+              <i>3</i>
+              {hud.skillCds[2]! > 0 && (
+                <b className="cd-sweep" style={{ ['--cd' as string]: `${(hud.skillCds[2]! / hud.skillMax[2]!) * 100}%` }}>
+                  {hud.skillCds[2]!.toFixed(1)}
+                </b>
+              )}
+            </button>
+            <button className="skill-slot atk" onClick={() => engineRef.current?.pressAttack()}>
+              <span>普攻</span>
+              <i>4</i>
+            </button>
+            <button className="skill-slot qg" onClick={() => engineRef.current?.pressQinggong()}>
+              <span>輕功</span>
+              <i>Space</i>
+            </button>
+            <button className="skill-slot mount" onClick={() => engineRef.current?.toggleMount()}>
+              <span>{hud.mounted ? '下馬' : '上馬'}</span>
+              <i>M</i>
+            </button>
+            <button className="potion mp-pot" onClick={() => engineRef.current?.pressMpPotion()}>
+              凝神
+              <em>{hud.mpPotions}</em>
             </button>
           </div>
 
-          {hud.toast && <div className="toast">{hud.toast}</div>}
-          {hud.dead && <div className="toast dead">正在調息回營……</div>}
+          <div className="exp-rail">
+            <i style={{ width: `${expPct}%` }} />
+            <span>
+              經驗 {hud.exp}/{hud.expNeed}
+            </span>
+          </div>
+
+          {hud.toast && <div className="toast ornate">{hud.toast}</div>}
+          {hud.dead && <div className="toast dead ornate">正在調息回營……</div>}
 
           {engine && (
             <Panels

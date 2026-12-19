@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { assetUrl } from '../game/assets'
 import { SECT_ORDER, SECTS } from '../game/data'
 import type { SectId } from '../game/types'
 
@@ -14,53 +15,60 @@ export function CreateScreen({ hasSave, onContinue, onStart }: Props) {
   const def = SECTS[sect]
 
   return (
-    <div className="create-screen">
-      <div className="create-card">
-        <p className="eyebrow">原創武俠 · 掛機江湖</p>
-        <h1>青鋒問道</h1>
-        <p className="lead">一劍入江湖，問道青鋒上。選擇門派，踏入屬於你的武林。</p>
-        {hasSave && (
-          <button className="btn gold wide" onClick={onContinue}>
-            繼續江湖
-          </button>
-        )}
-        <label className="field">
-          俠客名號
-          <input
-            value={name}
-            maxLength={8}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="請輸入名號"
-          />
-        </label>
-        <div className="sect-grid">
-          {SECT_ORDER.map((id) => {
-            const s = SECTS[id]
-            return (
-              <button
-                key={id}
-                className={`sect-card ${sect === id ? 'on' : ''}`}
-                style={{ ['--sect' as string]: s.color }}
-                onClick={() => setSect(id)}
-              >
-                <span className="sect-sil" />
-                <strong>{s.name}</strong>
-                <em>{s.title}</em>
-                <small>{s.weapon}</small>
-              </button>
-            )
-          })}
+    <div
+      className="create-screen"
+      style={{ backgroundImage: `url(${assetUrl('ui/title_bg.webp')})` }}
+    >
+      <div className="title-veil" />
+      <div className="create-card ornate">
+        <div className="create-scroll">
+          <p className="eyebrow">原創武俠 · 掛機江湖</p>
+          <h1 className="gold-title">青鋒問道</h1>
+          <p className="lead">一劍入江湖，問道青鋒上。選擇門派，踏入屬於你的武林。</p>
+          {hasSave && (
+            <button className="btn gold wide" onClick={onContinue}>
+              繼續江湖
+            </button>
+          )}
+          <label className="field">
+            俠客名號
+            <input
+              value={name}
+              maxLength={8}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="請輸入名號"
+            />
+          </label>
+          <div className="sect-grid">
+            {SECT_ORDER.map((id) => {
+              const s = SECTS[id]
+              return (
+                <button
+                  key={id}
+                  className={`sect-card ${sect === id ? 'on' : ''}`}
+                  style={{ ['--sect' as string]: s.color }}
+                  onClick={() => setSect(id)}
+                >
+                  <img className="sect-portrait" src={assetUrl(`portraits/portrait_${id}.webp`)} alt={s.name} />
+                  <img className="sect-hero" src={assetUrl(`heroes/hero_${id}.webp`)} alt="" />
+                  <strong>{s.name}</strong>
+                  <em>{s.title}</em>
+                  <small>{s.weapon}</small>
+                </button>
+              )
+            })}
+          </div>
+          <p className="sect-desc">{def.desc}</p>
+          <ul className="skill-preview">
+            {def.skills.map((sk) => (
+              <li key={sk.id}>
+                <b>{sk.name}</b>
+                <span>{sk.desc}</span>
+              </li>
+            ))}
+          </ul>
         </div>
-        <p className="sect-desc">{def.desc}</p>
-        <ul className="skill-preview">
-          {def.skills.map((sk) => (
-            <li key={sk.id}>
-              <b>{sk.name}</b>
-              <span>{sk.desc}</span>
-            </li>
-          ))}
-        </ul>
-        <button className="btn jade wide" onClick={() => onStart(name, sect)}>
+        <button className="btn enter wide" onClick={() => onStart(name, sect)}>
           {hasSave ? '重入輪迴 · 開創新局' : '踏入江湖'}
         </button>
       </div>

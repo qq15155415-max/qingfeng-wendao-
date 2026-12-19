@@ -15,6 +15,8 @@ import {
   SLOT_ORDER,
 } from '../game/data'
 import { enhanceChance, enhanceCost, meridianCost, mountChance, realmNeed, totalMeridian } from '../game/formulas'
+import { assetUrl } from '../game/assets'
+import { mountArt } from '../game/render'
 import type { GameEngine } from '../game/engine'
 import type { HudSnapshot, Item, PanelId, SlotId } from '../game/types'
 
@@ -174,7 +176,7 @@ export function Panels({ panel, hud, engine, onClose, onReset }: Props) {
         {panel === 'mount' && (
           <div className="panel-body">
             <div className="mount-hero" style={{ ['--mount' as string]: MOUNTS[hud.mountTier]!.color }}>
-              <div className="mount-shape" />
+              <img className="mount-preview" src={assetUrl(mountArt(hud.mountTier))} alt={hud.mountName} />
               <div>
                 <h3>{hud.mountName}</h3>
                 <p>
@@ -271,6 +273,9 @@ export function Panels({ panel, hud, engine, onClose, onReset }: Props) {
             </p>
             <p className="muted">進度會自動寫入本機存檔，關閉分頁後仍可繼續。</p>
             <div className="row-btns">
+              <button className="btn jade" onClick={() => engine.toggleMeditate()}>
+                {hud.meditating ? '結束打坐' : '打坐凝氣'}
+              </button>
               <button
                 className="btn jade"
                 onClick={() => {
@@ -287,7 +292,7 @@ export function Panels({ panel, hud, engine, onClose, onReset }: Props) {
               </button>
             </div>
             <div className="help">
-              <p>電腦：WASD／方向鍵移動，滑鼠點地行走，J 或空白旁攻擊，1/2/3 施展武學，空白鍵輕功，Q 服藥。</p>
+              <p>電腦：WASD／方向鍵移動，滑鼠點地行走，J／4 攻擊，1/2/3 施展武學，空白鍵輕功，M 上馬，Q 金創藥，R 凝神散。</p>
               <p>手機：左下搖桿移動，右下攻擊、武學與輕功。所有介面皆可觸控。</p>
               <p>連斬達 {COMBO_TIERS[1]!.need}/{COMBO_TIERS[2]!.need}/{COMBO_TIERS[3]!.need}/{COMBO_TIERS[4]!.need} 時，攻擊、會心與經驗層層提升。</p>
             </div>
