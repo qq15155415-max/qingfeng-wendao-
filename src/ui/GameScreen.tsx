@@ -47,9 +47,17 @@ export function GameScreen({ save, onReset }: Props) {
       if (e.code === 'Digit4') engine.pressAttack()
       if (e.code === 'KeyQ') engine.pressPotion()
       if (e.code === 'KeyR') engine.pressMpPotion()
-      if (e.code === 'KeyF') engine.toggleAuto()
+      if (e.code === 'KeyZ') engine.toggleAuto()
+      if (e.code === 'KeyF') engine.pressLoot()
+      if (e.code === 'Tab') {
+        e.preventDefault()
+        engine.cycleTarget()
+      }
       if (e.code === 'KeyE' || e.code === 'KeyM') engine.toggleMount()
-      if (e.code === 'Escape') setPanel('none')
+      if (e.code === 'Escape') {
+        engine.closeDialogue()
+        setPanel('none')
+      }
     }
     const onKeyUp = (e: KeyboardEvent) => engine.keys.delete(e.code)
     const unlock = () => engine.audio.unlock()
@@ -69,13 +77,24 @@ export function GameScreen({ save, onReset }: Props) {
     }
   }, [save])
 
-  const onCanvasPointer = (e: PointerEvent<HTMLCanvasElement>) => {
+  const canvasWorld = (e: PointerEvent<HTMLCanvasElement>) => {
     const eng = engineRef.current
     const canvas = canvasRef.current
-    if (!eng || !canvas) return
+    if (!eng || !canvas) return null
     const rect = canvas.getBoundingClientRect()
-    const world = eng.screenToWorld(e.clientX - rect.left, e.clientY - rect.top)
-    eng.setPointerWorld(world.x, world.y)
+    return eng.screenToWorld(e.clientX - rect.left, e.clientY - rect.top)
+  }
+
+  const onCanvasPointer = (e: PointerEvent<HTMLCanvasElement>) => {
+    const world = canvasWorld(e)
+    if (!world) return
+    engineRef.current?.clickWorld(world.x, world.y)
+  }
+
+  const onCanvasMove = (e: PointerEvent<HTMLCanvasElement>) => {
+    const world = canvasWorld(e)
+    if (!world) return
+    engineRef.current?.hoverWorld(world.x, world.y)
   }
 
   const updateStick = (clientX: number, clientY: number) => {
@@ -108,8 +127,9 @@ export function GameScreen({ save, onReset }: Props) {
   const expPct = hud ? (hud.exp / hud.expNeed) * 100 : 0
   const comboPct = hud && hud.combo > 0 ? (hud.comboTimer / hud.comboMax) * 100 : 0
   const stamPct = hud ? (hud.stamina / hud.maxStamina) * 100 : 0
-  const bossPct = hud && hud.bossAlive ? (hud.bossHp / hud.bossMaxHp) * 100 : 0
+  const targetPct = hud?.target ? (hud.target.hp / hud.target.maxHp) * 100 : 0
   const activeQuest = hud?.quests.find((q) => !q.claimed) ?? hud?.quests[0]
+  const dialogue = hud?.dialogue
 
   return (
     <div className="game-root">
@@ -117,6 +137,7 @@ export function GameScreen({ save, onReset }: Props) {
         ref={canvasRef}
         className="game-canvas"
         onPointerDown={onCanvasPointer}
+        onPointerMove={onCanvasMove}
         onContextMenu={(e) => e.preventDefault()}
       />
 
@@ -130,7 +151,7 @@ export function GameScreen({ save, onReset }: Props) {
             <div className="portrait-meta">
               <strong>{hud.name}</strong>
               <small>
-                {hud.sectName} · {hud.realmName}
+                {hud.sectName} · {hud.realmName} · {hud.zoneName}
               </small>
               <em className="title-badge">{hud.titleBadge}</em>
               <div className="bar hp glossy">
@@ -153,13 +174,29 @@ export function GameScreen({ save, onReset }: Props) {
             </div>
           </div>
 
+          {hud.target && (
+            <div className="target-frame ornate">
+              <b>
+                {hud.target.boss ? '【魔頭】' : hud.target.elite ? '【精英】' : ''}
+                {hud.target.name}
+              </b>
+              <small>Lv.{hud.target.level}</small>
+              <div className="bar hp glossy">
+                <i style={{ width: `${targetPct}%` }} />
+                <span>
+                  {Math.ceil(hud.target.hp)} / {hud.target.maxHp}
+                </span>
+              </div>
+            </div>
+          )}
+
           <div className="hud-tr">
             <div className="sys-grid ornate">
               {(
                 [
                   ['mount', '坐騎'],
                   ['meridian', '經脈'],
-                  ['bag', '裝備'],
+                  ['bag', '背包'],
                   ['enhance', '強化'],
                   ['qinggong', '輕功'],
                   ['map', '地圖'],
@@ -191,8 +228,9 @@ export function GameScreen({ save, onReset }: Props) {
               <div className="minimap-view">
                 {hud.minimap.map((d, i) => (
                   <i
-                    key={`${d.x}-${d.y}-${i}`}
-                    className={d.boss ? 'boss' : 'mob'}
+                    key={`${d.kind}-${d.x}-${d.y}-${i}`}
+                    className={d.kind}
+                    title={d.label}
                     style={{
                       left: `${(d.x / hud.worldW) * 100}%`,
                       top: `${(d.y / hud.worldH) * 100}%`,
@@ -207,20 +245,11 @@ export function GameScreen({ save, onReset }: Props) {
                   }}
                 />
               </div>
+              <footer className="boss-timer">
+                {hud.bossAlive ? `${hud.bossName} 現世` : `世界王重臨 ${Math.ceil(hud.bossTimer)}息`}
+              </footer>
             </div>
           </div>
-
-          {hud.bossAlive && (
-            <div className="boss-bar ornate">
-              <b>{hud.bossName}</b>
-              <div className="bar hp glossy">
-                <i style={{ width: `${bossPct}%` }} />
-                <span>
-                  {Math.ceil(hud.bossHp)} / {hud.bossMaxHp}
-                </span>
-              </div>
-            </div>
-          )}
 
           <div className={`combo-box ornate tier-${hud.comboTier} ${hud.combo > 0 ? 'show' : ''}`}>
             <div className="combo-num">
@@ -251,21 +280,22 @@ export function GameScreen({ save, onReset }: Props) {
             </header>
             {hud.quests
               .filter((q) => !q.claimed)
-              .slice(0, 4)
+              .slice(0, 1)
               .map((q) => (
-                <div key={q.id} className={`quest-line ${q.done ? 'done' : ''}`}>
+                <button
+                  key={q.id}
+                  className={`quest-line ${q.done ? 'done' : ''}`}
+                  onClick={() => engineRef.current?.autoPathQuest()}
+                >
                   <strong>{q.title}</strong>
                   <small>
                     {q.desc} ({Math.min(q.progress, q.need)}/{q.need})
                   </small>
-                  {q.done && (
-                    <button className="btn gold tiny-btn" onClick={() => engineRef.current?.claimQuestReward(q.id)}>
-                      領賞
-                    </button>
-                  )}
-                </div>
+                  <em>{q.accepted ? (q.done ? '可覆命 · 點擊尋路' : '點擊自動尋路') : '點擊尋路接取'}</em>
+                </button>
               ))}
             {!activeQuest && <p className="muted">江湖已無未竟之事。</p>}
+            {hud.autoPathing && <p className="pathing">自動尋路中...</p>}
           </aside>
 
           <aside className={`chat-panel ornate ${logOpen ? 'open' : ''}`}>
@@ -365,6 +395,58 @@ export function GameScreen({ save, onReset }: Props) {
 
           {hud.toast && <div className="toast ornate">{hud.toast}</div>}
           {hud.dead && <div className="toast dead ornate">正在調息回營……</div>}
+
+          {dialogue && (
+            <div className="dialog-mask">
+              <div className="dialog ornate">
+                <img src={assetUrl(dialogue.portrait)} alt={dialogue.name} />
+                <div className="dialog-body">
+                  <header>
+                    <b>{dialogue.name}</b>
+                    <small>{dialogue.title}</small>
+                  </header>
+                  {dialogue.lines.map((line) => (
+                    <p key={line}>{line}</p>
+                  ))}
+                  {dialogue.questTitle && (
+                    <div className="dialog-quest">
+                      <strong>{dialogue.questTitle}</strong>
+                      <small>{dialogue.questDesc}</small>
+                      <span>
+                        進度 {dialogue.progress} · {dialogue.reward}
+                      </span>
+                    </div>
+                  )}
+                  <div className="row-btns">
+                    {dialogue.canAccept && (
+                      <button className="btn gold" onClick={() => engineRef.current?.acceptQuest()}>
+                        接受任務
+                      </button>
+                    )}
+                    {dialogue.canTurnIn && (
+                      <button className="btn jade" onClick={() => engineRef.current?.turnInQuest()}>
+                        領取獎勵
+                      </button>
+                    )}
+                    {dialogue.canEnhanceHint && (
+                      <button
+                        className="btn gold"
+                        onClick={() => {
+                          engineRef.current?.closeDialogue()
+                          setPanel('enhance')
+                        }}
+                      >
+                        開爐強化
+                      </button>
+                    )}
+                    <button className="btn ghost" onClick={() => engineRef.current?.closeDialogue()}>
+                      告辭
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
 
           {engine && (
             <Panels

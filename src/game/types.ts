@@ -14,6 +14,11 @@ export type PanelId =
   | 'qinggong'
   | 'map'
   | 'system'
+export type CursorKind = 'default' | 'attack' | 'talk' | 'loot' | 'portal'
+export type NpcMark = '' | '!' | '?'
+export type QuestKind = 'talk' | 'kill' | 'enhance' | 'boss' | 'travel' | 'upgrade' | 'daily'
+export type EnemySprite = 'bandit' | 'serpent' | 'golem' | 'boss'
+export type AiState = 'idle' | 'patrol' | 'chase' | 'attack' | 'leash' | 'dead'
 
 export interface SkillDef {
   id: string
@@ -103,6 +108,17 @@ export interface PersistState {
   claimedQuests?: string[]
   mpPotions?: number
   bestCombo?: number
+  px?: number
+  py?: number
+  mainQuest?: number
+  questAccepted?: boolean
+  questKills?: number
+  questLooted?: boolean
+  snakeGalls?: number
+  mountUnlocked?: boolean
+  dailyKills?: number
+  dailyDone?: boolean
+  talkedNpcs?: string[]
 }
 
 export interface DerivedStats {
@@ -132,13 +148,42 @@ export interface QuestHud {
   need: number
   done: boolean
   claimed: boolean
+  accepted: boolean
   reward: string
+  kind: QuestKind
+  step: number
 }
 
 export interface MinimapDot {
   x: number
   y: number
+  kind: 'mob' | 'boss' | 'npc' | 'portal' | 'player' | 'camp' | 'safe'
+  label?: string
+}
+
+export interface TargetFrame {
+  id: number
+  name: string
+  level: number
+  hp: number
+  maxHp: number
   boss: boolean
+  elite: boolean
+}
+
+export interface DialogueState {
+  npcId: string
+  name: string
+  title: string
+  portrait: string
+  lines: string[]
+  questTitle: string
+  questDesc: string
+  progress: string
+  reward: string
+  canAccept: boolean
+  canTurnIn: boolean
+  canEnhanceHint: boolean
 }
 
 export interface HudSnapshot {
@@ -168,6 +213,7 @@ export interface HudSnapshot {
   realmName: string
   mapId: MapId
   mapName: string
+  zoneName: string
   unlockedMaps: MapId[]
   combo: number
   comboTimer: number
@@ -175,10 +221,12 @@ export interface HudSnapshot {
   comboTier: number
   comboLabel: string
   autoBattle: boolean
+  autoPathing: boolean
   meditating: boolean
   muted: boolean
   mounted: boolean
   autoMount: boolean
+  mountUnlocked: boolean
   mountName: string
   mountTier: number
   mountBlessing: number
@@ -196,8 +244,8 @@ export interface HudSnapshot {
   realm: RealmId
   kills: number
   bosses: number
-  wave: number
   bossAlive: boolean
+  bossTimer: number
   toast: string
   dead: boolean
   savedAt: number
@@ -211,6 +259,10 @@ export interface HudSnapshot {
   logs: CombatLog[]
   quests: QuestHud[]
   minimap: MinimapDot[]
+  target: TargetFrame | null
+  dialogue: DialogueState | null
+  cursor: CursorKind
+  snakeGalls: number
 }
 
 export interface FloatText {
@@ -242,6 +294,9 @@ export interface Enemy {
   name: string
   x: number
   y: number
+  homeX: number
+  homeY: number
+  campId: string
   hp: number
   maxHp: number
   atk: number
@@ -249,6 +304,8 @@ export interface Enemy {
   spd: number
   radius: number
   boss: boolean
+  elite: boolean
+  level: number
   color: string
   accent: string
   attackCd: number
@@ -258,18 +315,31 @@ export interface Enemy {
   alive: boolean
   facing: number
   faceRight: boolean
-  sprite: 'bandit' | 'serpent' | 'golem' | 'boss'
+  sprite: EnemySprite
+  aggro: boolean
+  ai: AiState
+  patrolX: number
+  patrolY: number
+  idleTimer: number
+  respawn: number
+  tagged: boolean
 }
 
 export interface LootDrop {
   id: number
   x: number
   y: number
-  kind: 'item' | 'gold' | 'qi' | 'stone' | 'pill' | 'potion'
+  z: number
+  vx: number
+  vy: number
+  vz: number
+  settled: boolean
+  kind: 'item' | 'gold' | 'qi' | 'stone' | 'pill' | 'potion' | 'mpPotion' | 'gall' | 'mountPill'
   item?: Item
   amount: number
   rarity: RarityId
   life: number
+  label: string
 }
 
 export interface Projectile {
@@ -353,4 +423,108 @@ export interface MountTrail {
   life: number
   color: string
   size: number
+}
+
+export interface NpcActor {
+  id: string
+  name: string
+  title: string
+  x: number
+  y: number
+  portrait: string
+  role: 'chief' | 'smith' | 'mount' | 'lore' | 'daily'
+  faceRight: boolean
+  sect: SectId
+}
+
+export interface PortalActor {
+  id: string
+  x: number
+  y: number
+  dest: MapId
+  label: string
+  recLevel: number
+}
+
+export interface JianghuActor {
+  id: number
+  name: string
+  title: string
+  sect: SectId
+  x: number
+  y: number
+  destX: number
+  destY: number
+  faceRight: boolean
+  mounted: boolean
+  mountTier: number
+  attackAnim: number
+  targetId: number
+  wait: number
+  level: number
+}
+
+export interface DestRing {
+  x: number
+  y: number
+  life: number
+}
+
+export interface ZoneDef {
+  id: string
+  name: string
+  kind: 'safe' | 'camp' | 'boss'
+  x: number
+  y: number
+  radius: number
+}
+
+export interface CampDef {
+  id: string
+  name: string
+  x: number
+  y: number
+  radius: number
+  count: number
+  mobName: string
+  sprite: EnemySprite
+  elite?: boolean
+}
+
+export interface NpcDef {
+  id: string
+  name: string
+  title: string
+  x: number
+  y: number
+  portrait: string
+  role: NpcActor['role']
+  sect: SectId
+}
+
+export interface PortalDef {
+  id: string
+  x: number
+  y: number
+  dest: MapId
+  recLevel: number
+}
+
+export interface MapLayout {
+  spawnX: number
+  spawnY: number
+  safeName: string
+  zones: ZoneDef[]
+  camps: CampDef[]
+  npcs: NpcDef[]
+  portals: PortalDef[]
+  roads: { x: number; y: number }[][]
+  boss: { name: string; x: number; y: number }
+}
+
+export interface PendingAction {
+  kind: 'npc' | 'attack' | 'loot' | 'portal' | 'move'
+  id?: number | string
+  x: number
+  y: number
 }
