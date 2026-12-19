@@ -37,6 +37,9 @@ export function createNewSave(name: string, sect: SectId): PersistState {
     autoMount: true,
     muted: false,
     playTime: 0,
+    claimedQuests: [],
+    mpPotions: 3,
+    bestCombo: 0,
   }
 }
 
@@ -48,6 +51,9 @@ export function loadSave(): PersistState | null {
     if (data.version !== 1 || !data.sect || !SECTS[data.sect]) return null
     if (!data.unlockedMaps?.length) data.unlockedMaps = ['bamboo']
     if (!MAP_ORDER.includes(data.mapId)) data.mapId = 'bamboo'
+    if (!data.claimedQuests) data.claimedQuests = []
+    if (data.mpPotions == null) data.mpPotions = 3
+    if (data.bestCombo == null) data.bestCombo = 0
     return data
   } catch {
     return null

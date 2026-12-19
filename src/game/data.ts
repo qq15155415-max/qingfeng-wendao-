@@ -10,8 +10,10 @@ import type {
 } from './types'
 
 export const SAVE_KEY = 'qingfeng-wendao-save-v1'
-export const WORLD_W = 2200
-export const WORLD_H = 1600
+export const WORLD_W = 2560
+export const WORLD_H = 1440
+export const MOB_PACK_MIN = 14
+export const MOB_PACK_MAX = 22
 export const COMBO_WINDOW = 4.2
 export const BAG_CAP = 48
 
@@ -233,6 +235,7 @@ export const MAPS: Record<MapId, MapDef> = {
     fog: 'rgba(140, 200, 160, 0.08)',
     enemies: ['竹葉盜', '青竹蛇', '迷途刀客'],
     boss: '竹影刀魁',
+    art: 'maps/map_bamboo.webp',
   },
   desert: {
     id: 'desert',
@@ -244,6 +247,7 @@ export const MAPS: Record<MapId, MapDef> = {
     fog: 'rgba(255, 210, 140, 0.08)',
     enemies: ['沙蠍', '荒原馬賊', '黃沙傀'],
     boss: '赤沙蠍王',
+    art: 'maps/map_desert.webp',
   },
   frost: {
     id: 'frost',
@@ -255,6 +259,7 @@ export const MAPS: Record<MapId, MapDef> = {
     fog: 'rgba(190, 230, 255, 0.1)',
     enemies: ['冰魄蝠', '霜甲衛', '寒潭蛟奴'],
     boss: '寒潭玄蛟',
+    art: 'maps/map_cliff.webp',
   },
   altar: {
     id: 'altar',
@@ -266,6 +271,7 @@ export const MAPS: Record<MapId, MapDef> = {
     fog: 'rgba(180, 90, 160, 0.1)',
     enemies: ['祭壇傀儡', '玄冥祭司', '血符衛'],
     boss: '玄冥祭主',
+    art: 'maps/map_altar.webp',
   },
 }
 
