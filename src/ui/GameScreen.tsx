@@ -46,6 +46,7 @@ export function GameScreen({ save, onReset }: Props) {
       if (e.code === 'Digit2') engine.pressSkill(1)
       if (e.code === 'Digit3') engine.pressSkill(2)
       if (e.code === 'Digit4') engine.pressSkill(3)
+      if (e.code === 'Digit5') engine.pressSkill(4)
       if (e.code === 'KeyQ') engine.pressPotion()
       if (e.code === 'KeyE') engine.pressMpPotion()
       if (e.code === 'KeyR') engine.toggleMount()
@@ -130,7 +131,6 @@ export function GameScreen({ save, onReset }: Props) {
   const mpPct = hud ? (hud.mp / hud.maxMp) * 100 : 0
   const expPct = hud ? (hud.exp / hud.expNeed) * 100 : 0
   const comboPct = hud && hud.combo > 0 ? (hud.comboTimer / hud.comboMax) * 100 : 0
-  const stamPct = hud ? (hud.stamina / hud.maxStamina) * 100 : 0
   const qiPct = hud ? Math.min(100, (hud.qi / 80) * 100) : 0
   const targetPct = hud?.target ? (hud.target.hp / hud.target.maxHp) * 100 : 0
   const comboWord = hud && hud.combo >= 200 ? '斬如麻' : hud && hud.combo >= 100 ? '百連斬' : '連斬'
@@ -355,43 +355,69 @@ export function GameScreen({ save, onReset }: Props) {
             <div className="knob" style={{ transform: `translate(${stick.x}px, ${stick.y}px)` }} />
           </div>
 
-          <div className="hotbar-v3">
-            <img className="hotbar-v3-frame" src={assetUrl('v3/ui_hud_bar_frame_slim.webp')} alt="" />
-            {(
-              [
-                { key: '1', icon: V3_ICONS.skill1, act: () => engine?.pressSkill(0), cd: hud.skillCds[0], max: hud.skillMax[0] },
-                { key: '2', icon: V3_ICONS.skill2, act: () => engine?.pressSkill(1), cd: hud.skillCds[1], max: hud.skillMax[1] },
-                { key: '3', icon: V3_ICONS.skill3, act: () => engine?.pressSkill(2), cd: hud.skillCds[2], max: hud.skillMax[2] },
-                { key: '4', icon: V3_ICONS.skill4, act: () => engine?.pressSkill(3), cd: hud.skillCds[3], max: hud.skillMax[3] },
-                { key: '␣', icon: V3_ICONS.qinggong, act: () => engine?.pressQinggong(), cd: 0, max: 1 },
-                { key: 'Q', icon: V3_ICONS.hp, act: () => engine?.pressPotion(), cd: 0, max: 1 },
-                { key: 'E', icon: V3_ICONS.mp, act: () => engine?.pressMpPotion(), cd: 0, max: 1 },
-                { key: 'R', icon: V3_ICONS.mount, act: () => engine?.toggleMount(), cd: 0, max: 1 },
-                { key: 'X', icon: V3_ICONS.sit, act: () => engine?.toggleMeditate(), cd: 0, max: 1 },
-                { key: 'Z', icon: V3_ICONS.auto, act: () => engine?.toggleAuto(), cd: 0, max: 1 },
-              ] as const
-            ).map((slot, i) => (
-              <button key={slot.key} className={`hotbar-v3-slot slot-${i}`} onClick={slot.act} title={slot.key}>
-                <img src={assetUrl(slot.icon)} alt="" />
-                <i>{slot.key}</i>
-                {slot.cd > 0 && (
-                  <b className="cd-sweep" style={{ ['--cd' as string]: `${(slot.cd / Math.max(0.01, slot.max)) * 100}%` }}>
-                    {slot.cd.toFixed(1)}
-                  </b>
-                )}
+          <div className="aojian-dock">
+            <div className="aojian-wing left">
+              {(
+                [
+                  { key: '1', icon: V3_ICONS.skill1, act: () => engine?.pressSkill(0), cd: hud.skillCds[0], max: hud.skillMax[0], tip: `${hud.skillNames[0]} · 冷卻 ${hud.skillMax[0].toFixed(1)}息` },
+                  { key: '2', icon: V3_ICONS.skill2, act: () => engine?.pressSkill(1), cd: hud.skillCds[1], max: hud.skillMax[1], tip: `${hud.skillNames[1]} · 冷卻 ${hud.skillMax[1].toFixed(1)}息` },
+                  { key: '3', icon: V3_ICONS.skill3, act: () => engine?.pressSkill(2), cd: hud.skillCds[2], max: hud.skillMax[2], tip: `${hud.skillNames[2]} · 冷卻 ${hud.skillMax[2].toFixed(1)}息` },
+                  { key: '4', icon: V3_ICONS.skill4, act: () => engine?.pressSkill(3), cd: hud.skillCds[3], max: hud.skillMax[3], tip: `${hud.skillNames[3]} · 冷卻 ${hud.skillMax[3].toFixed(1)}息` },
+                  { key: '5', icon: V3_ICONS.martial, act: () => engine?.pressSkill(4), cd: hud.skillCds[4], max: hud.skillMax[4], tip: `${hud.skillNames[4]} · 冷卻 ${hud.skillMax[4].toFixed(1)}息` },
+                  { key: '空白', icon: V3_ICONS.qinggong, act: () => engine?.pressQinggong(), cd: 0, max: 1, tip: `輕功 ${hud.qinggongName}` },
+                ] as const
+              ).map((slot) => (
+                <button key={slot.key} className="aojian-slot" onClick={slot.act} title={slot.tip}>
+                  <img src={assetUrl(slot.icon)} alt="" />
+                  <i>{slot.key}</i>
+                  {slot.cd > 0 && (
+                    <b className="cd-sweep" style={{ ['--cd' as string]: `${(slot.cd / Math.max(0.01, slot.max)) * 100}%` }}>
+                      {slot.cd.toFixed(1)}
+                    </b>
+                  )}
+                </button>
+              ))}
+            </div>
+            <div className="aojian-orb" title={`真氣 ${Math.floor(hud.qi)}`}>
+              <i style={{ height: `${Math.max(18, qiPct)}%` }} />
+              <strong>{Math.floor(hud.qi)}</strong>
+            </div>
+            <div className="aojian-wing right">
+              <button className="aojian-slot" onClick={() => engine?.pressPotion()} title="金創藥">
+                <img src={assetUrl(V3_ICONS.hp)} alt="" />
+                <i>Q</i>
+                <em>{hud.potions}</em>
               </button>
-            ))}
-            <div className="hotbar-v3-qi" title={`真氣 ${Math.floor(hud.qi)} · 輕功 ${Math.floor(hud.stamina)}`}>
-              <i style={{ height: `${Math.max(qiPct, stamPct * 0.35)}%` }} />
-              <span>{Math.floor(hud.qi)}</span>
+              <button className="aojian-slot" onClick={() => engine?.pressMpPotion()} title="凝神露">
+                <img src={assetUrl(V3_ICONS.mp)} alt="" />
+                <i>E</i>
+                <em>{hud.mpPotions}</em>
+              </button>
+              <button className={`aojian-slot ${hud.mounted ? 'on' : ''}`} onClick={() => engine?.toggleMount()} title="上馬/下馬">
+                <img src={assetUrl(V3_ICONS.mount)} alt="" />
+                <i>R</i>
+              </button>
+              <button className={`aojian-slot ${hud.meditating ? 'on' : ''}`} onClick={() => engine?.toggleMeditate()} title="打坐">
+                <img src={assetUrl(V3_ICONS.sit)} alt="" />
+                <i>X</i>
+              </button>
+              <button className={`aojian-slot ${hud.autoBattle ? 'on' : ''}`} onClick={() => engine?.toggleAuto()} title="掛機">
+                <img src={assetUrl(V3_ICONS.auto)} alt="" />
+                <i>Z</i>
+              </button>
+              <button className={`aojian-slot ${hud.autoQuest ? 'on' : ''}`} onClick={() => engine?.toggleAutoQuest()} title="自動任務">
+                <img src={assetUrl(V3_ICONS.dungeon)} alt="" />
+                <i>T</i>
+              </button>
             </div>
           </div>
 
-          <div className="exp-rail">
+          <div className="exp-rail ten" title={`EXP ${Math.round(expPct)}%`}>
             <i style={{ width: `${expPct}%` }} />
-            <span>
-              經驗 {hud.exp}/{hud.expNeed}
-            </span>
+            {Array.from({ length: 9 }, (_, n) => (
+              <b key={n} style={{ left: `${(n + 1) * 10}%` }} />
+            ))}
+            <span>EXP {Math.round(expPct)}%</span>
           </div>
 
           {hud.toast && <div className="toast ornate">{hud.toast}</div>}

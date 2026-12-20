@@ -1,7 +1,6 @@
 import { img, type AssetPath } from './assets'
-import { CART_COLORS, CART_NAMES, MAPS, MOUNTS, REALM_NAMES, SECTS, WORLD_H, WORLD_W } from './data'
+import { CART_COLORS, CART_NAMES, MAPS, MOUNTS, REALM_NAMES, SECTS } from './data'
 import { clamp } from './formulas'
-import { TILE_H, TILE_W } from './nav'
 import { npcMark, titleBadge } from './quests'
 import { layoutOf } from './world'
 import type { GameEngine } from './engine'
@@ -67,12 +66,14 @@ function drawSprite(
   rot = 0,
   flash = false,
   alpha = 1,
+  shear = 0,
 ): void {
   const scale = height / image.height
   const w = image.width * scale
   ctx.save()
   ctx.translate(x, y)
   if (flip) ctx.scale(-1, 1)
+  if (shear) ctx.transform(1, 0, flip ? -shear : shear, 1, 0, 0)
   if (rot) ctx.rotate(flip ? -rot : rot)
   ctx.globalAlpha *= alpha
   ctx.shadowColor = 'rgba(255, 214, 140, 0.42)'
@@ -168,32 +169,30 @@ function backdropArt(g: GameEngine): AssetPath {
 function drawBackdrop(g: GameEngine): void {
   const ctx = g.ctx
   const image = img(backdropArt(g))
-  for (let oy = 0; oy < WORLD_H; oy += TILE_H) {
-    for (let ox = 0; ox < WORLD_W; ox += TILE_W) {
-      const dw = Math.min(TILE_W, WORLD_W - ox)
-      const dh = Math.min(TILE_H, WORLD_H - oy)
-      ctx.drawImage(image, 0, 0, image.width * (dw / TILE_W), image.height * (dh / TILE_H), ox, oy, dw, dh)
-    }
-  }
+  const ww = g.worldW()
+  const wh = g.worldH()
+  ctx.imageSmoothingEnabled = true
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(image, 0, 0, ww, wh)
   const map = g.viewMapId()
   if (g.dungeon?.id === 'combo') {
     ctx.fillStyle = 'rgba(255, 168, 64, 0.08)'
-    ctx.fillRect(0, 0, WORLD_W, WORLD_H)
+    ctx.fillRect(0, 0, ww, wh)
   } else if (g.dungeon?.id === 'maze') {
     ctx.fillStyle = 'rgba(90, 210, 170, 0.1)'
-    ctx.fillRect(0, 0, WORLD_W, WORLD_H)
+    ctx.fillRect(0, 0, ww, wh)
   } else if (g.dungeon?.id === 'beasts') {
     ctx.fillStyle = 'rgba(255, 120, 48, 0.08)'
-    ctx.fillRect(0, 0, WORLD_W, WORLD_H)
+    ctx.fillRect(0, 0, ww, wh)
   } else if (map === 'frost') {
     ctx.fillStyle = 'rgba(150, 220, 255, 0.16)'
-    ctx.fillRect(0, 0, WORLD_W, WORLD_H)
+    ctx.fillRect(0, 0, ww, wh)
   } else if (map === 'altar') {
     ctx.fillStyle = 'rgba(255, 186, 72, 0.1)'
-    ctx.fillRect(0, 0, WORLD_W, WORLD_H)
+    ctx.fillRect(0, 0, ww, wh)
   } else {
     ctx.fillStyle = 'rgba(255, 236, 196, 0.05)'
-    ctx.fillRect(0, 0, WORLD_W, WORLD_H)
+    ctx.fillRect(0, 0, ww, wh)
   }
 }
 
@@ -407,32 +406,30 @@ function drawBraziers(g: GameEngine): void {
       : g.viewMapId() === 'altar'
         ? ['#ffd36a', '#ffb347', '#ffe7a8', '#ff8a4c']
         : ['#7dcea0', '#ff6a3a', '#6ec8ff', '#ffd36a']
+  const sx = g.worldW() / 1280
+  const sy = g.worldH() / 720
   const spots = [
-    [210, 156],
-    [912, 156],
-    [210, 468],
-    [912, 468],
+    [210 * sx, 156 * sy],
+    [912 * sx, 156 * sy],
+    [210 * sx, 468 * sy],
+    [912 * sx, 468 * sy],
   ]
-  for (let oy = 0; oy < WORLD_H; oy += TILE_H) {
-    for (let ox = 0; ox < WORLD_W; ox += TILE_W) {
-      spots.forEach((s, i) => {
-        const x = ox + s[0]!
-        const y = oy + s[1]!
-        ctx.save()
-        ctx.globalCompositeOperation = 'lighter'
-        const pulse = 0.45 + Math.sin(g.time * 5 + i) * 0.12
-        const grd = ctx.createRadialGradient(x, y, 4, x, y, 46)
-        grd.addColorStop(0, colors[i]!)
-        grd.addColorStop(1, 'rgba(0,0,0,0)')
-        ctx.globalAlpha = pulse
-        ctx.fillStyle = grd
-        ctx.beginPath()
-        ctx.arc(x, y, 46, 0, Math.PI * 2)
-        ctx.fill()
-        ctx.restore()
-      })
-    }
-  }
+  spots.forEach((s, i) => {
+    const x = s[0]!
+    const y = s[1]!
+    ctx.save()
+    ctx.globalCompositeOperation = 'lighter'
+    const pulse = 0.45 + Math.sin(g.time * 5 + i) * 0.12
+    const grd = ctx.createRadialGradient(x, y, 4, x, y, 56)
+    grd.addColorStop(0, colors[i]!)
+    grd.addColorStop(1, 'rgba(0,0,0,0)')
+    ctx.globalAlpha = pulse
+    ctx.fillStyle = grd
+    ctx.beginPath()
+    ctx.arc(x, y, 56, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.restore()
+  })
 }
 
 function drawDestRing(ctx: CanvasRenderingContext2D, x: number, y: number, time: number, life: number): void {
@@ -588,20 +585,25 @@ function drawSkillFx(ctx: CanvasRenderingContext2D, fx: SkillFx): void {
   if (fx.kind === 'blade') {
     ctx.rotate(fx.rot + fx.spin * t * 0.35)
     ctx.strokeStyle = '#ffe7a0'
-    ctx.lineWidth = 5.5
+    ctx.lineWidth = 6
     ctx.beginPath()
-    ctx.arc(0, 0, fx.size * 0.28, -0.9, 0.85)
+    ctx.arc(0, 0, fx.size * 0.32, -1.35, 1.25)
     ctx.stroke()
     ctx.strokeStyle = '#fff8e8'
+    ctx.lineWidth = 2.4
+    ctx.beginPath()
+    ctx.arc(0, 0, fx.size * 0.27, -1.2, 1.1)
+    ctx.stroke()
+    ctx.strokeStyle = 'rgba(90, 220, 255, 0.9)'
     ctx.lineWidth = 2.2
     ctx.beginPath()
-    ctx.arc(0, 0, fx.size * 0.24, -0.8, 0.7)
+    ctx.arc(4, 3, fx.size * 0.22, -1.05, 1.2)
     ctx.stroke()
-    ctx.strokeStyle = 'rgba(255, 90, 50, 0.85)'
-    ctx.lineWidth = 2
-    ctx.beginPath()
-    ctx.arc(6, 4, fx.size * 0.2, -0.6, 0.9)
-    ctx.stroke()
+    ctx.fillStyle = '#fff6d0'
+    for (let i = 0; i < 6; i++) {
+      const a = -1.1 + i * 0.38
+      ctx.fillRect(Math.cos(a) * fx.size * 0.3, Math.sin(a) * fx.size * 0.18, 2.2, 2.2)
+    }
   } else if (fx.kind === 'fire') {
     ctx.rotate(fx.spin * t * 2.4)
     for (let i = 0; i < 7; i++) {
@@ -658,10 +660,23 @@ function drawEnemy(ctx: CanvasRenderingContext2D, e: Enemy, time: number): void 
   const h = e.boss ? (beast ? 184 : BOSS_H) : e.elite ? 82 : MOB_H
   const bob = e.alive ? Math.sin(time * (e.boss ? 5 : 8) + e.id) * (e.boss ? 2.4 : 1.8) : 0
   const collapse = dying > 0 ? (1 - dying / 0.45) * 18 : 0
+  const lunge = (e.attackAnim ?? 0) > 0 ? ((e.attackAnim ?? 0) / 0.28) * 10 : 0
+  const dir = e.faceRight ? 1 : -1
   shadow(ctx, e.x, e.y, e.boss ? 32 : 16, e.boss ? 11 : 6)
   if (e.boss && e.alive) auraRing(ctx, e.x, e.y, beast ? 50 : 40, e.aura ?? '#ffb347', time)
   const flip = shouldFlip(enemyFacesLeft(e), e.faceRight)
-  drawSprite(ctx, image, e.x, e.y + bob + collapse, h * (dying > 0 ? 0.82 : 1), flip, dying > 0 ? 0.5 : 0, e.hitFlash > 0, dying > 0 ? dying / 0.45 : 1)
+  drawSprite(
+    ctx,
+    image,
+    e.x + dir * lunge,
+    e.y + bob + collapse,
+    h * (dying > 0 ? 0.82 : 1),
+    flip,
+    dying > 0 ? 0.55 : 0,
+    e.hitFlash > 0,
+    dying > 0 ? dying / 0.45 : 1,
+    e.lean ?? 0,
+  )
   if (e.alive) {
     hpBar(ctx, e.x, e.y - h - 8, e.boss ? 68 : 36, e.hp / e.maxHp, e.boss)
     nameplate(ctx, e.x, e.y - h - 14, `${e.name} Lv.${e.level}`, e.boss ? '#ffd27a' : '#f0e2c4')
@@ -688,16 +703,17 @@ function drawNpc(ctx: CanvasRenderingContext2D, npc: NpcActor, g: GameEngine): v
 
 function drawJianghu(ctx: CanvasRenderingContext2D, p: JianghuActor, time: number): void {
   const mounted = p.mounted
-  const bob = Math.sin(time * 10 + p.id) * 2.6
+  const bob = Math.sin(time * 11 + p.id) * (mounted ? 4.4 : 2.6)
+  const lean = p.faceRight ? 0.08 : -0.08
   shadow(ctx, p.x, p.y, mounted ? 24 : 15, mounted ? 9 : 6)
   if (mounted) {
     auraRing(ctx, p.x, p.y, 28, '#f0d9a0', time)
     const mart = img(mountArt(p.mountTier))
-    drawSprite(ctx, mart, p.x, p.y + 8 + bob * 0.4, MOUNT_H, shouldFlip(mountFacesLeft(p.mountTier), p.faceRight))
+    drawSprite(ctx, mart, p.x, p.y + 8 + bob * 0.4, MOUNT_H, shouldFlip(mountFacesLeft(p.mountTier), p.faceRight), bob * 0.012, false, 1, lean)
     const hero = img(HERO_ART[p.sect]!)
-    drawSprite(ctx, hero, p.x + (p.faceRight ? 3 : -3), p.y - 58 + bob, 58, shouldFlip(false, p.faceRight))
+    drawSprite(ctx, hero, p.x + (p.faceRight ? 3 : -3), p.y - 58 + bob, 58, shouldFlip(false, p.faceRight), 0, false, 1, lean * 0.6)
   } else {
-    drawSprite(ctx, img(HERO_ART[p.sect]!), p.x, p.y + bob, HERO_H, shouldFlip(false, p.faceRight))
+    drawSprite(ctx, img(HERO_ART[p.sect]!), p.x, p.y + bob, HERO_H, shouldFlip(false, p.faceRight), 0, false, 1, lean)
   }
   nameplate(ctx, p.x, p.y - (mounted ? 132 : 102), p.title.replace(/[【】]/g, ''), '#ffe08a')
 }
@@ -715,27 +731,49 @@ function drawHero(
   const sect = SECTS[g.save.sect]
   const mounted = g.save.mounted && g.save.mountUnlocked && !ghost
   const yy = y - z
-  const stride = g.moving ? Math.sin(g.time * (mounted ? 11 : 13)) : Math.sin(g.time * 2.2) * 0.35
-  const bob = stride * (mounted ? 4.2 : 2.8)
-  const lunge = g.attackAnim > 0 ? (g.attackAnim / 0.28) * 12 : 0
-  const rot = g.attackAnim > 0 ? (faceRight ? 0.14 : -0.14) * (g.attackAnim / 0.22) : 0
+  const stride = g.moving ? Math.sin(g.time * (mounted ? 12 : 13)) : Math.sin(g.time * 2.2) * 0.35
+  const bob = stride * (mounted ? 5.2 : 2.8)
+  const pitch = mounted && g.moving ? Math.sin(g.time * 12) * 0.08 : 0
+  const lunge = g.attackAnim > 0 ? (g.attackAnim / 0.34) * 16 : 0
+  const rot = g.attackAnim > 0 ? (faceRight ? 0.18 : -0.18) * (g.attackAnim / 0.28) : pitch
   const dir = faceRight ? 1 : -1
   const hx = x + dir * lunge
   const hover = !ghost && g.meditating ? 12 + Math.sin(g.time * 2.6) * 2 : 0
+  const lean = (g.moving ? 0.12 : 0.03) * dir + (g.attackAnim > 0 ? 0.1 * dir : 0)
 
   shadow(ctx, x, y, mounted ? 26 : 15, mounted ? 9 : 6, z + hover)
-  if (!ghost && mounted) auraRing(ctx, x, y, 32, g.save.mountTier >= 2 ? '#7dcea0' : '#f0d9a0', g.time)
+  if (!ghost && (g.moving || g.attackAnim > 0)) {
+    ctx.save()
+    ctx.globalAlpha = 0.55
+    ctx.strokeStyle = sect.color
+    ctx.lineWidth = 3
+    ctx.beginPath()
+    ctx.moveTo(hx - dir * 8, yy - 46 - hover)
+    ctx.quadraticCurveTo(hx - dir * 28, yy - 30 + Math.sin(g.time * 8) * 6, hx - dir * 46, yy - 18 + Math.cos(g.time * 7) * 5)
+    ctx.stroke()
+    ctx.strokeStyle = '#ffe7a8'
+    ctx.lineWidth = 1.4
+    ctx.beginPath()
+    ctx.moveTo(hx - dir * 6, yy - 40 - hover)
+    ctx.quadraticCurveTo(hx - dir * 24, yy - 26, hx - dir * 40, yy - 14)
+    ctx.stroke()
+    ctx.restore()
+  }
+  if (!ghost && mounted) {
+    auraRing(ctx, x, y, 32 + Math.sin(g.time * 8) * 2, g.save.mountTier >= 2 ? '#7dcea0' : '#f0d9a0', g.time)
+    auraRing(ctx, x, y, 22, '#ffe08a', g.time + 0.6)
+  }
   if (!ghost && g.combo >= 200) auraRing(ctx, x, y, 44, '#ffb347', g.time)
 
   if (mounted) {
     const mart = img(mountArt(g.save.mountTier))
     const mflip = shouldFlip(mountFacesLeft(g.save.mountTier), faceRight)
-    drawSprite(ctx, mart, hx, yy + 8 + bob * 0.45, MOUNT_H, mflip, 0, g.hitFlash > 0 && !ghost)
+    drawSprite(ctx, mart, hx, yy + 8 + bob * 0.45, MOUNT_H, mflip, pitch, g.hitFlash > 0 && !ghost, 1, lean)
     const hero = img(HERO_ART[g.save.sect]!)
-    drawSprite(ctx, hero, hx + dir * 3, yy - 56 + bob - hover, 58, shouldFlip(false, faceRight), rot, g.hitFlash > 0)
+    drawSprite(ctx, hero, hx + dir * 3, yy - 56 + bob - hover, 58, shouldFlip(false, faceRight), rot, g.hitFlash > 0, 1, lean * 0.7)
   } else {
     const hero = img(HERO_ART[g.save.sect]!)
-    drawSprite(ctx, hero, hx, yy + bob - hover, HERO_H, shouldFlip(false, faceRight), rot, g.hitFlash > 0 && !ghost, ghost ? 0.8 : 1)
+    drawSprite(ctx, hero, hx, yy + bob - hover, HERO_H, shouldFlip(false, faceRight), rot, g.hitFlash > 0 && !ghost, ghost ? 0.8 : 1, lean)
   }
 
   if (ghost && ghostColor) {

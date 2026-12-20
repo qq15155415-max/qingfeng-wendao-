@@ -14,8 +14,10 @@ import type {
 } from './types'
 
 export const SAVE_KEY = 'qingfeng-wendao-save-v1'
-export const WORLD_W = 2400
-export const WORLD_H = 1500
+export const WORLD_W = 2240
+export const WORLD_H = 1260
+export const DUNGEON_W = 1920
+export const DUNGEON_H = 1080
 export const COMBO_WINDOW = 4.2
 export const BAG_CAP = 48
 export const BAG_COLS = 8
@@ -455,8 +457,8 @@ export const DUNGEONS: Record<
     desc: '限時三息百息之內連破八波精英與魔頭，專為疊加連斬絕技而設。',
     recLevel: 1,
     viewMap: 'bamboo',
-    spawnX: 1200,
-    spawnY: 760,
+    spawnX: 960,
+    spawnY: 540,
     maxWave: 8,
     timeLimit: 180,
     reward: '大量經驗、銀兩、秘笈與寶石',
@@ -467,8 +469,8 @@ export const DUNGEONS: Record<
     desc: '五重迷蹤陣法，守護者層層加劇。通關可獲經脈銅人、坐騎進階丹與精鐵寶石。',
     recLevel: 4,
     viewMap: 'frost',
-    spawnX: 1200,
-    spawnY: 760,
+    spawnX: 960,
+    spawnY: 540,
     maxWave: 5,
     timeLimit: 0,
     reward: '經脈銅人、坐騎進階丹、精鐵與寶石',
@@ -479,8 +481,8 @@ export const DUNGEONS: Record<
     desc: '依序挑戰青龍、白虎、朱雀、玄武。聖獸各懷元素殺招，通關必得紫金裝、高階寶石與秘笈。',
     recLevel: 8,
     viewMap: 'altar',
-    spawnX: 1200,
-    spawnY: 760,
+    spawnX: 960,
+    spawnY: 540,
     maxWave: 4,
     timeLimit: 0,
     reward: '紫／金裝、高階寶石、秘笈',

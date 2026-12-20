@@ -607,7 +607,7 @@ export function Panels({ panel, hud, engine, onClose, onReset }: Props) {
                       )}
                       {learned &&
                         def.kind === 'active' &&
-                        ([0, 1, 2, 3] as const).map((slot) => (
+                        ([0, 1, 2, 3, 4] as const).map((slot) => (
                           <button key={slot} className="btn jade" onClick={() => engine.assignHotbar(slot, def.id)}>
                             裝配{slot + 1}
                           </button>

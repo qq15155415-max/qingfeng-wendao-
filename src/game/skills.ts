@@ -3,7 +3,7 @@ import { uid } from './formulas'
 import type { Item, PersistState, SectId, SkillDef, SkillShape } from './types'
 
 export type SkillBookKind = 'active' | 'passive'
-export type HotbarSlots = [string | null, string | null, string | null, string | null]
+export type HotbarSlots = [string | null, string | null, string | null, string | null, string | null]
 
 export interface MartialSkillDef {
   id: string
@@ -317,7 +317,7 @@ export function defaultLearnedSkills(): Record<string, number> {
 }
 
 export function defaultHotbar(): HotbarSlots {
-  return [SECT_STARTER_ID, null, null, BASIC_STRIKE_ID]
+  return [SECT_STARTER_ID, null, null, BASIC_STRIKE_ID, null]
 }
 
 export function makeSkillBook(skillId: string): Item {
@@ -393,7 +393,10 @@ export function ensureSkillSave(save: PersistState, migrated = false): void {
       save.learnedSkills[SECT_STARTER_ID] = Math.max(1, save.learnedSkills[SECT_STARTER_ID] ?? 1)
     }
   }
-  if (!save.hotbarSkills || save.hotbarSkills.length !== 4) save.hotbarSkills = defaultHotbar()
+  const rawBar = save.hotbarSkills as unknown as (string | null)[] | undefined
+  if (!rawBar || rawBar.length < 4) save.hotbarSkills = defaultHotbar()
+  else if (rawBar.length < 5) save.hotbarSkills = [...rawBar, null] as HotbarSlots
+  else save.hotbarSkills = rawBar.slice(0, 5) as HotbarSlots
   if (!save.skillMastery) save.skillMastery = {}
 }
 

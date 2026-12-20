@@ -34,6 +34,8 @@ import {
   REALM_ORDER,
   SECTS,
   SKILL_RANGE,
+  DUNGEON_H,
+  DUNGEON_W,
   WORLD_H,
   WORLD_W,
 } from './data'
@@ -170,15 +172,15 @@ export class GameEngine {
   time = 0
   hitStop = 0
 
-  px = 640
-  py = 1088
+  px = 1120
+  py = 780
   facing = 0
   faceRight = true
   z = 0
   attackCd = 0
   comboStep = 0
   attackAnim = 0
-  skillCd: [number, number, number, number] = [0, 0, 0, 0]
+  skillCd: [number, number, number, number, number] = [0, 0, 0, 0, 0]
   iframe = 0
   qgTime = 0
   qgDur = 0.34
@@ -229,7 +231,7 @@ export class GameEngine {
   pending: PendingAction | null = null
   dialogueNpc: NpcActor | null = null
   hoverCursor: CursorKind = 'default'
-  mouseWorld = { x: 640, y: 1088 }
+  mouseWorld = { x: 1120, y: 780 }
   queuedSkill = -2
 
   input: InputState = {
@@ -278,6 +280,14 @@ export class GameEngine {
 
   viewMapId(): MapId {
     return this.dungeon?.viewMap ?? this.save.mapId
+  }
+
+  worldW(): number {
+    return this.dungeon ? DUNGEON_W : WORLD_W
+  }
+
+  worldH(): number {
+    return this.dungeon ? DUNGEON_H : WORLD_H
   }
 
   start(): void {
@@ -972,7 +982,7 @@ export class GameEngine {
   }
 
   assignHotbar(slot: number, skillId: string | null): void {
-    if (slot < 0 || slot > 3) return
+    if (slot < 0 || slot > 4) return
     if (skillId && !isLearned(this.save, skillId)) {
       this.note('尚未學會此武學')
       return
@@ -984,14 +994,15 @@ export class GameEngine {
         return
       }
     }
-    const bar = [...(this.save.hotbarSkills ?? [SECT_STARTER_ID, null, null, BASIC_STRIKE_ID])] as [
+    const bar = [...(this.save.hotbarSkills ?? [SECT_STARTER_ID, null, null, BASIC_STRIKE_ID, null])] as [
+      string | null,
       string | null,
       string | null,
       string | null,
       string | null,
     ]
     if (skillId) {
-      for (let i = 0; i < 4; i++) if (bar[i] === skillId) bar[i] = null
+      for (let i = 0; i < 5; i++) if (bar[i] === skillId) bar[i] = null
     }
     bar[slot] = skillId
     this.save.hotbarSkills = bar
@@ -1063,7 +1074,8 @@ export class GameEngine {
   }
 
   private autoAssignHotbar(skillId: string): void {
-    const bar = [...(this.save.hotbarSkills ?? [SECT_STARTER_ID, null, null, BASIC_STRIKE_ID])] as [
+    const bar = [...(this.save.hotbarSkills ?? [SECT_STARTER_ID, null, null, BASIC_STRIKE_ID, null])] as [
+      string | null,
       string | null,
       string | null,
       string | null,
@@ -1083,7 +1095,7 @@ export class GameEngine {
   }
 
   private hotbarResolved() {
-    const bar = this.save.hotbarSkills ?? [SECT_STARTER_ID, null, null, BASIC_STRIKE_ID]
+    const bar = this.save.hotbarSkills ?? [SECT_STARTER_ID, null, null, BASIC_STRIKE_ID, null]
     return bar.map((id) => {
       if (!id) return null
       const def = martialById(id)
@@ -1168,10 +1180,11 @@ export class GameEngine {
       qinggongTier: this.save.qinggongTier,
       stamina: this.stamina,
       maxStamina: qg.stamina,
-      skillCds: [...this.skillCd] as [number, number, number, number],
-      skillMax: this.hotbarResolved().map((s) => s?.cd ?? 1) as [number, number, number, number],
-      skillNames: this.hotbarResolved().map((s) => s?.name ?? '空') as [string, string, string, string],
-      hotbarSkills: [...(this.save.hotbarSkills ?? [SECT_STARTER_ID, null, null, BASIC_STRIKE_ID])] as [
+      skillCds: [...this.skillCd] as [number, number, number, number, number],
+      skillMax: this.hotbarResolved().map((s) => s?.cd ?? 1) as [number, number, number, number, number],
+      skillNames: this.hotbarResolved().map((s) => s?.name ?? '空') as [string, string, string, string, string],
+      hotbarSkills: [...(this.save.hotbarSkills ?? [SECT_STARTER_ID, null, null, BASIC_STRIKE_ID, null])] as [
+        string | null,
         string | null,
         string | null,
         string | null,
@@ -1198,8 +1211,8 @@ export class GameEngine {
       savedAt: this.savedAt,
       px: this.px,
       py: this.py,
-      worldW: WORLD_W,
-      worldH: WORLD_H,
+      worldW: this.worldW(),
+      worldH: this.worldH(),
       bossName: boss?.name ?? layout.boss.name,
       bossHp: boss?.hp ?? 0,
       bossMaxHp: boss?.maxHp ?? 1,
@@ -1322,19 +1335,20 @@ export class GameEngine {
   debugTownShot(): void {
     this.save.mounted = true
     this.save.mountUnlocked = true
-    this.px = 640
-    this.py = 1088
+    this.save.exp = Math.max(this.save.exp, 18)
+    this.px = 1120
+    this.py = 780
     this.faceRight = true
     const spots = [
-      { x: 470, y: 1040 },
-      { x: 820, y: 1048 },
-      { x: 500, y: 1168 },
-      { x: 800, y: 1176 },
-      { x: 620, y: 960 },
-      { x: 700, y: 1220 },
+      { x: 900, y: 700 },
+      { x: 1320, y: 690 },
+      { x: 860, y: 860 },
+      { x: 1360, y: 880 },
+      { x: 1120, y: 620 },
+      { x: 1180, y: 940 },
     ]
     this.jianghu.forEach((p, i) => {
-      const spot = nearestWalkable(this.obstacles, spots[i % spots.length]!.x, spots[i % spots.length]!.y)
+      const spot = nearestWalkable(this.obstacles, spots[i % spots.length]!.x, spots[i % spots.length]!.y, !!this.dungeon)
       p.x = spot.x
       p.y = spot.y
       p.destX = spot.x
@@ -1348,10 +1362,11 @@ export class GameEngine {
 
   debugCombatShot(): void {
     const camp = layoutOf(this.save.mapId).camps[0]!
-    const stand = nearestWalkable(this.obstacles, camp.x - 36, camp.y + 42)
+    const stand = nearestWalkable(this.obstacles, camp.x - 36, camp.y + 42, !!this.dungeon)
     this.px = stand.x
     this.py = stand.y
     this.save.mounted = false
+    this.save.exp = Math.max(this.save.exp, 22)
     this.combo = 42
     this.comboTimer = 4
     this.autoBattle = false
@@ -1360,7 +1375,9 @@ export class GameEngine {
     if (mob) {
       this.lockTarget(mob)
       this.hurtEnemy(mob, 0.4, false)
-      this.spawnFx('blade', this.px + 34, this.py - 18, 150, 1.2, 0.2)
+      this.attackAnim = 0.34
+      this.spawnAttackAfterimages()
+      this.spawnFx('blade', this.px + 34, this.py - 18, 168, 1.2, 0.2)
       this.floats.push({ x: mob.x, y: mob.y - 40, vy: -18, life: 3, text: '128', color: '#fff8ee', size: 18 })
       this.floats.push({ x: mob.x + 18, y: mob.y - 58, vy: -16, life: 3, text: '246', color: '#ffcf4a', size: 24, crit: true })
     }
@@ -1385,17 +1402,20 @@ export class GameEngine {
 
   debugDungeonShot(): void {
     if (!this.dungeon) this.enterDungeon('combo')
+    this.save.exp = Math.max(this.save.exp, 28)
     this.combo = 56
     this.comboTimer = 4
     this.autoBattle = false
-    const stand = nearestWalkable(this.obstacles, this.dungeon!.spawnX - 28, this.dungeon!.spawnY + 36)
+    const stand = nearestWalkable(this.obstacles, this.dungeon!.spawnX - 28, this.dungeon!.spawnY + 36, true)
     this.px = stand.x
     this.py = stand.y
     const mob = this.enemies.find((e) => e.alive)
     if (mob) {
       this.lockTarget(mob)
       this.hurtEnemy(mob, 0.35, false)
-      this.spawnFx('blade', this.px + 30, this.py - 16, 150, 1.2, 0)
+      this.attackAnim = 0.34
+      this.spawnAttackAfterimages()
+      this.spawnFx('blade', this.px + 30, this.py - 16, 168, 1.2, 0)
       this.floats.push({ x: mob.x, y: mob.y - 42, vy: -16, life: 3, text: '188', color: '#fff8ee', size: 18 })
     }
     this.updateCamera(1)
@@ -1537,7 +1557,7 @@ export class GameEngine {
     this.attackAnim = Math.max(0, this.attackAnim - dt)
     this.hitFlash = Math.max(0, this.hitFlash - dt)
     this.shake = Math.max(0, this.shake - dt * 8)
-    this.skillCd = this.skillCd.map((c) => Math.max(0, c - dt)) as [number, number, number, number]
+    this.skillCd = this.skillCd.map((c) => Math.max(0, c - dt)) as [number, number, number, number, number]
     this.save.mp = clamp(this.save.mp + dt * 4.5, 0, this.stats.maxMp)
     const regen = 1.6 + passiveBonuses(this.save).regen
     if (this.save.hp < this.stats.maxHp) this.save.hp = clamp(this.save.hp + dt * regen, 0, this.stats.maxHp)
@@ -1551,7 +1571,7 @@ export class GameEngine {
       this.qgTime -= dt
       const t = 1 - this.qgTime / this.qgDur
       this.z = Math.sin(t * Math.PI) * qg.jump
-      const stepped = resolveMove(this.obstacles, this.px, this.py, this.px + this.qgDx * dt, this.py + this.qgDy * dt)
+      const stepped = resolveMove(this.obstacles, this.px, this.py, this.px + this.qgDx * dt, this.py + this.qgDy * dt, 10, !!this.dungeon)
       this.px = stepped.x
       this.py = stepped.y
       this.afterimages.push({
@@ -1560,9 +1580,10 @@ export class GameEngine {
         z: this.z,
         facing: this.facing,
         faceRight: this.faceRight,
-        life: 0.28,
+        life: 0.42,
         color: this.save.qinggongTier >= 2 ? '#f0d9a0' : '#7fe7ff',
       })
+      if (this.afterimages.length > 4) this.afterimages.splice(0, this.afterimages.length - 4)
       this.clampPlayer()
       if (this.qgTime <= 0) this.z = 0
       this.updateCamera(dt)
@@ -1615,7 +1636,7 @@ export class GameEngine {
       this.facing = Math.atan2(my, mx)
       if (Math.abs(mx) > 0.08) this.faceRight = mx > 0
       const spd = this.stats.spd * (this.save.mounted ? 1 : 0.92)
-      const next = resolveMove(this.obstacles, this.px, this.py, this.px + mx * spd * dt, this.py + my * spd * dt)
+      const next = resolveMove(this.obstacles, this.px, this.py, this.px + mx * spd * dt, this.py + my * spd * dt, 10, !!this.dungeon)
       this.px = next.x
       this.py = next.y
       if (Math.random() < 0.35) {
@@ -1719,12 +1740,13 @@ export class GameEngine {
     const sect = SECTS[this.save.sect]
     this.comboStep = (this.comboStep + 1) % 3
     this.attackCd = this.comboStep === 2 ? 0.42 : 0.28
-    this.attackAnim = 0.22
+    this.attackAnim = 0.34
     const reach = 62 + this.comboStep * 8
     const mul = 1 + this.comboStep * 0.18
     this.audio.slash()
     this.slashFx(reach, sect.color)
-    this.spawnFx('blade', this.px + Math.cos(this.facing) * 36, this.py - 22 + Math.sin(this.facing) * 18, 128, 0.24, this.facing)
+    this.spawnAttackAfterimages()
+    this.spawnFx('blade', this.px + Math.cos(this.facing) * 36, this.py - 22 + Math.sin(this.facing) * 18, 156, 0.28, this.facing)
     const locked = this.enemies.find((e) => e.alive && e.id === this.targetId)
     if (locked && dist(locked.x, locked.y, this.px, this.py) <= reach + locked.radius + 10) {
       this.hurtEnemy(locked, mul, false)
@@ -1855,8 +1877,9 @@ export class GameEngine {
     e.hp -= dmg
     e.hitFlash = 0.14
     const ang = Math.atan2(e.y - this.py, e.x - this.px)
-    e.x += Math.cos(ang) * (e.boss ? 5 : 10)
-    e.y += Math.sin(ang) * (e.boss ? 5 : 10)
+    e.x += Math.cos(ang) * (e.boss ? 8 : 16)
+    e.y += Math.sin(ang) * (e.boss ? 8 : 16)
+    e.lean = (e.faceRight ? -1 : 1) * 0.18
     this.floats.push({
       x: e.x,
       y: e.y - 36,
@@ -2402,9 +2425,9 @@ export class GameEngine {
   }
 
   private setPath(x: number, y: number): void {
-    const goal = nearestWalkable(this.obstacles, x, y)
+    const goal = nearestWalkable(this.obstacles, x, y, !!this.dungeon)
     this.pointerTarget = { x: goal.x, y: goal.y }
-    this.pathWaypoints = findPath(this.obstacles, this.px, this.py, goal.x, goal.y)
+    this.pathWaypoints = findPath(this.obstacles, this.px, this.py, goal.x, goal.y, !!this.dungeon)
   }
 
   layoutNow() {
@@ -2443,7 +2466,7 @@ export class GameEngine {
         this.pointerTarget = null
         this.tryAttack()
       }
-      for (let i = 3; i >= 0; i--) {
+        for (let i = 4; i >= 0; i--) {
         const id = this.save.hotbarSkills?.[i]
         if (!id || id === BASIC_STRIKE_ID) continue
         const def = martialById(id)
@@ -2526,6 +2549,8 @@ export class GameEngine {
         continue
       }
       e.hitFlash = Math.max(0, e.hitFlash - dt)
+      e.attackAnim = Math.max(0, (e.attackAnim ?? 0) - dt)
+      e.lean = (e.lean ?? 0) * Math.max(0, 1 - dt * 6)
       e.slow = Math.max(0, e.slow - dt)
       e.attackCd = Math.max(0, e.attackCd - dt)
       e.skillCd = Math.max(0, e.skillCd - dt)
@@ -2555,6 +2580,8 @@ export class GameEngine {
         } else if (e.attackCd <= 0) {
           e.attackCd = e.boss ? 1.15 : 1.45
           e.ai = 'attack'
+          e.attackAnim = 0.28
+          e.lean = e.faceRight ? 0.16 : -0.16
           this.hurtPlayer(e.atk, e.x, e.y)
         }
         if (e.boss && e.skillCd <= 0) {
@@ -2581,8 +2608,8 @@ export class GameEngine {
         }
         if (e.ai === 'patrol') this.stepToward(e, e.patrolX, e.patrolY, spd * 0.38, dt)
       }
-      e.x = clamp(e.x, 30, WORLD_W - 30)
-      e.y = clamp(e.y, 30, WORLD_H - 30)
+      e.x = clamp(e.x, 30, this.worldW() - 30)
+      e.y = clamp(e.y, 30, this.worldH() - 30)
     }
   }
 
@@ -2590,7 +2617,7 @@ export class GameEngine {
     const d = dist(e.x, e.y, tx, ty) || 1
     const dx = (tx - e.x) / d
     const dy = (ty - e.y) / d
-    const next = resolveMove(this.obstacles, e.x, e.y, e.x + dx * spd * dt, e.y + dy * spd * dt, 8)
+    const next = resolveMove(this.obstacles, e.x, e.y, e.x + dx * spd * dt, e.y + dy * spd * dt, 8, !!this.dungeon)
     e.x = next.x
     e.y = next.y
     e.facing = Math.atan2(dy, dx)
@@ -2623,7 +2650,7 @@ export class GameEngine {
       if (dist(p.x, p.y, p.destX, p.destY) < 16 || p.wait <= 0) {
         const layout = layoutOf(this.save.mapId)
         const town = layout.zones.find((z) => z.kind === 'safe') ?? layout.zones[0]!
-        const dest = nearestWalkable(this.obstacles, town.x + rand(-190, 190), town.y + rand(-130, 130))
+        const dest = nearestWalkable(this.obstacles, town.x + rand(-190, 190), town.y + rand(-130, 130), !!this.dungeon)
         p.destX = dest.x
         p.destY = dest.y
         p.wait = rand(2.2, 4.5)
@@ -2637,7 +2664,7 @@ export class GameEngine {
     const d = dist(p.x, p.y, tx, ty) || 1
     const dx = (tx - p.x) / d
     const dy = (ty - p.y) / d
-    const next = resolveMove(this.obstacles, p.x, p.y, p.x + dx * spd * dt, p.y + dy * spd * dt, 8)
+    const next = resolveMove(this.obstacles, p.x, p.y, p.x + dx * spd * dt, p.y + dy * spd * dt, 8, !!this.dungeon)
     p.x = next.x
     p.y = next.y
     if (Math.abs(dx) > 0.05) p.faceRight = dx > 0
@@ -2874,18 +2901,18 @@ export class GameEngine {
   }
 
   private clampPlayer(): void {
-    this.px = clamp(this.px, 24, WORLD_W - 24)
-    this.py = clamp(this.py, 24, WORLD_H - 24)
-    if (isBlocked(this.obstacles, this.px, this.py)) {
-      const safe = nearestWalkable(this.obstacles, this.px, this.py)
+    this.px = clamp(this.px, 24, this.worldW() - 24)
+    this.py = clamp(this.py, 24, this.worldH() - 24)
+    if (isBlocked(this.obstacles, this.px, this.py, 10, !!this.dungeon)) {
+      const safe = nearestWalkable(this.obstacles, this.px, this.py, !!this.dungeon)
       this.px = safe.x
       this.py = safe.y
     }
   }
 
   private updateCamera(dt: number): void {
-    const tx = clamp(this.px - this.viewW / 2, 0, Math.max(0, WORLD_W - this.viewW))
-    const ty = clamp(this.py - this.viewH / 2, 0, Math.max(0, WORLD_H - this.viewH))
+    const tx = clamp(this.px - this.viewW / 2, 0, Math.max(0, this.worldW() - this.viewW))
+    const ty = clamp(this.py - this.viewH / 2, 0, Math.max(0, this.worldH() - this.viewH))
     const k = 1 - Math.exp(-dt * 7.5)
     this.camX += (tx - this.camX) * k
     this.camY += (ty - this.camY) * k
@@ -2942,6 +2969,21 @@ export class GameEngine {
         max: 0.35,
         size: 3.2,
         color,
+      })
+    }
+  }
+
+  private spawnAttackAfterimages(): void {
+    const dir = this.faceRight ? 1 : -1
+    for (let i = 1; i <= 3; i++) {
+      this.afterimages.push({
+        x: this.px - dir * i * 10,
+        y: this.py + i * 2,
+        z: this.z,
+        facing: this.facing,
+        faceRight: this.faceRight,
+        life: 0.22 + i * 0.04,
+        color: i % 2 ? '#7fe7ff' : '#ffe08a',
       })
     }
   }
@@ -3097,16 +3139,16 @@ export class GameEngine {
     const layout = layoutOf(this.save.mapId)
     const town = layout.zones.find((z) => z.kind === 'safe') ?? layout.zones[0]!
     const spots = [
-      { x: town.x - 168, y: town.y - 36 },
-      { x: town.x + 176, y: town.y - 28 },
-      { x: town.x - 150, y: town.y + 78 },
-      { x: town.x + 158, y: town.y + 86 },
-      { x: town.x - 28, y: town.y - 118 },
-      { x: town.x + 36, y: town.y + 128 },
+      { x: town.x - 220, y: town.y - 70 },
+      { x: town.x + 230, y: town.y - 60 },
+      { x: town.x - 200, y: town.y + 110 },
+      { x: town.x + 210, y: town.y + 120 },
+      { x: town.x - 40, y: town.y - 150 },
+      { x: town.x + 50, y: town.y + 160 },
     ]
     this.jianghu = JIANGHU_NAMES.map((p, i) => {
       const spot = spots[i % spots.length]!
-      const walk = nearestWalkable(this.obstacles, spot.x, spot.y)
+      const walk = nearestWalkable(this.obstacles, spot.x, spot.y, !!this.dungeon)
       return {
         id: this.nextId++,
         name: p.name,
@@ -3446,8 +3488,8 @@ export class GameEngine {
       cartHp: 220 + this.save.level * 18,
       cartMaxHp: 220 + this.save.level * 18,
       destMap: 'desert',
-      destX: 420,
-      destY: 1100,
+      destX: 860,
+      destY: 680,
       wave: 0,
       maxWave: 2,
       traveled: 0,

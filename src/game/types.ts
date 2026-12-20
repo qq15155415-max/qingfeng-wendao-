@@ -141,7 +141,7 @@ export interface PersistState {
   talkedNpcs?: string[]
   learnedSkills?: Record<string, number>
   skillMastery?: Record<string, number>
-  hotbarSkills?: [string | null, string | null, string | null, string | null]
+  hotbarSkills?: [string | null, string | null, string | null, string | null, string | null]
   gems?: GemBag
   sockets?: SocketMap
   copperMen?: number
@@ -299,10 +299,10 @@ export interface HudSnapshot {
   qinggongTier: number
   stamina: number
   maxStamina: number
-  skillCds: [number, number, number, number]
-  skillMax: [number, number, number, number]
-  skillNames: [string, string, string, string]
-  hotbarSkills: [string | null, string | null, string | null, string | null]
+  skillCds: [number, number, number, number, number]
+  skillMax: [number, number, number, number, number]
+  skillNames: [string, string, string, string, string]
+  hotbarSkills: [string | null, string | null, string | null, string | null, string | null]
   learnedSkills: Record<string, number>
   inventory: Item[]
   equipment: Record<SlotId, Item | null>
@@ -408,6 +408,8 @@ export interface Enemy {
   noRespawn?: boolean
   escortBandit?: boolean
   dying?: number
+  attackAnim?: number
+  lean?: number
 }
 
 export interface LootDrop {

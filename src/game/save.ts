@@ -87,7 +87,7 @@ function migrate(data: PersistState): PersistState {
   if (data.mpPotions == null) data.mpPotions = 3
   if (data.bestCombo == null) data.bestCombo = 0
   const spawn = layoutOf(data.mapId)
-  if (data.px == null || data.py == null) {
+  if (data.px == null || data.py == null || data.px > 2200 || data.py > 1220) {
     data.px = spawn.spawnX
     data.py = spawn.spawnY
   }
@@ -118,7 +118,7 @@ function migrate(data: PersistState): PersistState {
       'earth-slash': 1,
       'vajra-shield': 1,
     }
-    data.hotbarSkills = ['sect-starter', 'earth-slash', 'flame-palm', 'basic-strike']
+    data.hotbarSkills = ['sect-starter', 'earth-slash', 'flame-palm', 'basic-strike', null]
   }
   const mer = emptyMeridians()
   for (const id of MERIDIAN_ORDER) mer[id] = data.meridians?.[id] ?? 0
