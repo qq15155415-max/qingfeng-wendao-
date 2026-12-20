@@ -1,4 +1,4 @@
-import { drawBiped, drawMountBody, drawSash, sashColor } from './animator'
+import { drawBiped, drawMountBody, drawSash, drawSheetFrame, sashColor } from './animator'
 import { img, type AssetPath } from './assets'
 import { CART_COLORS, CART_NAMES, MAPS, MOUNTS, REALM_NAMES, SECTS } from './data'
 import { clamp } from './formulas'
@@ -22,6 +22,9 @@ const PROP_ART: Record<WorldProp['kind'], AssetPath> = {
   archway: 'v3/prop_archway_occlusion.webp',
 }
 
+const WALK_FOOT_X = [188, 144, 178, 159]
+const ATTACK_FOOT_X = [84, 46, 73, 72]
+const GALLOP_FOOT_X = [194, 201, 187, 129]
 const HERO_H = 88
 const MOUNT_H = 124
 const NPC_H = 86
@@ -89,7 +92,7 @@ function shadow(ctx: CanvasRenderingContext2D, x: number, y: number, rx: number,
   const k = clamp(1 - lift / 90, 0.35, 1)
   ctx.fillStyle = `rgba(18, 12, 8, ${0.46 * k})`
   ctx.beginPath()
-  ctx.ellipse(x, y + 3, rx * k, ry * k, 0, 0, Math.PI * 2)
+  ctx.ellipse(x, y, rx * k, ry * k, 0, 0, Math.PI * 2)
   ctx.fill()
 }
 
@@ -713,9 +716,9 @@ function drawJianghu(ctx: CanvasRenderingContext2D, p: JianghuActor, time: numbe
   if (mounted) {
     auraRing(ctx, p.x, p.y, 28, '#f0d9a0', time)
     const mart = img(mountArt(p.mountTier))
-    drawMountBody(ctx, mart, p.x, p.y + 8, MOUNT_H, shouldFlip(mountFacesLeft(p.mountTier), p.faceRight), p.mountTier, phase, 0.85)
+    drawMountBody(ctx, mart, p.x, p.y, MOUNT_H, shouldFlip(mountFacesLeft(p.mountTier), p.faceRight), p.mountTier, phase, 0.85)
     const hero = img(HERO_ART[p.sect]!)
-    drawBiped(ctx, hero, p.x + (p.faceRight ? 3 : -3), p.y - 58, 58, {
+    drawBiped(ctx, hero, p.x + (p.faceRight ? 3 : -3), p.y - 62, 58, {
       phase,
       moveBlend: 0.55,
       faceRight: p.faceRight,
@@ -743,7 +746,8 @@ function drawHero(
   const sect = SECTS[g.save.sect]
   const mounted = g.save.mounted && g.save.mountUnlocked && !ghost
   const yy = y - z
-  const lunge = g.attackAnim > 0 ? (g.attackAnim / 0.34) * 16 : 0
+  const sheetHero = !ghost && g.save.sect === 'qinglian'
+  const lunge = g.attackAnim > 0 && !sheetHero ? (g.attackAnim / 0.34) * 16 : 0
   const rot = g.attackAnim > 0 ? (faceRight ? 0.18 : -0.18) * (g.attackAnim / 0.28) : 0
   const dir = faceRight ? 1 : -1
   const hx = x + dir * lunge
@@ -752,7 +756,7 @@ function drawHero(
   const phase = ghost ? g.time * 8 : g.stridePhase
   const blend = ghost ? 0.7 : g.moveBlend
 
-  shadow(ctx, x, y, mounted ? 26 : 15, mounted ? 9 : 6, z + hover)
+  shadow(ctx, hx, y, mounted ? 34 : 16, mounted ? 11 : 6, z + hover)
   if (!ghost) drawSash(ctx, g.sash, sashColor(g.save.sect))
   if (!ghost && mounted) {
     auraRing(ctx, x, y, 32 + Math.sin(g.time * 8) * 2, g.save.mountTier >= 2 ? '#7dcea0' : '#f0d9a0', g.time)
@@ -760,19 +764,47 @@ function drawHero(
   }
   if (!ghost && g.combo >= 200) auraRing(ctx, x, y, 44, '#ffb347', g.time)
 
+  const speed = ghost ? 40 : g.moveSpeed
+  const sheetHorse = mounted && g.save.mountTier < 2
+  const flip = !faceRight
+
   if (mounted) {
-    const mart = img(mountArt(g.save.mountTier))
-    const mflip = shouldFlip(mountFacesLeft(g.save.mountTier), faceRight)
-    drawMountBody(ctx, mart, hx, yy + 8, MOUNT_H, mflip, g.save.mountTier, phase, Math.max(0.2, blend), g.hitFlash > 0 && !ghost)
-    const hero = img(HERO_ART[g.save.sect]!)
-    drawBiped(ctx, hero, hx + dir * 3, yy - 56 - hover, 58, {
-      phase,
-      moveBlend: Math.max(0.25, blend),
-      faceRight,
-      flash: g.hitFlash > 0,
-      rot,
-      shear: lean * 0.7,
-    })
+    if (sheetHorse) {
+      const gallop = img('anim/mount_horse_gallop_sheet.webp')
+      const fps = 10.5 * Math.max(0.75, Math.min(1.3, speed / 140))
+      const frame = speed > 5 ? Math.floor(g.time * fps) % 4 : 0
+      const bob = speed > 5 ? [0, -3, -1, 2][frame]! : Math.sin(g.time * 2.2) * 1.2
+      drawSheetFrame(ctx, gallop, frame, hx, yy, 150, flip, g.hitFlash > 0 && !ghost, 1, GALLOP_FOOT_X[frame])
+      const rider = img(HERO_ART[g.save.sect]!)
+      drawSprite(ctx, rider, hx - dir * 4, yy - 46 + bob - hover, 54, flip, 0, g.hitFlash > 0, 1, 0)
+    } else {
+      const mart = img(mountArt(g.save.mountTier))
+      const mflip = shouldFlip(mountFacesLeft(g.save.mountTier), faceRight)
+      drawMountBody(ctx, mart, hx, yy, MOUNT_H, mflip, g.save.mountTier, phase, Math.max(0.2, blend), g.hitFlash > 0 && !ghost)
+      const hero = img(HERO_ART[g.save.sect]!)
+      drawBiped(ctx, hero, hx + dir * 3, yy - 62 - hover, 58, {
+        phase,
+        moveBlend: Math.max(0.25, blend),
+        faceRight,
+        flash: g.hitFlash > 0,
+        rot,
+        shear: lean * 0.7,
+      })
+    }
+  } else if (sheetHero) {
+    const bounce = speed > 5 ? Math.abs(Math.sin(g.time * 9.5)) * 2.6 : Math.sin(g.time * 2.2) * 1.1
+    if (g.attackAnim > 0) {
+      const t = 1 - g.attackAnim / 0.34
+      const frame = Math.min(3, Math.floor(t * 4))
+      drawSheetFrame(ctx, img('anim/hero_qinglian_attack_sheet.webp'), frame, hx, yy - hover, 124, flip, g.hitFlash > 0, 1, ATTACK_FOOT_X[frame])
+    } else if (speed > 5) {
+      const fps = 9.5 * Math.max(0.75, Math.min(1.35, speed / 120))
+      const frame = Math.floor(g.time * fps) % 4
+      drawSheetFrame(ctx, img('anim/hero_qinglian_walk_sheet.webp'), frame, hx, yy - bounce - hover, 118, flip, g.hitFlash > 0, 1, WALK_FOOT_X[frame])
+    } else {
+      const hero = img(HERO_ART.qinglian!)
+      drawSprite(ctx, hero, hx, yy - bounce - hover, HERO_H, flip, 0, g.hitFlash > 0, 1, 0)
+    }
   } else {
     const hero = img(HERO_ART[g.save.sect]!)
     drawBiped(ctx, hero, hx, yy - hover, HERO_H, {

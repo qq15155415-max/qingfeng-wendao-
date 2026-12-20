@@ -192,6 +192,7 @@ export class GameEngine {
   shake = 0
   moving = false
   moveBlend = 0
+  moveSpeed = 0
   stridePhase = 0
   faceBlend = 1
   sash: { x: number; y: number; px: number; py: number }[] = []
@@ -1650,6 +1651,8 @@ export class GameEngine {
       this.save.mounted = true
       this.refreshStatsSoft()
     }
+    const ox = this.px
+    const oy = this.py
     if (wantMove) {
       this.facing = Math.atan2(my, mx)
       if (Math.abs(mx) > 0.08) this.faceRight = mx > 0
@@ -1697,6 +1700,8 @@ export class GameEngine {
         })
       }
     }
+    const traveled = dt > 0 ? Math.hypot(this.px - ox, this.py - oy) / dt : 0
+    this.moveSpeed += (traveled - this.moveSpeed) * Math.min(1, dt * 10)
     this.clampPlayer()
     this.updateCamera(dt)
   }

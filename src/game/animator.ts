@@ -31,6 +31,44 @@ function blit(
   ctx.drawImage(image, sx, sy, sw, sh, dx, dy, dw, dh)
 }
 
+export function drawSheetFrame(
+  ctx: CanvasRenderingContext2D,
+  image: HTMLImageElement,
+  frame: number,
+  x: number,
+  y: number,
+  height: number,
+  flip: boolean,
+  flash = false,
+  alpha = 1,
+  footX = 128,
+): void {
+  const cell = 256
+  const index = ((Math.floor(frame) % 4) + 4) % 4
+  const scale = height / cell
+  const foot = 248
+  ctx.save()
+  ctx.translate(x, y)
+  if (flip) ctx.scale(-1, 1)
+  ctx.globalAlpha *= alpha
+  ctx.shadowColor = 'rgba(255, 214, 140, 0.35)'
+  ctx.shadowBlur = 6
+  if (flash) ctx.filter = 'brightness(2.8) saturate(0.12)'
+  ctx.drawImage(
+    image,
+    index * cell,
+    0,
+    cell,
+    cell,
+    (-cell * scale) / 2 - (footX - cell / 2) * scale,
+    -foot * scale,
+    cell * scale,
+    cell * scale,
+  )
+  ctx.filter = 'none'
+  ctx.restore()
+}
+
 export function drawBiped(
   ctx: CanvasRenderingContext2D,
   image: HTMLImageElement,
@@ -44,8 +82,8 @@ export function drawBiped(
   const blend = Math.max(0, Math.min(1, pose.moveBlend))
   const phase = pose.phase
   const breath = Math.sin(phase * 0.45) * (1.2 + blend * 0.6)
-  const stride = 11 * blend
-  const lift = 8 * blend
+  const stride = 8 * blend
+  const lift = 3.2 * blend
 
   ctx.save()
   ctx.translate(x, y)
