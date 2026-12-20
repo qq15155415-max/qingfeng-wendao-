@@ -2,9 +2,22 @@ import { useState } from 'react'
 import {
   BAG_CAP,
   BAG_COLS,
+  BOWS,
+  CART_COLORS,
+  CART_MUL,
+  CART_NAMES,
   COMBO_TIERS,
+  DUNGEON_ORDER,
+  DUNGEONS,
+  ESCORT_REFRESH_COST,
+  GEM_COLORS,
+  GEM_MAX_LV,
+  GEM_NAMES,
+  GEM_ORDER,
+  GEM_STATS,
   MAP_ORDER,
   MAPS,
+  MERIDIAN_BONUS,
   MERIDIAN_NAMES,
   MERIDIAN_NODES,
   MERIDIAN_ORDER,
@@ -16,8 +29,19 @@ import {
   REALM_ORDER,
   SLOT_NAMES,
   SLOT_ORDER,
+  SOCKET_CAP,
 } from '../game/data'
-import { enhanceChance, enhanceCost, itemPower, meridianCost, mountChance, realmNeed, totalMeridian } from '../game/formulas'
+import {
+  bowChance,
+  enhanceChance,
+  enhanceCost,
+  itemPower,
+  meridianChance,
+  meridianCost,
+  mountChance,
+  realmNeed,
+  totalMeridian,
+} from '../game/formulas'
 import { assetUrl } from '../game/assets'
 import { mountArt } from '../game/render'
 import {
@@ -31,7 +55,7 @@ import {
   upgradeCost,
 } from '../game/skills'
 import type { GameEngine } from '../game/engine'
-import type { HudSnapshot, Item, PanelId, SlotId } from '../game/types'
+import type { GemId, HudSnapshot, Item, PanelId, SlotId } from '../game/types'
 
 interface Props {
   panel: PanelId
@@ -75,6 +99,10 @@ function ItemStats({ item, compare }: { item: Item; compare?: Item | null }) {
 export function Panels({ panel, hud, engine, onClose, onReset }: Props) {
   const [picked, setPicked] = useState<string | null>(null)
   const [martialTab, setMartialTab] = useState<'active' | 'passive' | 'shop'>('active')
+  const [enhanceTab, setEnhanceTab] = useState<'forge' | 'gem'>('forge')
+  const [mountTab, setMountTab] = useState<'mount' | 'bow' | 'qinggong'>('mount')
+  const [gemPick, setGemPick] = useState<{ gem: GemId; lv: number } | null>(null)
+  const [socketSlot, setSocketSlot] = useState<SlotId>('weapon')
   if (panel === 'none') return null
   const selected = hud.inventory.find((i) => i.id === picked) ?? null
   const slots = Array.from({ length: BAG_CAP }, (_, i) => hud.inventory[i] ?? null)
@@ -86,12 +114,14 @@ export function Panels({ panel, hud, engine, onClose, onReset }: Props) {
         <header>
           <h2>
             {panel === 'bag' && '行囊'}
-            {panel === 'enhance' && '裝備強化'}
-            {panel === 'meridian' && '經脈修行'}
-            {panel === 'mount' && '坐騎進階'}
+            {panel === 'enhance' && (enhanceTab === 'gem' ? '寶石鑲嵌' : '鍛造強化')}
+            {panel === 'meridian' && '奇經八脈'}
+            {panel === 'mount' && (mountTab === 'bow' ? '神弓暗器' : mountTab === 'qinggong' ? '輕功心法' : '坐騎進階')}
             {panel === 'qinggong' && '輕功心法'}
             {panel === 'map' && '江湖地圖'}
             {panel === 'martial' && '武學秘笈'}
+            {panel === 'dungeon' && '江湖副本'}
+            {panel === 'escort' && '鏢局運鏢'}
             {panel === 'system' && '系統'}
           </h2>
           <button className="btn ghost" onClick={onClose}>
@@ -201,30 +231,111 @@ export function Panels({ panel, hud, engine, onClose, onReset }: Props) {
 
         {panel === 'enhance' && (
           <div className="panel-body">
-            <p>
-              強化石 {hud.stones} · 銅幣 {hud.gold} · 戰力 {hud.power}
-            </p>
-            {SLOT_ORDER.map((slot: SlotId) => {
-              const item = hud.equipment[slot]
-              const cost = item ? enhanceCost(item.enhance) : null
-              return (
-                <div key={slot} className={`enhance-row glow-${item ? Math.min(5, Math.floor(item.enhance / 3)) : 0}`}>
-                  <div>
-                    <small>{SLOT_NAMES[slot]}</small>
-                    {item ? <ItemLine item={item} /> : <span className="muted">未裝備</span>}
-                    {item && cost && item.enhance < 15 && (
-                      <small>
-                        消耗強化石{cost.stones}、銅幣{cost.gold} · 成功率
-                        {(enhanceChance(item.enhance) * 100).toFixed(0)}%
-                      </small>
-                    )}
-                  </div>
-                  <button className="btn gold" disabled={!item || item.enhance >= 15} onClick={() => engine.enhanceSlot(slot)}>
-                    {item && item.enhance >= 15 ? '已滿' : '強化'}
-                  </button>
+            <div className="row-btns">
+              <button className={`btn ${enhanceTab === 'forge' ? 'gold' : 'ghost'}`} onClick={() => setEnhanceTab('forge')}>
+                鍛造強化
+              </button>
+              <button className={`btn ${enhanceTab === 'gem' ? 'gold' : 'ghost'}`} onClick={() => setEnhanceTab('gem')}>
+                寶石鑲嵌
+              </button>
+            </div>
+            {enhanceTab === 'forge' && (
+              <>
+                <p>
+                  強化石 {hud.stones} · 精鐵 {hud.iron} · 銅幣 {hud.gold} · 戰力 {hud.power}
+                </p>
+                {SLOT_ORDER.map((slot: SlotId) => {
+                  const item = hud.equipment[slot]
+                  const cost = item ? enhanceCost(item.enhance) : null
+                  return (
+                    <div key={slot} className={`enhance-row glow-${item ? Math.min(5, Math.floor(item.enhance / 3)) : 0}`}>
+                      <div>
+                        <small>{SLOT_NAMES[slot]}</small>
+                        {item ? <ItemLine item={item} /> : <span className="muted">未裝備</span>}
+                        {item && cost && item.enhance < 15 && (
+                          <small>
+                            消耗強化石{cost.stones}、銅幣{cost.gold} · 成功率
+                            {(enhanceChance(item.enhance) * 100).toFixed(0)}%
+                          </small>
+                        )}
+                      </div>
+                      <button className="btn gold" disabled={!item || item.enhance >= 15} onClick={() => engine.enhanceSlot(slot)}>
+                        {item && item.enhance >= 15 ? '已滿' : '強化'}
+                      </button>
+                    </div>
+                  )
+                })}
+              </>
+            )}
+            {enhanceTab === 'gem' && (
+              <>
+                <p>
+                  戰力 {hud.power} · 先點選寶石，再點孔位鑲嵌。三顆同級可一鍵合成。
+                </p>
+                <div className="gem-bag">
+                  {GEM_ORDER.map((gem) => (
+                    <div key={gem} className="gem-row">
+                      <strong style={{ color: GEM_COLORS[gem] }}>
+                        {GEM_NAMES[gem]} · {GEM_STATS[gem]}
+                      </strong>
+                      <div className="row-btns">
+                        {Array.from({ length: GEM_MAX_LV }, (_, i) => {
+                          const lv = i + 1
+                          const n = hud.gems[gem][i] ?? 0
+                          return (
+                            <button
+                              key={lv}
+                              className={`btn ${gemPick?.gem === gem && gemPick.lv === lv ? 'gold' : 'ghost'}`}
+                              onClick={() => setGemPick({ gem, lv })}
+                            >
+                              Lv.{lv} ×{n}
+                            </button>
+                          )
+                        })}
+                        <button className="btn jade" onClick={() => engine.buyGem(gem)}>
+                          購買
+                        </button>
+                      </div>
+                    </div>
+                  ))}
                 </div>
-              )
-            })}
+                <div className="row-btns">
+                  {SLOT_ORDER.map((slot) => (
+                    <button
+                      key={slot}
+                      className={`btn ${socketSlot === slot ? 'gold' : 'ghost'}`}
+                      onClick={() => setSocketSlot(slot)}
+                    >
+                      {SLOT_NAMES[slot]}
+                    </button>
+                  ))}
+                </div>
+                <div className="socket-row">
+                  {(hud.sockets[socketSlot] ?? Array.from({ length: SOCKET_CAP[socketSlot] }, () => null)).map((sock, i) => (
+                    <button
+                      key={i}
+                      className="socket-cell"
+                      onClick={() => {
+                        if (sock) engine.unsocketGem(socketSlot, i)
+                        else if (gemPick) engine.socketGem(socketSlot, gemPick.gem, gemPick.lv)
+                      }}
+                    >
+                      {sock ? (
+                        <span style={{ color: GEM_COLORS[sock.gem] }}>
+                          {GEM_NAMES[sock.gem]}
+                          <small>Lv.{sock.lv}</small>
+                        </span>
+                      ) : (
+                        <span className="muted">空孔</span>
+                      )}
+                    </button>
+                  ))}
+                </div>
+                <button className="btn gold wide" onClick={() => engine.synthGems()}>
+                  一鍵合成
+                </button>
+              </>
+            )}
           </div>
         )}
 
@@ -232,15 +343,25 @@ export function Panels({ panel, hud, engine, onClose, onReset }: Props) {
           <div className="panel-body">
             <p>
               境界 {hud.realmName} · 真氣 {Math.floor(hud.qi)} · 修為 {Math.floor(hud.xiuwei)} · 經脈總重{' '}
-              {totalMeridian(engine.save)}
+              {totalMeridian(engine.save)} · 銅人 {hud.copperMen}
             </p>
-            <div className="meridian-chart">
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={hud.useCopperMan}
+                onChange={(e) => engine.setUseCopperMan(e.target.checked)}
+              />
+              運功時使用經脈銅人（成功率大幅提升，銅人不足則如常沖穴）
+            </label>
+            <div className="meridian-chart eight">
               {MERIDIAN_ORDER.map((id) => {
-                const lv = hud.meridians[id]
+                const lv = hud.meridians[id] ?? 0
                 const cost = meridianCost(lv)
+                const chance = meridianChance(lv, hud.useCopperMan && hud.copperMen > 0)
                 return (
                   <div key={id} className="meridian-col">
                     <strong>{MERIDIAN_NAMES[id]}</strong>
+                    <small className="muted">{MERIDIAN_BONUS[id]}</small>
                     <div className="nodes">
                       {Array.from({ length: MERIDIAN_NODES }, (_, i) => (
                         <button
@@ -248,7 +369,7 @@ export function Panels({ panel, hud, engine, onClose, onReset }: Props) {
                           className={`node ${i < lv ? 'on' : ''} ${i === lv ? 'next' : ''}`}
                           disabled={i !== lv}
                           onClick={() => engine.upgradeMeridian(id)}
-                          title={i === lv ? `耗真氣${cost.qi}、修為${cost.xiuwei}` : MERIDIAN_NAMES[id]}
+                          title={i === lv ? `耗真氣${cost.qi}、修為${cost.xiuwei} · 成功率${(chance * 100).toFixed(0)}%` : MERIDIAN_NAMES[id]}
                         >
                           {i + 1}
                         </button>
@@ -256,13 +377,25 @@ export function Panels({ panel, hud, engine, onClose, onReset }: Props) {
                     </div>
                     <small>
                       {lv}/{MERIDIAN_NODES}
-                      {lv < MERIDIAN_NODES ? ` · 真氣${cost.qi} 修為${cost.xiuwei}` : ' · 已貫通'}
+                      {lv < MERIDIAN_NODES ? ` · 真氣${cost.qi} · ${(chance * 100).toFixed(0)}%` : ' · 已貫通'}
                     </small>
+                    {lv < MERIDIAN_NODES && (
+                      <button className="btn gold" onClick={() => engine.upgradeMeridian(id)}>
+                        運功沖穴
+                      </button>
+                    )}
                   </div>
                 )
               })}
             </div>
-            <p className="muted">任脈增氣血，督脈增攻擊，衝脈增會心與內力，帶脈增防禦。</p>
+            <div className="row-btns">
+              <button className="btn jade" onClick={() => engine.buyCopperMan()}>
+                購買經脈銅人
+              </button>
+              <button className="btn gold" onClick={() => engine.toggleMeditate()}>
+                {hud.meditating ? '結束打坐' : '打坐凝氣'}
+              </button>
+            </div>
             {REALM_ORDER.indexOf(hud.realm) < REALM_ORDER.length - 1 && (
               <button className="btn jade wide" onClick={() => engine.breakthroughRealm()}>
                 突破至 {REALM_NAMES[REALM_ORDER[REALM_ORDER.indexOf(hud.realm) + 1]!]}（需經脈
@@ -273,70 +406,136 @@ export function Panels({ panel, hud, engine, onClose, onReset }: Props) {
           </div>
         )}
 
-        {panel === 'mount' && (
+        {(panel === 'mount' || panel === 'qinggong') && (
           <div className="panel-body">
-            <div className="mount-hero" style={{ ['--mount' as string]: MOUNTS[hud.mountTier]!.color }}>
-              <img className="mount-preview" src={assetUrl(mountArt(hud.mountTier))} alt={hud.mountName} />
-              <div>
-                <h3>{hud.mountName}</h3>
-                <p>
-                  {hud.mountUnlocked ? `進階 ${hud.mountTier + 1} / ${MOUNTS.length}` : '尚未獲得坐騎'} · 進階丹 {hud.pills}
-                </p>
+            {panel === 'mount' && (
+              <div className="row-btns">
+                <button className={`btn ${mountTab === 'mount' ? 'gold' : 'ghost'}`} onClick={() => setMountTab('mount')}>
+                  坐騎進階
+                </button>
+                <button className={`btn ${mountTab === 'bow' ? 'gold' : 'ghost'}`} onClick={() => setMountTab('bow')}>
+                  神弓暗器
+                </button>
+                <button className={`btn ${mountTab === 'qinggong' ? 'gold' : 'ghost'}`} onClick={() => setMountTab('qinggong')}>
+                  輕功心法
+                </button>
               </div>
-            </div>
-            <div className="bar blessing">
-              <i style={{ width: `${(hud.mountBlessing / hud.mountBlessingMax) * 100}%` }} />
-              <span>
-                祝福值 {hud.mountBlessing}/{hud.mountBlessingMax}
-              </span>
-            </div>
-            <p className="muted">
-              成功率 {(mountChance(hud.mountBlessing, hud.mountTier) * 100).toFixed(0)}
-              % 。失敗則祝福值上升，祝福值滿後必定進階。戰馬 → 霜狼 → 火鳳 → 飛龍。
-            </p>
-            <div className="row-btns">
-              <button className="btn gold" onClick={() => engine.upgradeMount()}>
-                服用進階丹
-              </button>
-              <button className="btn jade" onClick={() => engine.toggleMount()}>
-                {hud.mounted ? '下馬' : '上馬'}
-              </button>
-            </div>
-            <label className="check">
-              <input
-                type="checkbox"
-                checked={hud.autoMount}
-                onChange={(e) => engine.setAutoMount(e.target.checked)}
-              />
-              移動時自動上馬
-            </label>
-            <ol className="tier-list">
-              {MOUNTS.map((m, i) => (
-                <li key={m.name} className={i === hud.mountTier ? 'on' : i < hud.mountTier ? 'done' : ''}>
-                  {m.name} · 身法與戰力提升
-                </li>
-              ))}
-            </ol>
-          </div>
-        )}
-
-        {panel === 'qinggong' && (
-          <div className="panel-body">
-            <p>
-              當前輕功 <b>{hud.qinggongName}</b> · 修為 {Math.floor(hud.xiuwei)} · 銅幣 {hud.gold}
-            </p>
-            <ol className="tier-list">
-              {QINGGONG.map((q, i) => (
-                <li key={q.name} className={i === hud.qinggongTier ? 'on' : i < hud.qinggongTier ? 'done' : ''}>
-                  {q.name} · 躍距 {q.dist} · 無敵 {q.iframe.toFixed(2)} 息
-                  {i > 0 ? ` · 需修為${q.costXiuwei}、銅幣${q.costGold}` : ''}
-                </li>
-              ))}
-            </ol>
-            <button className="btn jade wide" onClick={() => engine.upgradeQinggong()}>
-              參悟下一重心法
-            </button>
-            <p className="muted">空白鍵朝游標方向輕功跳躍，可閃避魔頭紅圈殺招。</p>
+            )}
+            {(panel === 'qinggong' || mountTab === 'qinggong') && panel !== 'mount' ? (
+              <>
+                <p>
+                  當前輕功 <b>{hud.qinggongName}</b> · 修為 {Math.floor(hud.xiuwei)} · 銅幣 {hud.gold}
+                </p>
+                <ol className="tier-list">
+                  {QINGGONG.map((q, i) => (
+                    <li key={q.name} className={i === hud.qinggongTier ? 'on' : i < hud.qinggongTier ? 'done' : ''}>
+                      {q.name} · 躍距 {q.dist} · 無敵 {q.iframe.toFixed(2)} 息
+                      {i > 0 ? ` · 需修為${q.costXiuwei}、銅幣${q.costGold}` : ''}
+                    </li>
+                  ))}
+                </ol>
+                <button className="btn jade wide" onClick={() => engine.upgradeQinggong()}>
+                  參悟下一重心法
+                </button>
+              </>
+            ) : null}
+            {panel === 'mount' && mountTab === 'qinggong' && (
+              <>
+                <p>
+                  當前輕功 <b>{hud.qinggongName}</b> · 修為 {Math.floor(hud.xiuwei)} · 銅幣 {hud.gold}
+                </p>
+                <ol className="tier-list">
+                  {QINGGONG.map((q, i) => (
+                    <li key={q.name} className={i === hud.qinggongTier ? 'on' : i < hud.qinggongTier ? 'done' : ''}>
+                      {q.name} · 躍距 {q.dist} · 無敵 {q.iframe.toFixed(2)} 息
+                      {i > 0 ? ` · 需修為${q.costXiuwei}、銅幣${q.costGold}` : ''}
+                    </li>
+                  ))}
+                </ol>
+                <button className="btn jade wide" onClick={() => engine.upgradeQinggong()}>
+                  參悟下一重心法
+                </button>
+              </>
+            )}
+            {panel === 'mount' && mountTab === 'mount' && (
+              <>
+                <div className="mount-hero" style={{ ['--mount' as string]: MOUNTS[hud.mountTier]!.color }}>
+                  <img className="mount-preview" src={assetUrl(mountArt(hud.mountTier))} alt={hud.mountName} />
+                  <div>
+                    <h3>{hud.mountName}</h3>
+                    <p>
+                      {hud.mountUnlocked ? `進階 ${hud.mountTier + 1} / ${MOUNTS.length}` : '尚未獲得坐騎'} · 進階丹 {hud.pills}
+                    </p>
+                  </div>
+                </div>
+                <div className="bar blessing">
+                  <i style={{ width: `${(hud.mountBlessing / hud.mountBlessingMax) * 100}%` }} />
+                  <span>
+                    祝福值 {hud.mountBlessing}/{hud.mountBlessingMax}
+                  </span>
+                </div>
+                <p className="muted">
+                  成功率 {(mountChance(hud.mountBlessing, hud.mountTier) * 100).toFixed(0)}
+                  % 。失敗則祝福值上升，祝福值滿後必定進階。戰馬 → 霜狼 → 火鳳 → 飛龍。
+                </p>
+                <div className="row-btns">
+                  <button className="btn gold" onClick={() => engine.upgradeMount()}>
+                    服用進階丹
+                  </button>
+                  <button className="btn jade" onClick={() => engine.toggleMount()}>
+                    {hud.mounted ? '下馬' : '上馬'}
+                  </button>
+                </div>
+                <label className="check">
+                  <input
+                    type="checkbox"
+                    checked={hud.autoMount}
+                    onChange={(e) => engine.setAutoMount(e.target.checked)}
+                  />
+                  移動時自動上馬
+                </label>
+                <ol className="tier-list">
+                  {MOUNTS.map((m, i) => (
+                    <li key={m.name} className={i === hud.mountTier ? 'on' : i < hud.mountTier ? 'done' : ''}>
+                      {m.name} · 身法與戰力提升
+                    </li>
+                  ))}
+                </ol>
+              </>
+            )}
+            {panel === 'mount' && mountTab === 'bow' && (
+              <>
+                <h3>{hud.bowName}</h3>
+                <p>
+                  神弓 {hud.bowTier + 1} / {BOWS.length} · 進階石 {hud.bowStones} · 戰力 {hud.power}
+                </p>
+                <div className="bar blessing">
+                  <i style={{ width: `${(hud.bowBlessing / hud.bowBlessingMax) * 100}%` }} />
+                  <span>
+                    祝福值 {hud.bowBlessing}/{hud.bowBlessingMax}
+                  </span>
+                </div>
+                <p className="muted">
+                  成功率 {(bowChance(hud.bowBlessing, hud.bowTier) * 100).toFixed(0)}
+                  % 。戰鬥中每隔數招，神弓自動射出箭雨或靈巧暗器，橫掃近敵。
+                </p>
+                <div className="row-btns">
+                  <button className="btn gold" onClick={() => engine.upgradeBow()}>
+                    神弓進階
+                  </button>
+                  <button className="btn jade" onClick={() => engine.buyBowStone()}>
+                    購買進階石
+                  </button>
+                </div>
+                <ol className="tier-list">
+                  {BOWS.map((b, i) => (
+                    <li key={b.name} className={i === hud.bowTier ? 'on' : i < hud.bowTier ? 'done' : ''}>
+                      {b.name} · 攻擊 +{b.atk}
+                    </li>
+                  ))}
+                </ol>
+              </>
+            )}
           </div>
         )}
 
@@ -350,7 +549,7 @@ export function Panels({ panel, hud, engine, onClose, onReset }: Props) {
                 <div key={id} className={`map-card ${hud.mapId === id ? 'on' : ''}`}>
                   <strong>{m.name}</strong>
                   <span>{open ? m.desc : `等級 ${m.unlockLevel} 或推進主線後開啟`}</span>
-                  {hud.mapId === id && <em>目前所在 · {hud.zoneName}</em>}
+                  {hud.mapId === id && !hud.dungeon && <em>目前所在 · {hud.zoneName}</em>}
                 </div>
               )
             })}
@@ -435,13 +634,97 @@ export function Panels({ panel, hud, engine, onClose, onReset }: Props) {
           </div>
         )}
 
+        {panel === 'dungeon' && (
+          <div className="panel-body dungeon-list">
+            <p className="muted">副本乃獨立殺陣。通關或退出後，俠士會回到原來的大地圖與座標。掛機亦可在陣中自動斬敵。</p>
+            {hud.dungeon && (
+              <div className="map-card on">
+                <strong>目前身在 {hud.dungeon.name}</strong>
+                <span>
+                  {hud.dungeon.stageLabel}
+                  {hud.dungeon.timeLeft > 0 ? ` · 剩餘 ${Math.ceil(hud.dungeon.timeLeft)}息` : ''}
+                </span>
+                <button className="btn ghost" onClick={() => engine.exitDungeon(false)}>
+                  退出副本
+                </button>
+              </div>
+            )}
+            {DUNGEON_ORDER.map((id) => {
+              const d = DUNGEONS[id]
+              return (
+                <div key={id} className="dungeon-card">
+                  <strong>{d.name}</strong>
+                  <span>{d.desc}</span>
+                  <small>
+                    建議 Lv.{d.recLevel} · {d.reward} · 已通關 {hud.dungeonClears[id] ?? 0} 次
+                  </small>
+                  <button
+                    className="btn gold"
+                    disabled={!!hud.dungeon}
+                    onClick={() => {
+                      engine.enterDungeon(id)
+                      onClose()
+                    }}
+                  >
+                    進入副本
+                  </button>
+                </div>
+              )
+            })}
+          </div>
+        )}
+
+        {panel === 'escort' && (
+          <div className="panel-body">
+            <p>
+              當前鏢旗 <b style={{ color: CART_COLORS[hud.escortQuality] }}>{CART_NAMES[hud.escortQuality]}</b> · 賞銀倍率 ×
+              {CART_MUL[hud.escortQuality].toFixed(2)} · 銀兩 {hud.gold}
+            </p>
+            <p className="muted">
+              刷新鏢車需銀兩 {ESCORT_REFRESH_COST}。成色由白至金，護送至大漠孤煙黃沙鏢局。途中會有兩波劫鏢山賊。點任務追蹤或此地「自動護鏢」可自動押運。
+            </p>
+            {hud.escort ? (
+              <div className="map-card on">
+                <strong>運鏢進行中 · {hud.escort.qualityName}</strong>
+                <span>
+                  劫鏢 {hud.escort.wave}/{hud.escort.maxWave} · 鏢車氣血 {Math.ceil(hud.escort.cartHp)}/{hud.escort.cartMaxHp}
+                </span>
+                <div className="row-btns">
+                  <button className="btn gold" onClick={() => engine.startAutoEscort()}>
+                    自動護鏢
+                  </button>
+                  <button className="btn ghost" onClick={() => engine.abandonEscort()}>
+                    棄鏢
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="row-btns">
+                <button className="btn jade" onClick={() => engine.refreshEscortCart()}>
+                  刷新鏢車
+                </button>
+                <button
+                  className="btn gold"
+                  onClick={() => {
+                    engine.startEscort()
+                    onClose()
+                  }}
+                >
+                  起鏢出發
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
         {panel === 'system' && (
           <div className="panel-body">
             <p>
               斬敵 {hud.kills} · 伏魔 {hud.bosses} · 所在 {hud.mapName} · {hud.zoneName}
             </p>
             <p>
-              銅幣 {hud.gold} · 真氣 {Math.floor(hud.qi)} · 修為 {Math.floor(hud.xiuwei)} · 強化石 {hud.stones}
+              銅幣 {hud.gold} · 真氣 {Math.floor(hud.qi)} · 修為 {Math.floor(hud.xiuwei)} · 強化石 {hud.stones} · 銅人{' '}
+              {hud.copperMen}
             </p>
             <p className="muted">進度會自動寫入本機存檔，關閉分頁後仍可繼續。</p>
             <div className="row-btns">
@@ -464,9 +747,11 @@ export function Panels({ panel, hud, engine, onClose, onReset }: Props) {
               </button>
             </div>
             <div className="help">
-              <p>電腦：左鍵點地移動、點 NPC 對話、點怪鎖定。WASD 亦可移動。1/2/3/4 施展已裝配武學，J 普攻，K 武學，Tab 切換目標，Z 掛機，T 自動任務，F 拾取，空白鍵輕功，M 上馬。</p>
-              <p>手機：左下搖桿移動，點擊地面與目標。右下快捷欄可施展已裝配武學。頂部「自動任務」可一鍵跑主線與懸賞。</p>
-              <p>連斬達 {COMBO_TIERS[1]!.need}/{COMBO_TIERS[2]!.need}/{COMBO_TIERS[3]!.need}/{COMBO_TIERS[4]!.need} 時，攻擊、會心與經驗層層提升。</p>
+              <p>電腦：左鍵點地移動、點 NPC 對話、點怪鎖定。WASD 亦可移動。1/2/3/4 施展已裝配武學，J 普攻，K 武學，Tab 切換目標，Z 掛機，T 自動任務，X 打坐，F 拾取，空白鍵輕功，M 上馬。</p>
+              <p>手機：左下搖桿移動，點擊地面與目標。右下快捷欄可施展已裝配武學、打坐。頂部「自動任務」可一鍵跑主線與懸賞。</p>
+              <p>
+                連斬達 {COMBO_TIERS[3]!.need}/{COMBO_TIERS[4]!.need}/{COMBO_TIERS[5]!.need} 時，觸發破竹、百連、如麻等連斬絕技。
+              </p>
             </div>
           </div>
         )}

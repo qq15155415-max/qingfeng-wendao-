@@ -3,7 +3,7 @@ export type MapId = 'bamboo' | 'desert' | 'frost' | 'altar'
 export type SlotId = 'weapon' | 'armor' | 'helm' | 'bracer' | 'boots' | 'jade'
 export type RarityId = 'white' | 'green' | 'blue' | 'purple' | 'orange' | 'red'
 export type RealmId = 'houtian' | 'xiantian' | 'zongshi' | 'dazongshi'
-export type MeridianId = 'ren' | 'du' | 'chong' | 'dai'
+export type MeridianId = 'yangwei' | 'yinwei' | 'yangqiao' | 'yinqiao' | 'dai' | 'chong' | 'ren' | 'du'
 export type SkillShape = 'dash' | 'line' | 'nova' | 'cone' | 'blink' | 'rain' | 'strike' | 'shield'
 export type PanelId =
   | 'none'
@@ -14,12 +14,18 @@ export type PanelId =
   | 'qinggong'
   | 'map'
   | 'martial'
+  | 'dungeon'
+  | 'escort'
   | 'system'
 export type CursorKind = 'default' | 'attack' | 'talk' | 'loot' | 'portal'
 export type NpcMark = '' | '!' | '?'
 export type QuestKind = 'talk' | 'kill' | 'enhance' | 'boss' | 'travel' | 'upgrade' | 'daily'
-export type EnemySprite = 'bandit' | 'serpent' | 'golem' | 'boss'
+export type EnemySprite = 'bandit' | 'serpent' | 'golem' | 'boss' | 'dragon' | 'wolf' | 'phoenix'
 export type AiState = 'idle' | 'patrol' | 'chase' | 'attack' | 'leash' | 'dead'
+export type GemId = 'ruby' | 'jade' | 'sapphire' | 'topaz'
+export type DungeonId = 'combo' | 'maze' | 'beasts'
+export type CartQuality = 'white' | 'green' | 'blue' | 'purple' | 'gold'
+export type BeastId = 'qinglong' | 'baihu' | 'zhuque' | 'xuanwu'
 
 export interface SkillDef {
   id: string
@@ -79,6 +85,10 @@ export interface Item {
   skillId?: string
 }
 
+export type GemBag = Record<GemId, [number, number, number, number, number]>
+export type SocketGem = { gem: GemId; lv: number } | null
+export type SocketMap = Record<SlotId, SocketGem[]>
+
 export interface PersistState {
   version: 1
   name: string
@@ -125,6 +135,17 @@ export interface PersistState {
   learnedSkills?: Record<string, number>
   skillMastery?: Record<string, number>
   hotbarSkills?: [string | null, string | null, string | null, string | null]
+  gems?: GemBag
+  sockets?: SocketMap
+  copperMen?: number
+  useCopperMan?: boolean
+  iron?: number
+  bowTier?: number
+  bowBlessing?: number
+  bowStones?: number
+  dungeonClears?: Record<DungeonId, number>
+  escortQuality?: CartQuality
+  escortRuns?: number
 }
 
 export interface DerivedStats {
@@ -133,11 +154,14 @@ export interface DerivedStats {
   atk: number
   def: number
   crit: number
+  dodge: number
   spd: number
   power: number
   comboAtk: number
   comboCrit: number
   comboExp: number
+  comboEliteMul: number
+  qiRegen: number
 }
 
 export interface CombatLog {
@@ -163,7 +187,7 @@ export interface QuestHud {
 export interface MinimapDot {
   x: number
   y: number
-  kind: 'mob' | 'boss' | 'npc' | 'portal' | 'player' | 'camp' | 'safe'
+  kind: 'mob' | 'boss' | 'npc' | 'portal' | 'player' | 'camp' | 'safe' | 'cart'
   label?: string
 }
 
@@ -191,6 +215,28 @@ export interface DialogueState {
   canTurnIn: boolean
   canEnhanceHint: boolean
   canShopSkills: boolean
+  canEscort?: boolean
+}
+
+export interface DungeonHud {
+  id: DungeonId
+  name: string
+  wave: number
+  maxWave: number
+  timeLeft: number
+  stageLabel: string
+}
+
+export interface EscortHud {
+  active: boolean
+  quality: CartQuality
+  qualityName: string
+  destName: string
+  wave: number
+  maxWave: number
+  cartHp: number
+  cartMaxHp: number
+  auto: boolean
 }
 
 export interface HudSnapshot {
@@ -217,6 +263,7 @@ export interface HudSnapshot {
   atk: number
   def: number
   crit: number
+  dodge: number
   realmName: string
   mapId: MapId
   mapName: string
@@ -227,6 +274,7 @@ export interface HudSnapshot {
   comboMax: number
   comboTier: number
   comboLabel: string
+  comboBonus: string
   autoBattle: boolean
   autoPathing: boolean
   autoQuest: boolean
@@ -274,6 +322,20 @@ export interface HudSnapshot {
   dialogue: DialogueState | null
   cursor: CursorKind
   snakeGalls: number
+  gems: GemBag
+  sockets: SocketMap
+  copperMen: number
+  useCopperMan: boolean
+  iron: number
+  bowTier: number
+  bowBlessing: number
+  bowBlessingMax: number
+  bowStones: number
+  bowName: string
+  dungeon: DungeonHud | null
+  escort: EscortHud | null
+  escortQuality: CartQuality
+  dungeonClears: Record<DungeonId, number>
 }
 
 export interface FloatText {
@@ -334,6 +396,10 @@ export interface Enemy {
   idleTimer: number
   respawn: number
   tagged: boolean
+  beast?: BeastId
+  aura?: string
+  noRespawn?: boolean
+  escortBandit?: boolean
 }
 
 export interface LootDrop {
@@ -345,12 +411,28 @@ export interface LootDrop {
   vy: number
   vz: number
   settled: boolean
-  kind: 'item' | 'gold' | 'qi' | 'stone' | 'pill' | 'potion' | 'mpPotion' | 'gall' | 'mountPill' | 'skillbook'
+  kind:
+    | 'item'
+    | 'gold'
+    | 'qi'
+    | 'stone'
+    | 'pill'
+    | 'potion'
+    | 'mpPotion'
+    | 'gall'
+    | 'mountPill'
+    | 'skillbook'
+    | 'gem'
+    | 'copper'
+    | 'bowstone'
+    | 'iron'
   item?: Item
   amount: number
   rarity: RarityId
   life: number
   label: string
+  gem?: GemId
+  gemLv?: number
 }
 
 export interface Projectile {
@@ -364,6 +446,7 @@ export interface Projectile {
   color: string
   fromPlayer: boolean
   slow?: number
+  bow?: boolean
 }
 
 export interface Telegraph {
@@ -373,6 +456,7 @@ export interface Telegraph {
   life: number
   max: number
   damage: number
+  color?: string
 }
 
 export interface Afterimage {
@@ -443,7 +527,7 @@ export interface NpcActor {
   x: number
   y: number
   portrait: string
-  role: 'chief' | 'smith' | 'mount' | 'lore' | 'daily'
+  role: 'chief' | 'smith' | 'mount' | 'lore' | 'daily' | 'escort'
   faceRight: boolean
   sect: SectId
 }
@@ -538,4 +622,32 @@ export interface PendingAction {
   id?: number | string
   x: number
   y: number
+}
+
+export interface DungeonRun {
+  id: DungeonId
+  wave: number
+  maxWave: number
+  timeLeft: number
+  returnMap: MapId
+  returnX: number
+  returnY: number
+  viewMap: MapId
+  spawnX: number
+  spawnY: number
+}
+
+export interface EscortRun {
+  quality: CartQuality
+  cartX: number
+  cartY: number
+  cartHp: number
+  cartMaxHp: number
+  destMap: MapId
+  destX: number
+  destY: number
+  wave: number
+  maxWave: number
+  traveled: number
+  auto: boolean
 }

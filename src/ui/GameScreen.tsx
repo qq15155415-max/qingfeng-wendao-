@@ -50,6 +50,7 @@ export function GameScreen({ save, onReset }: Props) {
       if (e.code === 'KeyR') engine.pressMpPotion()
       if (e.code === 'KeyZ') engine.toggleAuto()
       if (e.code === 'KeyT') engine.toggleAutoQuest()
+      if (e.code === 'KeyX') engine.toggleMeditate()
       if (e.code === 'KeyF') engine.pressLoot()
       if (e.code === 'Tab') {
         e.preventDefault()
@@ -185,7 +186,15 @@ export function GameScreen({ save, onReset }: Props) {
               <small>T</small>
             </button>
             {hud.autoQuest && hud.autoQuestStatus && <div className="auto-quest-banner ornate">{hud.autoQuestStatus}</div>}
-            {activeQuest && (
+            {hud.escort && (
+              <button className="quest-chip ornate escort-chip" onClick={() => engineRef.current?.startAutoEscort()}>
+                <strong>{hud.escort.qualityName}</strong>
+                <span>
+                  護鏢 {hud.escort.wave}/{hud.escort.maxWave} · {hud.escort.destName}
+                </span>
+              </button>
+            )}
+            {activeQuest && !hud.dungeon && (
               <button
                 className={`quest-chip ornate ${activeQuest.done ? 'done' : ''}`}
                 onClick={() => engineRef.current?.startAutoQuest()}
@@ -218,24 +227,23 @@ export function GameScreen({ save, onReset }: Props) {
             <div className="sys-grid ornate">
               {(
                 [
-                  ['mount', '坐騎'],
-                  ['meridian', '經脈'],
                   ['bag', '背包'],
-                  ['enhance', '強化'],
-                  ['qinggong', '輕功'],
+                  ['enhance', '鍛造'],
+                  ['meridian', '經脈'],
                   ['martial', '武學'],
+                  ['mount', '養成'],
                   ['map', '地圖'],
+                  ['dungeon', '副本'],
+                  ['escort', '運鏢'],
                   ['auto', '掛機'],
-                  ['mute', '音效'],
                   ['system', '系統'],
                 ] as const
               ).map(([id, label]) => (
                 <button
                   key={id}
-                  className={`sys-btn ${id === 'auto' && hud.autoBattle ? 'on' : ''}`}
+                  className={`sys-btn ${id === 'auto' && hud.autoBattle ? 'on' : ''} ${id === 'dungeon' && hud.dungeon ? 'on' : ''}`}
                   onClick={() => {
                     if (id === 'auto') engine?.toggleAuto()
-                    else if (id === 'mute') engine?.toggleMute()
                     else setPanel(id)
                   }}
                 >
@@ -271,10 +279,27 @@ export function GameScreen({ save, onReset }: Props) {
                 />
               </div>
               <footer className="boss-timer">
-                {hud.bossAlive ? `${hud.bossName} 現世` : `世界王重臨 ${Math.ceil(hud.bossTimer)}息`}
+                {hud.dungeon
+                  ? `${hud.dungeon.stageLabel}`
+                  : hud.bossAlive
+                    ? `${hud.bossName} 現世`
+                    : `世界王重臨 ${Math.ceil(hud.bossTimer)}息`}
               </footer>
             </div>
           </div>
+
+          {hud.dungeon && (
+            <div className="dungeon-hud ornate">
+              <b>{hud.dungeon.name}</b>
+              <span>
+                {hud.dungeon.id === 'combo' ? `波次 ${hud.dungeon.wave}/${hud.dungeon.maxWave}` : hud.dungeon.stageLabel}
+              </span>
+              {hud.dungeon.timeLeft > 0 && <em>剩餘 {Math.ceil(hud.dungeon.timeLeft)}息</em>}
+              <button className="btn ghost" onClick={() => engineRef.current?.exitDungeon(false)}>
+                退出副本
+              </button>
+            </div>
+          )}
 
           <div className={`combo-box ornate tier-${hud.comboTier} ${hud.combo > 0 ? 'show' : ''}`}>
             <div className="combo-num">
@@ -283,6 +308,7 @@ export function GameScreen({ save, onReset }: Props) {
             </div>
             <div className="combo-meta">
               <b>{hud.comboLabel || '連斬蓄勢'}</b>
+              {hud.comboBonus && <small className="combo-bonus">{hud.comboBonus}</small>}
               <div className="bar combo">
                 <i style={{ width: `${comboPct}%` }} />
               </div>
@@ -411,6 +437,10 @@ export function GameScreen({ save, onReset }: Props) {
               <span>{hud.mounted ? '下馬' : '上馬'}</span>
               <i>M</i>
             </button>
+            <button className={`skill-slot sit ${hud.meditating ? 'on' : ''}`} onClick={() => engineRef.current?.toggleMeditate()}>
+              <span>{hud.meditating ? '起身' : '打坐'}</span>
+              <i>X</i>
+            </button>
             <button className="potion mp-pot" onClick={() => engineRef.current?.pressMpPotion()}>
               凝神
               <em>{hud.mpPotions}</em>
@@ -479,6 +509,17 @@ export function GameScreen({ save, onReset }: Props) {
                         }}
                       >
                         秘笈兌換
+                      </button>
+                    )}
+                    {dialogue.canEscort && (
+                      <button
+                        className="btn gold"
+                        onClick={() => {
+                          engineRef.current?.closeDialogue()
+                          setPanel('escort')
+                        }}
+                      >
+                        押鏢議事
                       </button>
                     )}
                     <button className="btn ghost" onClick={() => engineRef.current?.closeDialogue()}>

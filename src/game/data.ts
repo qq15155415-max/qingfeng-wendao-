@@ -1,4 +1,8 @@
 import type {
+  BeastId,
+  CartQuality,
+  DungeonId,
+  GemId,
   MapDef,
   MapId,
   MeridianId,
@@ -323,13 +327,28 @@ export const REALM_NAMES: Record<RealmId, string> = {
   dazongshi: '大宗師',
 }
 
-export const MERIDIAN_ORDER: MeridianId[] = ['ren', 'du', 'chong', 'dai']
+export const MERIDIAN_ORDER: MeridianId[] = ['yangwei', 'yinwei', 'yangqiao', 'yinqiao', 'dai', 'chong', 'ren', 'du']
 
 export const MERIDIAN_NAMES: Record<MeridianId, string> = {
+  yangwei: '陽維脈',
+  yinwei: '陰維脈',
+  yangqiao: '陽蹺脈',
+  yinqiao: '陰蹺脈',
+  dai: '帶脈',
+  chong: '沖脈',
   ren: '任脈',
   du: '督脈',
-  chong: '衝脈',
-  dai: '帶脈',
+}
+
+export const MERIDIAN_BONUS: Record<MeridianId, string> = {
+  yangwei: '攻擊、會心',
+  yinwei: '氣血、防禦',
+  yangqiao: '閃避、身法',
+  yinqiao: '真氣回復、閃避',
+  dai: '防禦',
+  chong: '會心、內力',
+  ren: '氣血',
+  du: '攻擊',
 }
 
 export const MERIDIAN_NODES = 6
@@ -361,9 +380,152 @@ export const ITEM_NAMES: Record<SlotId, string[]> = {
 }
 
 export const COMBO_TIERS = [
-  { need: 0, atk: 0, crit: 0, exp: 0, label: '' },
-  { need: 10, atk: 0.08, crit: 0.02, exp: 0.1, label: '十連斬' },
-  { need: 30, atk: 0.16, crit: 0.04, exp: 0.2, label: '三十連斬' },
-  { need: 100, atk: 0.28, crit: 0.07, exp: 0.35, label: '百人斬' },
-  { need: 300, atk: 0.45, crit: 0.12, exp: 0.55, label: '三百連斬' },
+  { need: 0, atk: 0, crit: 0, exp: 0, eliteMul: 1, label: '', bonus: '' },
+  { need: 10, atk: 0.08, crit: 0.02, exp: 0.1, eliteMul: 1, label: '十連斬', bonus: '攻擊+8% 經驗+10%' },
+  { need: 30, atk: 0.16, crit: 0.04, exp: 0.2, eliteMul: 1, label: '三十連斬', bonus: '攻擊+16% 經驗+20%' },
+  { need: 50, atk: 0.15, crit: 0.05, exp: 0.1, eliteMul: 1, label: '破竹', bonus: '經驗+10% 攻擊+15%' },
+  { need: 100, atk: 0.22, crit: 0.07, exp: 0.2, eliteMul: 2, label: '百連', bonus: '經驗+20% 精英魔頭傷害×2' },
+  { need: 200, atk: 0.3, crit: 0.1, exp: 0.3, eliteMul: 3, label: '如麻', bonus: '經驗+30% 精英魔頭傷害×3' },
 ]
+
+export const GEM_ORDER: GemId[] = ['ruby', 'jade', 'sapphire', 'topaz']
+
+export const GEM_NAMES: Record<GemId, string> = {
+  ruby: '紅寶石',
+  jade: '翡翠',
+  sapphire: '藍寶石',
+  topaz: '黃寶石',
+}
+
+export const GEM_STATS: Record<GemId, string> = {
+  ruby: '攻擊',
+  jade: '氣血',
+  sapphire: '防禦',
+  topaz: '暴擊',
+}
+
+export const GEM_COLORS: Record<GemId, string> = {
+  ruby: '#ff5d5d',
+  jade: '#6dcc7a',
+  sapphire: '#5aa7ff',
+  topaz: '#ffd36a',
+}
+
+export const GEM_MAX_LV = 5
+
+export const SOCKET_CAP: Record<SlotId, number> = {
+  weapon: 3,
+  armor: 3,
+  helm: 2,
+  bracer: 2,
+  boots: 2,
+  jade: 3,
+}
+
+export const BOWS = [
+  { name: '追風弓', atk: 6, power: 36, proc: 0.18 },
+  { name: '裂雲弩', atk: 12, power: 72, proc: 0.22 },
+  { name: '落日神弓', atk: 20, power: 120, proc: 0.26 },
+  { name: '射雕天弓', atk: 32, power: 190, proc: 0.3 },
+  { name: '軒轅破天弓', atk: 48, power: 280, proc: 0.36 },
+]
+
+export const BOW_BLESSING_MAX = 100
+
+export const DUNGEON_ORDER: DungeonId[] = ['combo', 'maze', 'beasts']
+
+export const DUNGEONS: Record<
+  DungeonId,
+  {
+    id: DungeonId
+    name: string
+    desc: string
+    recLevel: number
+    viewMap: MapId
+    spawnX: number
+    spawnY: number
+    maxWave: number
+    timeLimit: number
+    reward: string
+  }
+> = {
+  combo: {
+    id: 'combo',
+    name: '連斬副本',
+    desc: '限時三息百息之內連破八波精英與魔頭，專為疊加連斬絕技而設。',
+    recLevel: 1,
+    viewMap: 'bamboo',
+    spawnX: 1200,
+    spawnY: 780,
+    maxWave: 8,
+    timeLimit: 180,
+    reward: '大量經驗、銀兩、秘笈與寶石',
+  },
+  maze: {
+    id: 'maze',
+    name: '迷蹤陣',
+    desc: '五重迷蹤陣法，守護者層層加劇。通關可獲經脈銅人、坐騎進階丹與精鐵寶石。',
+    recLevel: 4,
+    viewMap: 'frost',
+    spawnX: 1200,
+    spawnY: 760,
+    maxWave: 5,
+    timeLimit: 0,
+    reward: '經脈銅人、坐騎進階丹、精鐵與寶石',
+  },
+  beasts: {
+    id: 'beasts',
+    name: '四聖獸副本',
+    desc: '依序挑戰青龍、白虎、朱雀、玄武。聖獸各懷元素殺招，通關必得紫金裝、高階寶石與秘笈。',
+    recLevel: 8,
+    viewMap: 'altar',
+    spawnX: 1200,
+    spawnY: 760,
+    maxWave: 4,
+    timeLimit: 0,
+    reward: '紫／金裝、高階寶石、秘笈',
+  },
+}
+
+export const BEASTS: Record<
+  BeastId,
+  { name: string; sprite: 'dragon' | 'wolf' | 'phoenix' | 'golem'; aura: string; color: string; element: string }
+> = {
+  qinglong: { name: '青龍', sprite: 'dragon', aura: '#4dffb0', color: '#1f8a62', element: '木靈' },
+  baihu: { name: '白虎', sprite: 'wolf', aura: '#f4f0e0', color: '#c8c0a8', element: '金煞' },
+  zhuque: { name: '朱雀', sprite: 'phoenix', aura: '#ff6a3a', color: '#c43a22', element: '離火' },
+  xuanwu: { name: '玄武', sprite: 'golem', aura: '#6ec8ff', color: '#2a5a78', element: '玄水' },
+}
+
+export const BEAST_ORDER: BeastId[] = ['qinglong', 'baihu', 'zhuque', 'xuanwu']
+
+export const CART_ORDER: CartQuality[] = ['white', 'green', 'blue', 'purple', 'gold']
+
+export const CART_NAMES: Record<CartQuality, string> = {
+  white: '白鏢車',
+  green: '綠鏢車',
+  blue: '藍鏢車',
+  purple: '紫鏢車',
+  gold: '金鏢車',
+}
+
+export const CART_COLORS: Record<CartQuality, string> = {
+  white: '#d9d3c5',
+  green: '#6dcc7a',
+  blue: '#5aa7ff',
+  purple: '#c084fc',
+  gold: '#ffd36a',
+}
+
+export const CART_MUL: Record<CartQuality, number> = {
+  white: 1,
+  green: 1.35,
+  blue: 1.8,
+  purple: 2.4,
+  gold: 3.2,
+}
+
+export const ESCORT_REFRESH_COST = 40
+export const COPPER_MAN_PRICE = 180
+export const BOW_STONE_PRICE = 120
+export const GEM_PRICE = 60
