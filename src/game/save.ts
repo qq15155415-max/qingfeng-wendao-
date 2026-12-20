@@ -1,8 +1,17 @@
-import { MAP_ORDER, SAVE_KEY, SECTS } from './data'
+import { CART_ORDER, MAP_ORDER, MERIDIAN_ORDER, SAVE_KEY, SECTS } from './data'
 import { emptyEquipment, makeStarterArmor, makeStarterWeapon } from './formulas'
+import { emptyGemBag, emptySockets, ensureGems } from './gems'
 import { defaultHotbar, defaultLearnedSkills, ensureSkillSave } from './skills'
 import { layoutOf } from './world'
-import type { PersistState, SectId } from './types'
+import type { CartQuality, DungeonId, MeridianId, PersistState, SectId } from './types'
+
+function emptyMeridians(): Record<MeridianId, number> {
+  return { yangwei: 0, yinwei: 0, yangqiao: 0, yinqiao: 0, dai: 0, chong: 0, ren: 0, du: 0 }
+}
+
+function emptyClears(): Record<DungeonId, number> {
+  return { combo: 0, maze: 0, beasts: 0 }
+}
 
 export function createNewSave(name: string, sect: SectId): PersistState {
   const def = SECTS[sect]
@@ -31,7 +40,7 @@ export function createNewSave(name: string, sect: SectId): PersistState {
       weapon: makeStarterWeapon(def.weapon, 6),
       armor: makeStarterArmor(),
     },
-    meridians: { ren: 0, du: 0, chong: 0, dai: 0 },
+    meridians: emptyMeridians(),
     realm: 'houtian',
     qinggongTier: 0,
     mountTier: 0,
@@ -57,6 +66,17 @@ export function createNewSave(name: string, sect: SectId): PersistState {
     learnedSkills: defaultLearnedSkills(),
     skillMastery: {},
     hotbarSkills: defaultHotbar(),
+    gems: emptyGemBag(),
+    sockets: emptySockets(),
+    copperMen: 2,
+    useCopperMan: false,
+    iron: 0,
+    bowTier: 0,
+    bowBlessing: 0,
+    bowStones: 1,
+    dungeonClears: emptyClears(),
+    escortQuality: 'white',
+    escortRuns: 0,
   }
 }
 
@@ -99,6 +119,20 @@ function migrate(data: PersistState): PersistState {
     }
     data.hotbarSkills = ['sect-starter', 'earth-slash', 'flame-palm', 'basic-strike']
   }
+  const mer = emptyMeridians()
+  for (const id of MERIDIAN_ORDER) mer[id] = data.meridians?.[id] ?? 0
+  data.meridians = mer
+  ensureGems(data)
+  if (data.copperMen == null) data.copperMen = 1
+  if (data.useCopperMan == null) data.useCopperMan = false
+  if (data.iron == null) data.iron = 0
+  if (data.bowTier == null) data.bowTier = 0
+  if (data.bowBlessing == null) data.bowBlessing = 0
+  if (data.bowStones == null) data.bowStones = 0
+  if (!data.dungeonClears) data.dungeonClears = emptyClears()
+  data.dungeonClears = { ...emptyClears(), ...data.dungeonClears }
+  if (!data.escortQuality || !CART_ORDER.includes(data.escortQuality as CartQuality)) data.escortQuality = 'white'
+  if (data.escortRuns == null) data.escortRuns = 0
   return data
 }
 

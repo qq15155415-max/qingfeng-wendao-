@@ -319,6 +319,8 @@ export function dialogueFor(save: PersistState, npc: NpcActor): DialogueState {
     lines.push('刀劍要利，先得過我這爐火。強化石與銅幣備齊，便可開爐。')
   } else if (npc.role === 'mount') {
     lines.push('良駒通人性。餵下進階丹，或可脫胎換骨。')
+  } else if (npc.role === 'escort') {
+    lines.push('鏢車已備。刷新鏢旗可換更高成色，護送至大漠黃沙鏢局便可領賞。')
   } else {
     lines.push('江湖事，我略知一二。有懸賞、有傳聞，少俠但問無妨。')
   }
@@ -369,6 +371,7 @@ export function dialogueFor(save: PersistState, npc: NpcActor): DialogueState {
     canTurnIn,
     canEnhanceHint: npc.role === 'smith',
     canShopSkills: npc.role === 'lore' || npc.role === 'daily',
+    canEscort: npc.role === 'escort',
   }
 }
 

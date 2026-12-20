@@ -401,6 +401,7 @@ img { display: block; max-width: 100%; }
 .minimap-view .player { background: #9ad0ff; }
 .minimap-view .camp { background: transparent; border: 1px solid #e2a15a; width: 10px; height: 10px; }
 .minimap-view .safe { background: #7dcea0; width: 8px; height: 8px; }
+.minimap-view .cart { background: #f0d9a0; width: 8px; height: 8px; box-shadow: 0 0 6px #f0d9a0; }
 
 .combo-box {
   position: absolute;
@@ -419,6 +420,9 @@ img { display: block; max-width: 100%; }
 .combo-num { font-size: 28px; font-weight: 900; color: var(--gold-2); line-height: 1; }
 .combo-num small { display: block; font-size: 11px; color: var(--muted); }
 .combo-meta { flex: 1; }
+.combo-bonus { display: block; color: #ffe7a8; font-size: 11px; margin: 2px 0; }
+.combo-box.tier-4, .combo-box.tier-5 { box-shadow: 0 0 18px rgba(255, 210, 110, 0.45); }
+.combo-box.tier-6 { box-shadow: 0 0 22px rgba(255, 90, 50, 0.55); }
 
 .quest-panel, .chat-panel {
   position: absolute;
@@ -537,6 +541,7 @@ img { display: block; max-width: 100%; }
   background: rgba(255, 220, 140, 0.22);
 }
 .potion { width: 48px; height: 48px; }
+.skill-slot.sit.on { background: linear-gradient(180deg, #8a6a32, #3d2a12); color: #fff6de; }
 .hp-pot { background: linear-gradient(180deg, #7a2420, #3a100e); }
 .mp-pot { background: linear-gradient(180deg, #1d4f78, #102838); }
 
@@ -615,6 +620,39 @@ img { display: block; max-width: 100%; }
 .glow-5 { box-shadow: 0 0 16px rgba(255, 93, 93, 0.45); }
 .item-line { font-weight: 700; }
 .meridian-chart { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.meridian-chart.eight { grid-template-columns: repeat(4, 1fr); }
+.dungeon-hud {
+  position: absolute;
+  top: 118px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 8px 12px;
+  border-radius: 12px;
+  z-index: 3;
+}
+.dungeon-hud b { color: var(--gold-2); font-family: "Noto Serif TC", serif; }
+.dungeon-hud span, .dungeon-hud em { color: var(--paper); font-style: normal; font-size: 13px; }
+.dungeon-list, .dungeon-card, .gem-row, .socket-row { display: grid; gap: 8px; }
+.dungeon-card, .gem-row {
+  background: #1a140f;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px;
+}
+.dungeon-card span, .dungeon-card small, .gem-row strong { display: block; }
+.dungeon-card span, .dungeon-card small { color: var(--muted); font-size: 12px; margin: 4px 0; }
+.socket-row { grid-template-columns: repeat(3, 1fr); }
+.socket-cell {
+  min-height: 64px;
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+  background: #140e0b;
+  color: var(--paper);
+}
+.escort-chip { border-color: #f0d9a0; }
 .meridian-col { background: #1a140f; border: 1px solid var(--line); border-radius: 10px; padding: 8px; display: grid; gap: 6px; justify-items: center; }
 .nodes { display: grid; gap: 6px; }
 .node {
@@ -714,8 +752,10 @@ img { display: block; max-width: 100%; }
 
 @media (max-width: 820px) {
   .sect-grid { grid-template-columns: repeat(2, 1fr); }
-  .hud-portrait { min-width: 0; max-width: calc(100% - 168px); padding: 6px; }
-  .portrait-frame, .portrait-frame img { width: 58px; height: 58px; }
+  .hud-portrait { min-width: 0; max-width: calc(100% - 246px); padding: 6px; }
+  .portrait-frame, .portrait-frame img { width: 52px; height: 52px; }
+  .portrait-meta small, .status-row { font-size: 10px; }
+  .hud-tr { max-width: 238px; }
   .quest-panel, .chat-panel { display: none !important; }
   .quest-panel.open, .chat-panel.open { display: block !important; }
   .fold-btn {
@@ -732,18 +772,29 @@ img { display: block; max-width: 100%; }
   .quest-fold { top: 168px; }
   .log-fold { bottom: 188px; }
   .quest-panel { top: 154px; }
-  .hotbar { gap: 4px; padding: 6px; max-width: calc(100% - 140px); }
-  .skill-slot { width: 46px; height: 46px; font-size: 10px; }
-  .qi-orb { width: 62px; height: 62px; }
-  .potion { width: 40px; height: 40px; }
+  .hotbar {
+    left: 108px;
+    right: 8px;
+    transform: none;
+    width: auto;
+    max-width: none;
+    gap: 3px;
+    padding: 5px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .skill-slot { width: 40px; height: 40px; font-size: 9px; }
+  .qi-orb { width: 52px; height: 52px; }
+  .potion { width: 36px; height: 36px; }
   .minimap { width: 132px; }
   .minimap-view { height: 78px; }
-  .sys-grid { grid-template-columns: repeat(5, 40px); }
-  .sys-btn { height: 30px; font-size: 11px; }
+  .sys-grid { grid-template-columns: repeat(5, 38px); gap: 4px; padding: 4px; }
+  .sys-btn { height: 28px; font-size: 10px; }
   .boss-bar, .target-frame { top: 86px; width: min(280px, 70vw); }
+  .dungeon-hud { top: 236px; flex-wrap: wrap; max-width: min(280px, 78vw); justify-content: center; }
   .auto-quest-dock {
     top: auto;
-    bottom: 118px;
+    bottom: 156px;
     width: min(360px, calc(100% - 16px));
   }
   .auto-quest-btn { min-width: 132px; height: 44px; font-size: 16px; }
@@ -753,7 +804,7 @@ img { display: block; max-width: 100%; }
   .inv-grid { grid-template-columns: repeat(6, 1fr) !important; }
   .combo-box { top: 228px; }
   .joystick { width: 96px; height: 96px; }
-  .meridian-chart, .equip-grid, .bag-grid { grid-template-columns: 1fr 1fr; }
+  .meridian-chart, .meridian-chart.eight, .equip-grid, .bag-grid { grid-template-columns: 1fr 1fr; }
 }
 
 @media (max-height: 500px) and (orientation: landscape) {

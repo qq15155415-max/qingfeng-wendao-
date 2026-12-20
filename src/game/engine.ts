@@ -3,12 +3,26 @@ import {
   AGGRO_RADIUS,
   BAG_CAP,
   BOSS_RESPAWN,
+  BEAST_ORDER,
+  BEASTS,
+  BOW_BLESSING_MAX,
+  BOWS,
+  BOW_STONE_PRICE,
+  CART_MUL,
+  CART_NAMES,
   COMBO_TIERS,
   COMBO_WINDOW,
+  COPPER_MAN_PRICE,
+  DUNGEONS,
+  ESCORT_REFRESH_COST,
+  GEM_NAMES,
+  GEM_ORDER,
+  GEM_PRICE,
   LEASH_RADIUS,
   MAP_ORDER,
   MAPS,
   MELEE_RANGE,
+  MERIDIAN_NAMES,
   MERIDIAN_NODES,
   SLOT_ORDER,
   MOB_RESPAWN_MAX,
@@ -24,6 +38,7 @@ import {
   WORLD_W,
 } from './data'
 import {
+  bowChance,
   clamp,
   comboTier,
   computeStats,
@@ -31,12 +46,15 @@ import {
   enhanceChance,
   enhanceCost,
   expNeed,
+  meridianChance,
   meridianCost,
   mountChance,
+  pick,
   rand,
   realmNeed,
   totalMeridian,
 } from './formulas'
+import { addGem, ensureGems, firstOpenSocket, synthesizeGems, takeGem } from './gems'
 import { makeItem, rollRarity, sectWeaponName, strongerThanEquipped } from './loot'
 import {
   BASIC_STRIKE_ID,
@@ -76,12 +94,17 @@ import type {
   Afterimage,
   AmbientMote,
   BrushPop,
+  CartQuality,
   CombatLog,
   CursorKind,
   DerivedStats,
   DestRing,
+  DungeonId,
+  DungeonRun,
   Enemy,
+  EscortRun,
   FloatText,
+  GemId,
   HudSnapshot,
   Item,
   JianghuActor,
@@ -175,6 +198,11 @@ export class GameEngine {
   nextId = 1
   bossTimer = 0
   portalLock = 0
+  dungeon: DungeonRun | null = null
+  escort: EscortRun | null = null
+  bowHits = 0
+  comboBanner = ''
+  comboBannerLife = 0
 
   enemies: Enemy[] = []
   npcs: NpcActor[] = []
@@ -231,6 +259,7 @@ export class GameEngine {
     this.save = save
     this.audio.setMuted(save.muted)
     ensureSkillSave(this.save)
+    ensureGems(this.save)
     this.stats = computeStats(save, 0)
     this.save.hp = clamp(this.save.hp, 1, this.stats.maxHp)
     this.save.mp = clamp(this.save.mp, 0, this.stats.maxMp)
@@ -242,6 +271,10 @@ export class GameEngine {
     this.loadMapActors()
     this.pushLog(`踏入${MAPS[this.save.mapId].name}，江湖路遠。`, 'info')
     this.exposeDebug()
+  }
+
+  viewMapId(): MapId {
+    return this.dungeon?.viewMap ?? this.save.mapId
   }
 
   start(): void {
@@ -440,8 +473,18 @@ export class GameEngine {
       this.note('掛機中無法打坐')
       return
     }
+    if (this.dungeon) {
+      this.note('副本之中殺機四伏，無法打坐')
+      return
+    }
     this.meditating = !this.meditating
-    this.note(this.meditating ? '開始打坐，真氣緩緩凝聚' : '結束打坐')
+    if (this.meditating) {
+      this.pointerTarget = null
+      this.pending = null
+      this.pauseAutoQuest('自動任務已暫停')
+    }
+    const town = this.inSafeZone(this.px, this.py)
+    this.note(this.meditating ? (town ? '於村鎮打坐，真氣加倍凝聚' : '開始打坐，真氣緩緩凝聚') : '結束打坐')
     this.audio.ui()
   }
 
@@ -468,7 +511,11 @@ export class GameEngine {
   }
 
   switchMap(id: MapId, arrive?: { x: number; y: number }): void {
-    if (!this.save.unlockedMaps.includes(id)) {
+    if (this.dungeon) {
+      this.note('身在副本，無法傳送')
+      return
+    }
+    if (!this.save.unlockedMaps.includes(id) && !(this.escort && id === 'desert')) {
       this.note('此地尚未解鎖，先完成主線或提升等級')
       return
     }
@@ -490,6 +537,10 @@ export class GameEngine {
     this.bossTimer = 0
     this.portalLock = 1.1
     this.loadMapActors()
+    if (this.escort) {
+      this.escort.cartX = this.px - 36
+      this.escort.cartY = this.py + 18
+    }
     this.note(`抵達${MAPS[id].name}`)
     this.pushLog(`穿過傳送陣，抵達${MAPS[id].name}`, 'info')
     this.persist()
@@ -752,7 +803,7 @@ export class GameEngine {
   }
 
   upgradeMeridian(id: MeridianId): void {
-    const lv = this.save.meridians[id]
+    const lv = this.save.meridians[id] ?? 0
     if (lv >= MERIDIAN_NODES) {
       this.note('此脈已貫通')
       return
@@ -763,11 +814,40 @@ export class GameEngine {
       this.audio.fail()
       return
     }
+    const copper = !!this.save.useCopperMan && (this.save.copperMen ?? 0) > 0
+    if (this.save.useCopperMan && (this.save.copperMen ?? 0) <= 0) {
+      this.note('經脈銅人不足，改以尋常運功')
+    }
     this.save.qi -= cost.qi
     this.save.xiuwei -= cost.xiuwei
-    this.save.meridians[id] += 1
-    this.refreshStats()
-    this.note(`${id === 'ren' ? '任脈' : id === 'du' ? '督脈' : id === 'chong' ? '衝脈' : '帶脈'}穴位貫通`)
+    if (copper) this.save.copperMen = (this.save.copperMen ?? 0) - 1
+    const chance = meridianChance(lv, copper)
+    if (Math.random() <= chance) {
+      this.save.meridians[id] = lv + 1
+      this.refreshStats()
+      this.note(`${MERIDIAN_NAMES[id]}穴位貫通${copper ? '（銅人護脈）' : ''}`)
+      this.audio.success()
+    } else {
+      this.note(`${MERIDIAN_NAMES[id]}沖穴未成，真氣已耗`)
+      this.audio.fail()
+    }
+    this.persist()
+  }
+
+  setUseCopperMan(v: boolean): void {
+    this.save.useCopperMan = v
+    this.persist()
+  }
+
+  buyCopperMan(): void {
+    if (this.save.gold < COPPER_MAN_PRICE) {
+      this.note('銀兩不足')
+      this.audio.fail()
+      return
+    }
+    this.save.gold -= COPPER_MAN_PRICE
+    this.save.copperMen = (this.save.copperMen ?? 0) + 1
+    this.note('購得經脈銅人')
     this.audio.success()
     this.persist()
   }
@@ -1010,8 +1090,14 @@ export class GameEngine {
   }
 
   persist(): void {
-    this.save.px = this.px
-    this.save.py = this.py
+    if (this.dungeon) {
+      this.save.mapId = this.dungeon.returnMap
+      this.save.px = this.dungeon.returnX
+      this.save.py = this.dungeon.returnY
+    } else {
+      this.save.px = this.px
+      this.save.py = this.py
+    }
     writeSave(this.save)
     this.savedAt = Date.now()
   }
@@ -1023,7 +1109,9 @@ export class GameEngine {
     const tier = comboTier(this.combo)
     const boss = this.enemies.find((e) => e.alive && e.boss)
     const target = this.enemies.find((e) => e.alive && e.id === this.targetId) ?? null
-    const layout = layoutOf(this.save.mapId)
+    const layout = layoutOf(this.viewMapId())
+    const bow = BOWS[this.save.bowTier ?? 0] ?? BOWS[0]!
+    const escortQ = this.escort?.quality ?? this.save.escortQuality ?? 'white'
     return {
       name: this.save.name,
       sect: this.save.sect,
@@ -1048,16 +1136,18 @@ export class GameEngine {
       atk: this.stats.atk,
       def: this.stats.def,
       crit: this.stats.crit,
+      dodge: this.stats.dodge,
       realmName: REALM_NAMES[this.save.realm],
-      mapId: this.save.mapId,
-      mapName: MAPS[this.save.mapId].name,
+      mapId: this.viewMapId(),
+      mapName: this.dungeon ? DUNGEONS[this.dungeon.id].name : MAPS[this.save.mapId].name,
       zoneName: this.currentZoneName(),
       unlockedMaps: [...this.save.unlockedMaps],
       combo: this.combo,
       comboTimer: this.comboTimer,
-      comboMax: COMBO_WINDOW + passiveBonuses(this.save).combo,
+      comboMax: COMBO_WINDOW + passiveBonuses(this.save).combo + (this.dungeon?.id === 'combo' ? 1.4 : 0),
       comboTier: tier,
       comboLabel: COMBO_TIERS[tier]!.label,
+      comboBonus: COMBO_TIERS[tier]!.bonus,
       autoBattle: this.autoBattle,
       autoPathing: this.autoPathing,
       autoQuest: this.autoQuest,
@@ -1127,6 +1217,58 @@ export class GameEngine {
       dialogue: this.dialogueNpc ? dialogueFor(this.save, this.dialogueNpc) : null,
       cursor: this.hoverCursor,
       snakeGalls: this.save.snakeGalls ?? 0,
+      gems: {
+        ruby: [...(this.save.gems?.ruby ?? [0, 0, 0, 0, 0])] as [number, number, number, number, number],
+        jade: [...(this.save.gems?.jade ?? [0, 0, 0, 0, 0])] as [number, number, number, number, number],
+        sapphire: [...(this.save.gems?.sapphire ?? [0, 0, 0, 0, 0])] as [number, number, number, number, number],
+        topaz: [...(this.save.gems?.topaz ?? [0, 0, 0, 0, 0])] as [number, number, number, number, number],
+      },
+      sockets: {
+        weapon: [...(this.save.sockets?.weapon ?? [])],
+        armor: [...(this.save.sockets?.armor ?? [])],
+        helm: [...(this.save.sockets?.helm ?? [])],
+        bracer: [...(this.save.sockets?.bracer ?? [])],
+        boots: [...(this.save.sockets?.boots ?? [])],
+        jade: [...(this.save.sockets?.jade ?? [])],
+      },
+      copperMen: this.save.copperMen ?? 0,
+      useCopperMan: !!this.save.useCopperMan,
+      iron: this.save.iron ?? 0,
+      bowTier: this.save.bowTier ?? 0,
+      bowBlessing: this.save.bowBlessing ?? 0,
+      bowBlessingMax: BOW_BLESSING_MAX,
+      bowStones: this.save.bowStones ?? 0,
+      bowName: bow.name,
+      dungeon: this.dungeon
+        ? {
+            id: this.dungeon.id,
+            name: DUNGEONS[this.dungeon.id].name,
+            wave: this.dungeon.wave,
+            maxWave: this.dungeon.maxWave,
+            timeLeft: this.dungeon.timeLeft,
+            stageLabel:
+              this.dungeon.id === 'beasts'
+                ? BEASTS[BEAST_ORDER[Math.max(0, this.dungeon.wave - 1)]!]!.name
+                : this.dungeon.id === 'maze'
+                  ? `第${this.dungeon.wave}陣`
+                  : `波次 ${this.dungeon.wave}/${this.dungeon.maxWave}`,
+          }
+        : null,
+      escort: this.escort
+        ? {
+            active: true,
+            quality: this.escort.quality,
+            qualityName: CART_NAMES[this.escort.quality],
+            destName: '大漠孤煙・黃沙鏢局',
+            wave: this.escort.wave,
+            maxWave: this.escort.maxWave,
+            cartHp: this.escort.cartHp,
+            cartMaxHp: this.escort.cartMaxHp,
+            auto: this.escort.auto,
+          }
+        : null,
+      escortQuality: escortQ,
+      dungeonClears: { combo: 0, maze: 0, beasts: 0, ...(this.save.dungeonClears ?? {}) },
     }
   }
 
@@ -1144,6 +1286,17 @@ export class GameEngine {
       autoBattle: this.autoBattle,
       autoQuest: this.autoQuest,
       autoQuestStatus: this.autoQuestStatus,
+      meditating: this.meditating,
+      qi: this.save.qi,
+      combo: this.combo,
+      dungeon: this.dungeon,
+      escort: this.escort,
+      gems: this.save.gems,
+      sockets: this.save.sockets,
+      bowTier: this.save.bowTier,
+      copperMen: this.save.copperMen,
+      meridians: this.save.meridians,
+      power: this.stats.power,
       mainQuest: this.save.mainQuest,
       questAccepted: this.save.questAccepted,
       questKills: this.save.questKills,
@@ -1241,8 +1394,11 @@ export class GameEngine {
     this.updateRespawn(dt)
     this.updateCombo(dt)
     this.updateMeditate(dt)
+    this.updateDungeon(dt)
+    this.updateEscort(dt)
     this.updatePortals()
     this.unlockMaps()
+    if (this.comboBannerLife > 0) this.comboBannerLife = Math.max(0, this.comboBannerLife - dt)
 
     this.input.attack = false
     this.input.skill = -1
@@ -1299,6 +1455,7 @@ export class GameEngine {
     this.save.mp = clamp(this.save.mp + dt * 4.5, 0, this.stats.maxMp)
     const regen = 1.6 + passiveBonuses(this.save).regen
     if (this.save.hp < this.stats.maxHp) this.save.hp = clamp(this.save.hp + dt * regen, 0, this.stats.maxHp)
+    if (!this.meditating) this.save.qi += dt * this.stats.qiRegen * 0.15
 
     if (this.input.potion) this.usePotion()
     if (this.input.mpPotion) this.useMpPotion()
@@ -1462,6 +1619,7 @@ export class GameEngine {
     const locked = this.enemies.find((e) => e.alive && e.id === this.targetId)
     if (locked && dist(locked.x, locked.y, this.px, this.py) <= reach + locked.radius + 10) {
       this.hurtEnemy(locked, mul, false)
+      this.tryBowProc()
       return
     }
     for (const e of this.enemies) {
@@ -1473,6 +1631,7 @@ export class GameEngine {
         if (diff < 1.25 || dist(e.x, e.y, this.px, this.py) < 36) this.hurtEnemy(e, mul, false)
       }
     }
+    this.tryBowProc()
   }
 
   private trySkill(index: number): void {
@@ -1583,6 +1742,7 @@ export class GameEngine {
     const crit = forceCrit || Math.random() < this.stats.crit
     let dmg = Math.max(1, this.stats.atk * mul * rand(0.9, 1.12) - e.def * 0.45)
     if (crit) dmg *= 1.85
+    if ((e.elite || e.boss) && this.stats.comboEliteMul > 1) dmg *= this.stats.comboEliteMul
     e.hp -= dmg
     e.hitFlash = 0.14
     const ang = Math.atan2(e.y - this.py, e.x - this.px)
@@ -1613,7 +1773,8 @@ export class GameEngine {
     e.hp = 0
     e.ai = 'dead'
     e.respawn = e.boss ? BOSS_RESPAWN : rand(MOB_RESPAWN_MIN, MOB_RESPAWN_MAX)
-    if (e.boss) this.bossTimer = e.respawn
+    if (e.boss && !this.dungeon) this.bossTimer = e.respawn
+    if (e.noRespawn) e.respawn = 9999
     if (this.targetId === e.id) this.targetId = null
     if (!byPlayer) return
     this.save.kills += 1
@@ -1623,12 +1784,25 @@ export class GameEngine {
     const prevTier = comboTier(this.combo - 1)
     const nowTier = comboTier(this.combo)
     if (nowTier > prevTier) {
-      this.note(`${COMBO_TIERS[nowTier]!.label}！攻擊、會心、經驗提升`)
+      const label = COMBO_TIERS[nowTier]!.label
+      this.note(`${label}！${COMBO_TIERS[nowTier]!.bonus}`)
       this.audio.combo()
-      this.shake = 7
-      this.popBrush(this.px, this.py - 90, '「斬」', '#ffd27a')
+      this.shake = nowTier >= 4 ? 10 : 7
+      const brush = nowTier >= 5 ? '「百連」' : nowTier >= 4 ? '「破竹」' : '「斬」'
+      const color = nowTier >= 5 ? '#ffe08a' : '#ffd27a'
+      this.popBrush(this.px, this.py - 90, brush, color)
+      if (nowTier >= 5) {
+        this.comboBanner = label
+        this.comboBannerLife = 1.8
+      }
+      if (nowTier >= 6) {
+        this.comboBanner = '如麻'
+        this.comboBannerLife = 2.2
+        this.popBrush(this.px, this.py - 120, '「如麻」', '#ff6a3a')
+      }
       this.hitStop = Math.max(this.hitStop, 0.055)
     }
+    if (this.dungeon) this.onDungeonKill()
     const exp = Math.floor((e.boss ? 48 : 10) * (1 + this.save.level * 0.08) * (1 + this.stats.comboExp))
     this.gainExp(exp)
     this.save.gold += e.boss ? 40 + this.save.level * 4 : 3 + Math.floor(this.save.level * 0.6)
@@ -1722,6 +1896,30 @@ export class GameEngine {
         y: e.y,
       })
     }
+    const gemChance = e.boss ? 0.85 : e.elite ? 0.28 : 0.12
+    if (Math.random() < gemChance) {
+      const gem = pick(GEM_ORDER)
+      const lv = e.boss ? (Math.random() < 0.35 ? 2 : 1) : 1
+      this.spawnLoot({
+        kind: 'gem',
+        gem,
+        gemLv: lv,
+        amount: 1,
+        rarity: lv >= 2 ? 'blue' : 'green',
+        label: `${GEM_NAMES[gem]} Lv.${lv}`,
+        x: e.x,
+        y: e.y,
+      })
+    }
+    if (e.boss || Math.random() < 0.08) {
+      this.spawnLoot({ kind: 'bowstone', amount: 1, rarity: 'orange', label: '神弓進階石', x: e.x, y: e.y })
+    }
+    if (e.boss && Math.random() < 0.35) {
+      this.spawnLoot({ kind: 'copper', amount: 1, rarity: 'purple', label: '經脈銅人', x: e.x, y: e.y })
+    }
+    if (e.boss || Math.random() < 0.1) {
+      this.spawnLoot({ kind: 'iron', amount: e.boss ? 2 : 1, rarity: 'blue', label: '精鐵', x: e.x, y: e.y })
+    }
   }
 
   private spawnLoot(partial: Omit<LootDrop, 'id' | 'z' | 'vx' | 'vy' | 'vz' | 'settled' | 'life'>): void {
@@ -1780,6 +1978,18 @@ export class GameEngine {
     } else if (drop.kind === 'gall') {
       this.save.snakeGalls = (this.save.snakeGalls ?? 0) + drop.amount
       this.note('拾取蛇膽')
+    } else if (drop.kind === 'gem' && drop.gem) {
+      addGem(this.save, drop.gem, drop.gemLv ?? 1, drop.amount)
+      this.note(`拾取 ${drop.label}`)
+    } else if (drop.kind === 'copper') {
+      this.save.copperMen = (this.save.copperMen ?? 0) + drop.amount
+      this.note('拾取經脈銅人')
+    } else if (drop.kind === 'bowstone') {
+      this.save.bowStones = (this.save.bowStones ?? 0) + drop.amount
+      this.note('拾取神弓進階石')
+    } else if (drop.kind === 'iron') {
+      this.save.iron = (this.save.iron ?? 0) + drop.amount
+      this.note(`拾取精鐵 ×${drop.amount}`)
     }
     this.audio.pickup()
   }
@@ -1861,6 +2071,11 @@ export class GameEngine {
   }
 
   private updateAutoQuest(_dt: number): void {
+    if (this.dungeon) return
+    if (this.escort?.auto) {
+      this.updateAutoEscort()
+      return
+    }
     if (!this.autoQuest || this.dead) return
     this.autoLearnBooks()
     this.dialogueNpc = null
@@ -2012,6 +2227,7 @@ export class GameEngine {
     }
     this.autoBattle = false
     this.pointerTarget = null
+    if ((this.save.copperMen ?? 0) > 0) this.save.useCopperMan = true
     if (canRen) this.upgradeMeridian('ren')
     else if (canDu) this.upgradeMeridian('du')
     else if (canMount) this.upgradeMount()
@@ -2119,15 +2335,33 @@ export class GameEngine {
         }
       }
     } else {
-      const camp = this.preferredCamp()
-      if (camp && dist(camp.x, camp.y, this.px, this.py) > 40) {
-        this.pointerTarget = { x: camp.x, y: camp.y }
+      if (this.dungeon) {
+        const foe = this.enemies.find((e) => e.alive)
+        if (foe) this.pointerTarget = { x: foe.x, y: foe.y }
+      } else {
+        const camp = this.preferredCamp()
+        if (camp && dist(camp.x, camp.y, this.px, this.py) > 40) {
+          this.pointerTarget = { x: camp.x, y: camp.y }
+        }
       }
     }
     void dt
   }
 
   private huntTarget(): Enemy | null {
+    if (this.dungeon) {
+      let best: Enemy | null = null
+      let bestD = 9999
+      for (const e of this.enemies) {
+        if (!e.alive) continue
+        const d = dist(e.x, e.y, this.px, this.py)
+        if (d < bestD) {
+          bestD = d
+          best = e
+        }
+      }
+      return best
+    }
     const camp = this.preferredCamp()
     const pool = this.enemies.filter((e) => e.alive && (!camp || e.campId === camp.id || e.boss))
     let best: Enemy | null = null
@@ -2175,10 +2409,10 @@ export class GameEngine {
       e.idleTimer -= dt
       const homeD = dist(e.x, e.y, e.homeX, e.homeY)
       const playerD = dist(e.x, e.y, this.px, this.py)
-      if (e.aggro && (homeD > LEASH_RADIUS || inSafe)) {
+      if (e.aggro && !this.dungeon && (homeD > LEASH_RADIUS || inSafe)) {
         e.ai = 'leash'
         e.aggro = false
-      } else if (!e.aggro && !inSafe && (playerD < AGGRO_RADIUS || e.tagged)) {
+      } else if (!e.aggro && !inSafe && (playerD < AGGRO_RADIUS || e.tagged || !!this.dungeon || !!e.escortBandit)) {
         e.aggro = true
         e.ai = 'chase'
       }
@@ -2205,10 +2439,11 @@ export class GameEngine {
           this.telegraphs.push({
             x: this.px + rand(-30, 30),
             y: this.py + rand(-30, 30),
-            radius: 86,
+            radius: e.beast ? 98 : 86,
             life: 1.35,
             max: 1.35,
-            damage: e.atk * 1.8,
+            damage: e.atk * (e.beast ? 2.05 : 1.8),
+            color: e.aura,
           })
           this.note(`${e.name} 蓄力範圍殺招！`)
         }
@@ -2285,6 +2520,10 @@ export class GameEngine {
   private hurtPlayer(raw: number, sx: number, sy: number): void {
     if (this.iframe > 0 || this.dead) return
     if (this.inSafeZone(this.px, this.py)) return
+    if (Math.random() < this.stats.dodge) {
+      this.floats.push({ x: this.px, y: this.py - 28, vy: -28, life: 0.6, text: '閃避', color: '#9be7c4', size: 14 })
+      return
+    }
     const dmg = Math.max(1, (raw - this.stats.def * 0.5) * (1 - passiveBonuses(this.save).dr))
     this.save.hp -= dmg
     this.hitFlash = 0.15
@@ -2319,9 +2558,14 @@ export class GameEngine {
 
   private revive(): void {
     this.dead = false
-    const layout = layoutOf(this.save.mapId)
-    this.px = layout.spawnX
-    this.py = layout.spawnY
+    if (this.dungeon) {
+      this.px = this.dungeon.spawnX
+      this.py = this.dungeon.spawnY
+    } else {
+      const layout = layoutOf(this.save.mapId)
+      this.px = layout.spawnX
+      this.py = layout.spawnY
+    }
     this.refreshStats()
     this.save.hp = this.stats.maxHp
     this.save.mp = this.stats.maxMp
@@ -2417,9 +2661,10 @@ export class GameEngine {
   }
 
   private updateRespawn(dt: number): void {
+    if (this.dungeon) return
     if (this.bossTimer > 0) this.bossTimer = Math.max(0, this.bossTimer - dt)
     for (const e of this.enemies) {
-      if (e.alive) continue
+      if (e.alive || e.noRespawn) continue
       e.respawn -= dt
       if (e.respawn <= 0) this.reviveEnemy(e)
     }
@@ -2431,21 +2676,25 @@ export class GameEngine {
     if (this.comboTimer <= 0) {
       this.combo = 0
       this.comboTimer = 0
+      this.comboBanner = ''
+      this.comboBannerLife = 0
     }
   }
 
   private updateMeditate(dt: number): void {
     if (!this.meditating) return
-    this.save.qi += dt * 1.8
-    this.save.xiuwei += dt * 0.25
-    this.save.mp = clamp(this.save.mp + dt * 8, 0, this.stats.maxMp)
+    const mul = this.inSafeZone(this.px, this.py) ? 2 : 1
+    this.save.qi += dt * (2.4 + this.stats.qiRegen) * mul
+    this.save.xiuwei += dt * 0.25 * mul
+    this.save.mp = clamp(this.save.mp + dt * 14 * mul, 0, this.stats.maxMp)
+    this.save.hp = clamp(this.save.hp + dt * this.stats.maxHp * 0.08 * mul, 0, this.stats.maxHp)
   }
 
   private updatePortals(): void {
-    if (this.portalLock > 0) return
+    if (this.portalLock > 0 || this.dungeon) return
     for (const p of this.portals) {
       if (dist(p.x, p.y, this.px, this.py) < 42) {
-        if (!this.save.unlockedMaps.includes(p.dest)) {
+        if (!this.save.unlockedMaps.includes(p.dest) && !(this.escort && p.dest === 'desert')) {
           this.note(`${MAPS[p.dest].name}尚未開啟`)
           this.px -= 36
           return
@@ -2585,6 +2834,16 @@ export class GameEngine {
   }
 
   private loadMapActors(): void {
+    if (this.dungeon) {
+      this.npcs = []
+      this.portals = []
+      this.jianghu = []
+      this.enemies = []
+      this.buildProps()
+      this.spawnDungeonWave()
+      this.updateCamera(1)
+      return
+    }
     const layout = layoutOf(this.save.mapId)
     this.npcs = layout.npcs.map((n) => ({ ...n, faceRight: n.x < layout.spawnX }))
     this.portals = layout.portals.map((p) => ({
@@ -2726,7 +2985,7 @@ export class GameEngine {
   }
 
   private buildProps(): void {
-    const map = this.save.mapId
+    const map = this.viewMapId()
     const layout = layoutOf(map)
     const props: WorldProp[] = []
     for (let i = 0; i < 8; i++) {
@@ -2756,7 +3015,7 @@ export class GameEngine {
 
   private updateAmbient(dt: number): void {
     if (this.ambient.length < 36) {
-      const map = this.save.mapId
+      const map = this.viewMapId()
       const color =
         map === 'bamboo'
           ? 'rgba(170, 210, 120, 0.85)'
@@ -2821,12 +3080,14 @@ export class GameEngine {
   }
 
   private inSafeZone(x: number, y: number): boolean {
+    if (this.dungeon) return false
     const safe = layoutOf(this.save.mapId).zones.find((z) => z.kind === 'safe')
     if (!safe) return false
     return dist(x, y, safe.x, safe.y) < safe.radius
   }
 
   currentZoneName(): string {
+    if (this.dungeon) return DUNGEONS[this.dungeon.id].name
     const layout = layoutOf(this.save.mapId)
     let best = layout.safeName
     let bestD = 99999
@@ -2846,9 +3107,11 @@ export class GameEngine {
 
   private minimapDots() {
     const dots: HudSnapshot['minimap'] = []
-    const layout = layoutOf(this.save.mapId)
-    for (const z of layout.zones) {
-      dots.push({ x: z.x, y: z.y, kind: z.kind === 'safe' ? 'safe' : z.kind === 'boss' ? 'boss' : 'camp', label: z.name })
+    const layout = layoutOf(this.viewMapId())
+    if (!this.dungeon) {
+      for (const z of layout.zones) {
+        dots.push({ x: z.x, y: z.y, kind: z.kind === 'safe' ? 'safe' : z.kind === 'boss' ? 'boss' : 'camp', label: z.name })
+      }
     }
     for (const n of this.npcs) dots.push({ x: n.x, y: n.y, kind: 'npc', label: n.name })
     for (const p of this.portals) dots.push({ x: p.x, y: p.y, kind: 'portal', label: p.label })
@@ -2857,12 +3120,489 @@ export class GameEngine {
       dots.push({ x: e.x, y: e.y, kind: e.boss ? 'boss' : 'mob' })
     }
     for (const j of this.jianghu) dots.push({ x: j.x, y: j.y, kind: 'player', label: j.name })
+    if (this.escort) dots.push({ x: this.escort.cartX, y: this.escort.cartY, kind: 'cart', label: CART_NAMES[this.escort.quality] })
     return dots
+  }
+
+  enterDungeon(id: DungeonId): void {
+    if (this.dungeon) {
+      this.note('已在副本之中')
+      return
+    }
+    if (this.escort) {
+      this.note('運鏢途中無法進入副本')
+      return
+    }
+    const def = DUNGEONS[id]
+    this.pauseAutoQuest('自動任務已暫停')
+    this.meditating = false
+    this.dungeon = {
+      id,
+      wave: 1,
+      maxWave: def.maxWave,
+      timeLeft: def.timeLimit,
+      returnMap: this.save.mapId,
+      returnX: this.px,
+      returnY: this.py,
+      viewMap: def.viewMap,
+      spawnX: def.spawnX,
+      spawnY: def.spawnY,
+    }
+    this.px = def.spawnX
+    this.py = def.spawnY
+    this.enemies = []
+    this.loot = []
+    this.telegraphs = []
+    this.projectiles = []
+    this.targetId = null
+    this.pending = null
+    this.pointerTarget = null
+    this.dialogueNpc = null
+    this.combo = 0
+    this.comboTimer = 0
+    this.loadMapActors()
+    this.note(`進入${def.name}`)
+    this.pushLog(`進入副本：${def.name}`, 'quest')
+    this.audio.boss()
+  }
+
+  exitDungeon(cleared = false): void {
+    if (!this.dungeon) return
+    const run = this.dungeon
+    if (cleared) {
+      this.save.dungeonClears = { combo: 0, maze: 0, beasts: 0, ...(this.save.dungeonClears ?? {}) }
+      this.save.dungeonClears[run.id] = (this.save.dungeonClears[run.id] ?? 0) + 1
+      this.grantDungeonRewards(run.id)
+    }
+    this.dungeon = null
+    this.save.mapId = run.returnMap
+    this.px = run.returnX
+    this.py = run.returnY
+    this.enemies = []
+    this.loot = []
+    this.telegraphs = []
+    this.projectiles = []
+    this.targetId = null
+    this.autoBattle = false
+    this.loadMapActors()
+    this.note(cleared ? `副本告捷，返回${MAPS[run.returnMap].name}` : `退出副本，返回${MAPS[run.returnMap].name}`)
+    this.pushLog(cleared ? `通關${DUNGEONS[run.id].name}` : `離開${DUNGEONS[run.id].name}`, 'quest')
+    this.persist()
+    this.audio.ui()
+  }
+
+  socketGem(slot: SlotId, gem: GemId, lv: number): void {
+    ensureGems(this.save)
+    if (!this.save.equipment[slot]) {
+      this.note('此部位尚未裝備，無法鑲嵌')
+      return
+    }
+    const idx = firstOpenSocket(this.save, slot)
+    if (idx < 0) {
+      this.note('此裝備孔位已滿')
+      return
+    }
+    if (!takeGem(this.save, gem, lv, 1)) {
+      this.note('寶石不足')
+      this.audio.fail()
+      return
+    }
+    this.save.sockets![slot]![idx] = { gem, lv }
+    this.refreshStats()
+    this.note(`${GEM_NAMES[gem]} Lv.${lv} 鑲入${slot === 'weapon' ? '武器' : '裝備'}`)
+    this.audio.success()
+    this.persist()
+  }
+
+  unsocketGem(slot: SlotId, index: number): void {
+    ensureGems(this.save)
+    const sock = this.save.sockets![slot]?.[index]
+    if (!sock) return
+    addGem(this.save, sock.gem, sock.lv, 1)
+    this.save.sockets![slot]![index] = null
+    this.refreshStats()
+    this.note(`卸下${GEM_NAMES[sock.gem]} Lv.${sock.lv}`)
+    this.persist()
+  }
+
+  synthGems(): void {
+    const n = synthesizeGems(this.save)
+    this.note(n ? `一鍵合成完成，煉成高階寶石${n}顆` : '沒有可合成的三顆同級寶石')
+    if (n) this.audio.success()
+    this.persist()
+  }
+
+  buyGem(gem: GemId): void {
+    if (this.save.gold < GEM_PRICE) {
+      this.note('銀兩不足')
+      return
+    }
+    this.save.gold -= GEM_PRICE
+    addGem(this.save, gem, 1, 1)
+    this.note(`購得${GEM_NAMES[gem]} Lv.1`)
+    this.persist()
+  }
+
+  upgradeBow(): void {
+    const tier = this.save.bowTier ?? 0
+    if (tier >= BOWS.length - 1) {
+      this.note('神弓已是軒轅破天弓')
+      return
+    }
+    if ((this.save.bowStones ?? 0) < 1) {
+      this.note('神弓進階石不足')
+      this.audio.fail()
+      return
+    }
+    this.save.bowStones = (this.save.bowStones ?? 0) - 1
+    const chance = bowChance(this.save.bowBlessing ?? 0, tier)
+    if (Math.random() <= chance) {
+      this.save.bowTier = tier + 1
+      this.save.bowBlessing = 0
+      this.refreshStats()
+      this.note(`神弓進階成功：${BOWS[this.save.bowTier]!.name}`)
+      this.audio.success()
+    } else {
+      this.save.bowBlessing = clamp((this.save.bowBlessing ?? 0) + 18, 0, BOW_BLESSING_MAX)
+      this.note(`神弓進階失敗，祝福值提升至${this.save.bowBlessing}`)
+      this.audio.fail()
+    }
+    this.persist()
+  }
+
+  buyBowStone(): void {
+    if (this.save.gold < BOW_STONE_PRICE) {
+      this.note('銀兩不足')
+      return
+    }
+    this.save.gold -= BOW_STONE_PRICE
+    this.save.bowStones = (this.save.bowStones ?? 0) + 1
+    this.note('購得神弓進階石')
+    this.persist()
+  }
+
+  refreshEscortCart(): void {
+    if (this.escort) {
+      this.note('運鏢已開始，無法刷新')
+      return
+    }
+    if (this.save.gold < ESCORT_REFRESH_COST) {
+      this.note('銀兩不足，無法刷新鏢車')
+      this.audio.fail()
+      return
+    }
+    this.save.gold -= ESCORT_REFRESH_COST
+    const roll = Math.random()
+    let q: CartQuality = 'white'
+    if (roll > 0.96) q = 'gold'
+    else if (roll > 0.86) q = 'purple'
+    else if (roll > 0.68) q = 'blue'
+    else if (roll > 0.42) q = 'green'
+    this.save.escortQuality = q
+    this.note(`鏢旗一換：${CART_NAMES[q]}`)
+    this.audio.ui()
+    this.persist()
+  }
+
+  startEscort(): void {
+    if (this.dungeon) {
+      this.note('副本之中無法運鏢')
+      return
+    }
+    if (this.escort) {
+      this.note('鏢車已在途中')
+      return
+    }
+    const quality = this.save.escortQuality ?? 'white'
+    this.pauseAutoQuest('自動任務已暫停')
+    this.meditating = false
+    if (!this.save.unlockedMaps.includes('desert') && this.save.level >= 5) this.save.unlockedMaps.push('desert')
+    this.escort = {
+      quality,
+      cartX: this.px - 40,
+      cartY: this.py + 16,
+      cartHp: 220 + this.save.level * 18,
+      cartMaxHp: 220 + this.save.level * 18,
+      destMap: 'desert',
+      destX: 420,
+      destY: 1100,
+      wave: 0,
+      maxWave: 2,
+      traveled: 0,
+      auto: false,
+    }
+    this.note(`起鏢！護送${CART_NAMES[quality]}前往大漠孤煙`)
+    this.pushLog(`接下運鏢：${CART_NAMES[quality]}`, 'quest')
+    this.audio.success()
+  }
+
+  startAutoEscort(): void {
+    if (!this.escort) this.startEscort()
+    if (!this.escort) return
+    this.escort.auto = true
+    this.autoPathing = true
+    this.note('自動護鏢：跟隨鏢道並迎擊劫匪')
+  }
+
+  abandonEscort(): void {
+    if (!this.escort) return
+    this.escort = null
+    this.enemies = this.enemies.filter((e) => !e.escortBandit)
+    this.note('已棄鏢，鏢車撤回青雲村')
+    this.persist()
+  }
+
+  private tryBowProc(): void {
+    this.bowHits += 1
+    const bow = BOWS[this.save.bowTier ?? 0] ?? BOWS[0]!
+    const need = Math.max(3, 6 - (this.save.bowTier ?? 0))
+    if (this.bowHits < need && Math.random() > bow.proc) return
+    this.bowHits = 0
+    const targets = this.enemies.filter((e) => e.alive && dist(e.x, e.y, this.px, this.py) < 240).slice(0, 5)
+    if (!targets.length) return
+    this.popBrush(this.px, this.py - 78, (this.save.bowTier ?? 0) >= 2 ? '「箭雨」' : '「暗器」', '#ffe7a8')
+    for (const t of targets) {
+      const ang = Math.atan2(t.y - this.py, t.x - this.px)
+      this.projectiles.push({
+        x: this.px,
+        y: this.py,
+        vx: Math.cos(ang) * 460,
+        vy: Math.sin(ang) * 460,
+        life: 0.55,
+        radius: 14,
+        damage: this.stats.atk * (0.55 + (this.save.bowTier ?? 0) * 0.12),
+        color: (this.save.bowTier ?? 0) >= 3 ? '#ffd36a' : '#9be7c4',
+        fromPlayer: true,
+        bow: true,
+      })
+    }
+    this.spawnFx('blade', this.px, this.py - 16, 260, 0.32, this.facing)
+  }
+
+  private spawnDungeonWave(): void {
+    if (!this.dungeon) return
+    const run = this.dungeon
+    const lv = Math.max(1, this.save.level)
+    this.enemies = []
+    if (run.id === 'combo') {
+      const bossWave = run.wave === 8
+      const count = bossWave ? 1 : 6 + run.wave
+      for (let i = 0; i < count; i++) {
+        const ang = (i / count) * Math.PI * 2
+        const rad = bossWave ? 0 : 70 + (i % 3) * 28
+        this.enemies.push(
+          this.makeEnemy({
+            name: bossWave ? '連斬魔魁' : run.wave >= 5 ? '連斬精英' : '連斬死士',
+            sprite: bossWave ? 'boss' : i % 3 === 0 ? 'golem' : i % 2 === 0 ? 'serpent' : 'bandit',
+            campId: 'dungeon',
+            x: run.spawnX + Math.cos(ang) * rad,
+            y: run.spawnY + Math.sin(ang) * rad * 0.7,
+            boss: bossWave,
+            elite: true,
+            level: lv + run.wave,
+          }),
+        )
+      }
+    } else if (run.id === 'maze') {
+      const count = 2 + run.wave
+      for (let i = 0; i < count; i++) {
+        const ang = (i / count) * Math.PI * 2
+        this.enemies.push(
+          this.makeEnemy({
+            name: i === 0 ? `迷蹤陣主・${run.wave}` : '迷蹤守衛',
+            sprite: i === 0 ? 'boss' : 'golem',
+            campId: 'dungeon',
+            x: run.spawnX + Math.cos(ang) * (i === 0 ? 0 : 90),
+            y: run.spawnY + Math.sin(ang) * (i === 0 ? 0 : 64),
+            boss: i === 0,
+            elite: true,
+            level: lv + run.wave + 1,
+          }),
+        )
+      }
+    } else {
+      const beast = BEAST_ORDER[run.wave - 1]!
+      const def = BEASTS[beast]
+      const enemy = this.makeEnemy({
+        name: def.name,
+        sprite: def.sprite,
+        campId: 'dungeon',
+        x: run.spawnX,
+        y: run.spawnY - 40,
+        boss: true,
+        elite: true,
+        level: lv + run.wave + 3,
+      })
+      enemy.beast = beast
+      enemy.aura = def.aura
+      enemy.color = def.color
+      enemy.accent = def.aura
+      enemy.hp = Math.floor(enemy.hp * 1.35)
+      enemy.maxHp = enemy.hp
+      this.enemies.push(enemy)
+    }
+    for (const e of this.enemies) {
+      e.noRespawn = true
+      e.aggro = true
+      e.tagged = true
+    }
+    this.note(`${DUNGEONS[run.id].name} · ${run.id === 'beasts' ? BEASTS[BEAST_ORDER[run.wave - 1]!]!.name : `第${run.wave}陣`}`)
+  }
+
+  private onDungeonKill(): void {
+    if (!this.dungeon) return
+    if (this.enemies.some((e) => e.alive)) return
+    if (this.dungeon.wave >= this.dungeon.maxWave) {
+      this.exitDungeon(true)
+      return
+    }
+    this.dungeon.wave += 1
+    this.spawnDungeonWave()
+  }
+
+  private updateDungeon(dt: number): void {
+    if (!this.dungeon) return
+    if (this.dungeon.id === 'combo') {
+      this.dungeon.timeLeft = Math.max(0, this.dungeon.timeLeft - dt)
+      if (this.dungeon.timeLeft <= 0) {
+        this.note('連斬副本時限已到')
+        this.exitDungeon(false)
+      }
+    }
+  }
+
+  private grantDungeonRewards(id: DungeonId): void {
+    const lv = this.save.level
+    if (id === 'combo') {
+      this.gainExp(80 + lv * 18)
+      this.save.gold += 160 + lv * 12
+      this.save.qi += 18
+      addGem(this.save, pick(GEM_ORDER), lv >= 8 ? 2 : 1, 2)
+      this.save.bowStones = (this.save.bowStones ?? 0) + 1
+      if (Math.random() < 0.7) this.grantSkillBook(pickDropSafe(), true)
+    } else if (id === 'maze') {
+      this.gainExp(60 + lv * 12)
+      this.save.gold += 120 + lv * 8
+      this.save.copperMen = (this.save.copperMen ?? 0) + 2
+      this.save.pills += 2
+      this.save.iron = (this.save.iron ?? 0) + 4
+      addGem(this.save, pick(GEM_ORDER), 2, 1)
+      this.save.bowStones = (this.save.bowStones ?? 0) + 1
+    } else {
+      this.gainExp(140 + lv * 22)
+      this.save.gold += 260 + lv * 16
+      const purple = makeItem(lv + 3, 'purple', sectWeaponName(this.save))
+      const gold = makeItem(lv + 4, Math.random() < 0.45 ? 'orange' : 'purple', sectWeaponName(this.save))
+      if (this.save.inventory.length < BAG_CAP) this.save.inventory.push(purple)
+      if (this.save.inventory.length < BAG_CAP) this.save.inventory.push(gold)
+      addGem(this.save, 'ruby', 3, 1)
+      addGem(this.save, 'jade', 3, 1)
+      addGem(this.save, pick(GEM_ORDER), 2, 2)
+      this.save.bowStones = (this.save.bowStones ?? 0) + 2
+      this.save.copperMen = (this.save.copperMen ?? 0) + 1
+      this.grantSkillBook(pickDropSafe(true), true)
+    }
+    this.note('副本寶箱已收入行囊')
+    this.pushLog(`副本獎勵已發放`, 'loot')
+  }
+
+  private updateEscort(dt: number): void {
+    if (!this.escort) return
+    const cart = this.escort
+    const dx = this.px - cart.cartX
+    const dy = this.py - cart.cartY
+    const d = Math.hypot(dx, dy) || 1
+    if (d > 46) {
+      cart.cartX += (dx / d) * Math.min(d - 40, 150 * dt)
+      cart.cartY += (dy / d) * Math.min(d - 40, 150 * dt)
+    }
+    cart.traveled += Math.hypot(dx, dy) * dt
+    if (cart.wave === 0 && ((this.save.mapId === 'bamboo' && this.px > 980) || cart.traveled > 180)) {
+      this.spawnEscortBandits(1)
+    }
+    if (cart.wave === 1 && this.save.mapId === 'desert' && this.px > 700) {
+      this.spawnEscortBandits(2)
+    }
+    for (const e of this.enemies) {
+      if (!e.alive || !e.escortBandit) continue
+      if (dist(e.x, e.y, cart.cartX, cart.cartY) < 42 && e.attackCd <= 0) {
+        e.attackCd = 1.2
+        cart.cartHp -= Math.max(4, e.atk * 0.7)
+      }
+    }
+    if (cart.cartHp <= 0) {
+      this.note('鏢車被劫，運鏢失敗')
+      this.abandonEscort()
+      return
+    }
+    if (this.save.mapId === cart.destMap && dist(this.px, this.py, cart.destX, cart.destY) < 90) {
+      this.completeEscort()
+    }
+  }
+
+  private spawnEscortBandits(wave: number): void {
+    if (!this.escort || this.escort.wave >= wave) return
+    this.escort.wave = wave
+    for (let i = 0; i < 4; i++) {
+      const enemy = this.makeEnemy({
+        name: '劫鏢山賊',
+        sprite: 'bandit',
+        campId: 'escort',
+        x: this.px + rand(-80, 80),
+        y: this.py + rand(-60, 60),
+        boss: false,
+        elite: i === 0,
+        level: Math.max(2, this.save.level + 1),
+      })
+      enemy.escortBandit = true
+      enemy.noRespawn = true
+      enemy.aggro = true
+      this.enemies.push(enemy)
+    }
+    this.note(`劫鏢山賊來襲！第${wave}波`)
+    this.pushLog('劫鏢山賊攔路', 'combat')
+  }
+
+  private completeEscort(): void {
+    if (!this.escort) return
+    const mul = CART_MUL[this.escort.quality]
+    const gold = Math.floor((180 + this.save.level * 16) * mul)
+    const exp = Math.floor((90 + this.save.level * 14) * mul)
+    this.save.gold += gold
+    this.gainExp(exp)
+    this.save.qi += Math.floor(12 * mul)
+    this.save.escortRuns = (this.save.escortRuns ?? 0) + 1
+    this.enemies = this.enemies.filter((e) => !e.escortBandit)
+    this.note(`運鏢功成！${CART_NAMES[this.escort.quality]} 銀兩+${gold} 經驗+${exp}`)
+    this.pushLog(`完成運鏢，獲得銀兩${gold}`, 'quest')
+    this.escort = null
+    this.audio.success()
+    this.persist()
+  }
+
+  private updateAutoEscort(): void {
+    if (!this.escort) return
+    const bandit = this.enemies.find((e) => e.alive && e.escortBandit)
+    if (bandit) {
+      this.autoBattle = true
+      this.lockTargetSilent(bandit)
+      return
+    }
+    this.autoBattle = false
+    if (this.save.mapId !== this.escort.destMap) {
+      this.travelTowardMap(this.escort.destMap)
+      return
+    }
+    this.pathTo(this.escort.destX, this.escort.destY)
   }
 
   draw(): void {
     drawWorld(this)
   }
+}
+
+function pickDropSafe(boss = false): string {
+  return pickDropSkill(boss, true) ?? 'earth-slash'
 }
 
 function layoutBossName(mapId: MapId): string {

@@ -1,5 +1,5 @@
 import { img, type AssetPath } from './assets'
-import { MAPS, MOUNTS, REALM_NAMES, SECTS, WORLD_H, WORLD_W } from './data'
+import { CART_COLORS, CART_NAMES, MAPS, MOUNTS, REALM_NAMES, SECTS, WORLD_H, WORLD_W } from './data'
 import { clamp } from './formulas'
 import { npcMark, titleBadge } from './quests'
 import { layoutOf } from './world'
@@ -39,6 +39,9 @@ export function mountFacesLeft(tier: number): boolean {
 }
 
 function enemyArt(e: Enemy): AssetPath {
+  if (e.sprite === 'dragon') return 'mounts/mount_dragon.webp'
+  if (e.sprite === 'wolf') return 'mounts/mount_wolf.webp'
+  if (e.sprite === 'phoenix') return 'mounts/mount_phoenix.webp'
   if (e.sprite === 'boss') return 'enemies/boss_demon.webp'
   if (e.sprite === 'serpent') return 'enemies/mob_serpent.webp'
   if (e.sprite === 'golem') return 'enemies/mob_golem.webp'
@@ -46,7 +49,7 @@ function enemyArt(e: Enemy): AssetPath {
 }
 
 function enemyFacesLeft(e: Enemy): boolean {
-  return e.sprite === 'bandit' || e.sprite === 'serpent' || e.sprite === 'golem'
+  return e.sprite === 'bandit' || e.sprite === 'serpent' || e.sprite === 'golem' || e.sprite === 'wolf'
 }
 
 function shouldFlip(naturalLeft: boolean, faceRight: boolean): boolean {
@@ -160,8 +163,8 @@ function hpBar(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, r
 
 export function drawWorld(g: GameEngine): void {
   const ctx = g.ctx
-  const map = MAPS[g.save.mapId]
-  const layout = layoutOf(g.save.mapId)
+  const map = MAPS[g.viewMapId()]
+  const layout = layoutOf(g.viewMapId())
   ctx.save()
   const shakeX = g.shake ? (Math.random() * 2 - 1) * g.shake : 0
   const shakeY = g.shake ? (Math.random() * 2 - 1) * g.shake : 0
@@ -191,7 +194,7 @@ export function drawWorld(g: GameEngine): void {
     ctx.restore()
     ctx.beginPath()
     ctx.fillStyle = `rgba(220, 40, 40, ${0.16 + p * 0.22})`
-    ctx.strokeStyle = `rgba(255, 90, 70, ${0.55 + p * 0.4})`
+    ctx.strokeStyle = t.color ? t.color : `rgba(255, 90, 70, ${0.55 + p * 0.4})`
     ctx.lineWidth = 3
     ctx.ellipse(t.x, t.y, t.radius, t.radius * 0.72, 0, 0, Math.PI * 2)
     ctx.fill()
@@ -205,6 +208,7 @@ export function drawWorld(g: GameEngine): void {
 
   for (const d of g.loot) drawLoot(ctx, d, g.time)
   for (const p of g.portals) drawPortal(ctx, p.x, p.y, p.label, g.time)
+  if (g.escort) drawCart(ctx, g)
 
   type DrawItem = { y: number; draw: () => void }
   const list: DrawItem[] = []
@@ -255,8 +259,22 @@ export function drawWorld(g: GameEngine): void {
     ctx.globalCompositeOperation = 'lighter'
     ctx.fillStyle = p.color
     ctx.beginPath()
-    ctx.arc(p.x, p.y - 18, p.radius * 0.55, 0, Math.PI * 2)
-    ctx.fill()
+    if (p.bow) {
+      ctx.save()
+      ctx.translate(p.x, p.y - 18)
+      ctx.rotate(Math.atan2(p.vy, p.vx))
+      ctx.fillRect(-12, -2, 24, 4)
+      ctx.beginPath()
+      ctx.moveTo(12, 0)
+      ctx.lineTo(4, -5)
+      ctx.lineTo(4, 5)
+      ctx.closePath()
+      ctx.fill()
+      ctx.restore()
+    } else {
+      ctx.arc(p.x, p.y - 18, p.radius * 0.55, 0, Math.PI * 2)
+      ctx.fill()
+    }
     ctx.strokeStyle = '#fff'
     ctx.globalAlpha = 0.55
     ctx.beginPath()
@@ -341,6 +359,21 @@ export function drawWorld(g: GameEngine): void {
   ctx.fillStyle = map.fog
   ctx.fillRect(0, 0, g.viewW, g.viewH)
 
+  if (g.comboBannerLife > 0 && g.comboBanner) {
+    ctx.save()
+    ctx.globalAlpha = clamp(g.comboBannerLife, 0, 1)
+    ctx.font = '900 64px "Noto Serif TC", serif'
+    ctx.textAlign = 'center'
+    ctx.lineWidth = 8
+    ctx.strokeStyle = 'rgba(40, 16, 4, 0.85)'
+    ctx.strokeText(g.comboBanner, g.viewW / 2, g.viewH * 0.28)
+    ctx.fillStyle = g.combo >= 200 ? '#ff6a3a' : '#ffe08a'
+    ctx.shadowColor = '#ffd36a'
+    ctx.shadowBlur = 22
+    ctx.fillText(g.comboBanner, g.viewW / 2, g.viewH * 0.28)
+    ctx.restore()
+  }
+
   if (g.hitFlash > 0) {
     ctx.fillStyle = `rgba(180, 20, 20, ${g.hitFlash * 1.4})`
     ctx.fillRect(0, 0, g.viewW, g.viewH)
@@ -374,6 +407,7 @@ function drawRoads(ctx: CanvasRenderingContext2D, roads: { x: number; y: number 
 }
 
 function drawZones(ctx: CanvasRenderingContext2D, g: GameEngine): void {
+  if (g.dungeon) return
   const layout = layoutOf(g.save.mapId)
   for (const z of layout.zones) {
     ctx.save()
@@ -403,7 +437,7 @@ function drawZones(ctx: CanvasRenderingContext2D, g: GameEngine): void {
 function drawPerimeterMist(ctx: CanvasRenderingContext2D, g: GameEngine): void {
   const mist = ctx.createRadialGradient(WORLD_W / 2, WORLD_H / 2, WORLD_H * 0.28, WORLD_W / 2, WORLD_H / 2, WORLD_W * 0.62)
   mist.addColorStop(0, 'rgba(255,255,255,0)')
-  mist.addColorStop(1, MAPS[g.save.mapId].fog.replace('0.08', '0.22').replace('0.1', '0.24'))
+  mist.addColorStop(1, MAPS[g.viewMapId()].fog.replace('0.08', '0.22').replace('0.1', '0.24'))
   ctx.fillStyle = mist
   ctx.fillRect(0, 0, WORLD_W, WORLD_H)
 }
@@ -478,11 +512,11 @@ function drawAmbient(g: GameEngine): void {
     ctx.rotate(m.rot)
     ctx.globalAlpha = clamp(m.life / m.max, 0, 0.85)
     ctx.fillStyle = m.color
-    if (g.save.mapId === 'bamboo') {
+    if (g.viewMapId() === 'bamboo') {
       ctx.beginPath()
       ctx.ellipse(0, 0, m.size * 1.8, m.size * 0.55, 0.4, 0, Math.PI * 2)
       ctx.fill()
-    } else if (g.save.mapId === 'altar') {
+    } else if (g.viewMapId() === 'altar') {
       ctx.globalCompositeOperation = 'lighter'
       ctx.beginPath()
       ctx.arc(0, 0, m.size, 0, Math.PI * 2)
@@ -514,6 +548,33 @@ function drawProp(ctx: CanvasRenderingContext2D, prop: WorldProp, time: number):
     ctx.fill()
     ctx.restore()
   }
+}
+
+function drawCart(ctx: CanvasRenderingContext2D, g: GameEngine): void {
+  const cart = g.escort
+  if (!cart) return
+  const x = cart.cartX
+  const y = cart.cartY
+  shadow(ctx, x, y, 28, 10)
+  ctx.save()
+  ctx.fillStyle = '#6a3d1c'
+  ctx.strokeStyle = '#f0d9a0'
+  ctx.lineWidth = 2
+  roundRect(ctx, x - 28, y - 28, 56, 28, 6)
+  ctx.fill()
+  ctx.stroke()
+  ctx.fillStyle = '#c9a45a'
+  ctx.fillRect(x - 22, y - 24, 44, 8)
+  ctx.fillStyle = '#3a2412'
+  ctx.beginPath()
+  ctx.arc(x - 16, y + 4, 8, 0, Math.PI * 2)
+  ctx.arc(x + 16, y + 4, 8, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.strokeStyle = '#d4b06a'
+  ctx.stroke()
+  ctx.restore()
+  nameplate(ctx, x, y - 40, CART_NAMES[cart.quality], CART_COLORS[cart.quality], '鏢車')
+  hpBar(ctx, x, y - 52, 48, cart.cartHp / cart.cartMaxHp, false)
 }
 
 function drawLoot(ctx: CanvasRenderingContext2D, d: LootDrop, time: number): void {
@@ -573,10 +634,12 @@ function drawSkillFx(ctx: CanvasRenderingContext2D, fx: SkillFx): void {
 
 function drawEnemy(ctx: CanvasRenderingContext2D, e: Enemy, time: number): void {
   const image = img(enemyArt(e))
-  const h = e.boss ? 168 : 86
+  const beast = !!e.beast
+  const h = e.boss ? (beast ? 176 : 168) : 86
   const bob = Math.sin(time * (e.boss ? 5 : 8) + e.id) * (e.boss ? 3 : 2.2)
   shadow(ctx, e.x, e.y, e.boss ? 34 : 18, e.boss ? 12 : 7)
-  if (e.boss) auraRing(ctx, e.x, e.y, 42, '#ffb347', time)
+  if (e.boss) auraRing(ctx, e.x, e.y, beast ? 54 : 42, e.aura ?? '#ffb347', time)
+  if (beast && e.aura) auraRing(ctx, e.x, e.y, 70, e.aura, time + 1.2)
   const flip = shouldFlip(enemyFacesLeft(e), e.faceRight)
   drawSprite(ctx, image, e.x, e.y + bob, h, flip, 0, e.hitFlash > 0)
   hpBar(ctx, e.x, e.y - h - 8, e.boss ? 72 : 40, e.hp / e.maxHp, e.boss)
@@ -639,6 +702,10 @@ function drawHero(
 
   shadow(ctx, x, y, mounted ? 28 : 16, mounted ? 10 : 7)
   if (!ghost) auraRing(ctx, x, y, mounted ? 36 : 24, sect.color, g.time)
+  if (!ghost && g.combo >= 200) {
+    auraRing(ctx, x, y, 48, '#ffb347', g.time)
+    auraRing(ctx, x, y, 62, '#ff5a3a', g.time + 0.8)
+  }
 
   if (mounted) {
     const mart = img(mountArt(g.save.mountTier))
@@ -679,8 +746,28 @@ function drawHero(
     if (g.meditating) {
       ctx.save()
       ctx.globalCompositeOperation = 'lighter'
+      const pulse = 0.55 + Math.sin(g.time * 3.4) * 0.18
+      ctx.strokeStyle = `rgba(255, 214, 110, ${0.85 * pulse})`
+      ctx.lineWidth = 3
+      ctx.beginPath()
+      ctx.ellipse(x, y + 2, 46, 18, 0, 0, Math.PI * 2)
+      ctx.stroke()
+      ctx.beginPath()
+      ctx.ellipse(x, y + 2, 30, 12, g.time * 1.4, 0, Math.PI * 2)
+      ctx.stroke()
+      ctx.fillStyle = `rgba(255, 220, 120, ${0.16 * pulse})`
+      ctx.beginPath()
+      ctx.ellipse(x, y + 2, 46, 18, 0, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.strokeStyle = 'rgba(255, 244, 200, 0.7)'
+      ctx.beginPath()
+      ctx.arc(x, y - 8, 16, 0, Math.PI)
+      ctx.stroke()
+      ctx.beginPath()
+      ctx.arc(x, y - 8, 16, Math.PI, Math.PI * 2)
+      ctx.stroke()
       const dome = img('vfx/vfx_shield_dome.webp')
-      ctx.globalAlpha = 0.55
+      ctx.globalAlpha = 0.42
       ctx.drawImage(dome, x - 70, yy - 110, 140, 140)
       ctx.restore()
     }

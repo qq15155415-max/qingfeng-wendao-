@@ -42,6 +42,16 @@ const BAMBOO_NPCS: NpcDef[] = [
     role: 'lore',
     sect: 'cangming',
   },
+  {
+    id: 'escort',
+    name: '總鏢頭・鎮遠',
+    title: '青雲鏢局',
+    x: 548,
+    y: 1088,
+    portrait: 'portraits/portrait_xuanyang.webp',
+    role: 'escort',
+    sect: 'xuanyang',
+  },
 ]
 
 function villageNpcs(prefix: string, ox: number, oy: number, chiefName: string): NpcDef[] {
@@ -86,6 +96,20 @@ function villageNpcs(prefix: string, ox: number, oy: number, chiefName: string):
       role: prefix === 'altar' ? 'daily' : 'lore',
       sect: 'cangming',
     },
+    ...(prefix === 'desert'
+      ? [
+          {
+            id: 'desert-escort',
+            name: '鏢局掌櫃',
+            title: '黃沙鏢局',
+            x: ox + 148,
+            y: oy - 36,
+            portrait: 'portraits/portrait_xuanyang.webp',
+            role: 'escort' as const,
+            sect: 'xuanyang' as const,
+          },
+        ]
+      : []),
   ]
 }
 
