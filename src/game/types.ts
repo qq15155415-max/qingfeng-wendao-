@@ -544,6 +544,19 @@ export interface MountTrail {
   size: number
 }
 
+export interface HoofFx {
+  kind: 'scorch' | 'wisp' | 'spark' | 'shimmer'
+  x: number
+  y: number
+  vx: number
+  vy: number
+  life: number
+  max: number
+  size: number
+  phase: number
+  curl: number
+}
+
 export interface NpcActor {
   id: string
   name: string

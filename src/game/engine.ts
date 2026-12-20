@@ -115,6 +115,7 @@ import type {
   LootDrop,
   MapId,
   MeridianId,
+  HoofFx,
   MountTrail,
   NpcActor,
   Particle,
@@ -234,6 +235,9 @@ export class GameEngine {
   props: WorldProp[] = []
   ambient: AmbientMote[] = []
   mountTrails: MountTrail[] = []
+  hoofFx: HoofFx[] = []
+  hoofStrike = [0, 0, 0, 0]
+  hoofIdleAcc = 0
   logs: CombatLog[] = []
   destRing: DestRing | null = null
   pathWaypoints: { x: number; y: number }[] = []
@@ -1464,7 +1468,7 @@ export class GameEngine {
 
   private update(dt: number): void {
     this.time += dt
-    this.runAnim += dt * 13.5
+    this.runAnim += dt * 12
     this.gallopAnim += dt * 12.5
     this.save.playTime += dt
     this.toastLife = Math.max(0, this.toastLife - dt)
@@ -1707,41 +1711,19 @@ export class GameEngine {
           color: this.viewMapId() === 'desert' ? 'rgba(214,176,104,0.7)' : 'rgba(90,70,48,0.45)',
         })
       }
-      if (this.save.mounted) {
-        for (let i = 0; i < 2; i++) {
-          this.particles.push({
-            x: this.px - mx * (14 + i * 8) + rand(-6, 6),
-            y: this.py + 5,
-            z: 4,
-            vx: -mx * 50 + rand(-18, 18),
-            vy: -my * 24 + rand(-10, 10),
-            vz: rand(12, 32),
-            life: 0.34,
-            max: 0.34,
-            size: i === 0 ? 7.2 : 5.4,
-            color: i === 0 ? '#ff4a18' : '#ffd27a',
-          })
-        }
-        this.particles.push({
-          x: this.px - mx * 20,
-          y: this.py + 6,
-          z: 2,
-          vx: -mx * 18 + rand(-10, 10),
-          vy: rand(-6, 4),
-          vz: rand(6, 14),
-          life: 0.4,
-          max: 0.4,
-          size: 6.2,
-          color: 'rgba(214,176,104,0.9)',
-        })
+      if (this.save.mounted && this.save.mountTier >= 2) {
         this.mountTrails.push({
           x: this.px - mx * 18,
           y: this.py + 6,
           life: 0.46,
-          color: this.save.mountTier >= 2 ? '#7dcea0' : '#ff5a22',
+          color: '#7dcea0',
           size: this.save.mountTier >= 3 ? 11 : 9,
         })
       }
+    }
+    if (this.save.mounted && this.save.mountTier < 2) {
+      if (wantMove) this.spawnHoofGallop(mx, my)
+      else this.spawnHoofIdle(dt)
     }
     const traveled = dt > 0 ? Math.hypot(this.px - ox, this.py - oy) / dt : 0
     const ease = 1 - Math.exp(-9 * dt)
@@ -2921,6 +2903,99 @@ export class GameEngine {
     this.brushPops = this.brushPops.filter((b) => b.life > 0).slice(-12)
     for (const t of this.mountTrails) t.life -= dt
     this.mountTrails = this.mountTrails.filter((t) => t.life > 0).slice(-40)
+    for (const h of this.hoofFx) {
+      h.life -= dt
+      h.phase += dt
+      if (h.kind === 'wisp') {
+        h.x += h.vx * dt + Math.sin(h.phase * 8 + h.curl) * 10 * dt
+        h.y += h.vy * dt - 6 * dt
+      } else if (h.kind === 'spark') {
+        h.x += h.vx * dt
+        h.y += h.vy * dt
+        h.vy -= 10 * dt
+      }
+    }
+    this.hoofFx = this.hoofFx.filter((h) => h.life > 0).slice(-80)
+  }
+
+  private hoofPoints(): { x: number; y: number }[] {
+    const dir = this.faceRight ? 1 : -1
+    return [
+      { x: this.px + dir * 24, y: this.py + 3 },
+      { x: this.px + dir * 12, y: this.py + 7 },
+      { x: this.px - dir * 14, y: this.py + 4 },
+      { x: this.px - dir * 26, y: this.py + 8 },
+    ]
+  }
+
+  private spawnHoofGallop(mx: number, my: number): void {
+    const hooves = this.hoofPoints()
+    const phase = this.gallopAnim
+    for (let i = 0; i < 4; i++) {
+      const strike = Math.sin((phase / 12) * Math.PI * 2 + i * 1.55)
+      const hoof = hooves[i]!
+      if (this.hoofStrike[i]! <= 0.55 && strike > 0.55) {
+        this.hoofFx.push({
+          kind: 'scorch',
+          x: hoof.x,
+          y: hoof.y,
+          vx: 0,
+          vy: 0,
+          life: 0.35,
+          max: 0.35,
+          size: 11,
+          phase: 0,
+          curl: 0,
+        })
+        this.hoofFx.push({
+          kind: 'wisp',
+          x: hoof.x,
+          y: hoof.y - 2,
+          vx: -mx * 28 + rand(-6, 6),
+          vy: -my * 16 + rand(-4, 4),
+          life: 0.48,
+          max: 0.48,
+          size: 8.5,
+          phase: rand(0, 6),
+          curl: rand(0, 6),
+        })
+        for (let s = 0; s < 3; s++) {
+          this.hoofFx.push({
+            kind: 'spark',
+            x: hoof.x + rand(-2, 2),
+            y: hoof.y,
+            vx: -mx * 18 + rand(-16, 16),
+            vy: rand(-32, -12),
+            life: 0.32,
+            max: 0.32,
+            size: rand(1.8, 3.2),
+            phase: 0,
+            curl: 0,
+          })
+        }
+      }
+      this.hoofStrike[i] = strike
+    }
+  }
+
+  private spawnHoofIdle(dt: number): void {
+    this.hoofIdleAcc += dt
+    if (this.hoofIdleAcc < 0.16) return
+    this.hoofIdleAcc = 0
+    for (const hoof of this.hoofPoints()) {
+      this.hoofFx.push({
+        kind: 'shimmer',
+        x: hoof.x,
+        y: hoof.y,
+        vx: 0,
+        vy: 0,
+        life: 0.4,
+        max: 0.4,
+        size: 5,
+        phase: 0,
+        curl: 0,
+      })
+    }
   }
 
   private updateRespawn(dt: number): void {

@@ -27,7 +27,7 @@ const GALLOP_FOOT_X = [194, 201, 187, 129]
 const RIDER_IDLE_FOOT_X = 167
 const MOUNTED_H = 140
 const WALK12_ANCHOR = 77
-const BACK12_ANCHOR = 89
+const BACK12_ANCHOR = 91
 const GALLOP12_ANCHOR = 102
 const HERO_H = 88
 const MOUNT_H = 124
@@ -298,6 +298,8 @@ export function drawWorld(g: GameEngine): void {
     ctx.fill()
     ctx.restore()
   }
+
+  drawHoofFire(ctx, g)
 
   for (const p of g.projectiles) {
     ctx.save()
@@ -994,8 +996,9 @@ function drawHero(
       drawSeatedRider(ctx, img(HERO_ART[g.save.sect]!), hx + back, yy - 56 - hover, 62, flip, g.hitFlash > 0)
     }
   } else if (sheetHero) {
-    const bounce = speed > 5 || g.qgTime > 0 ? 0 : Math.sin(g.time * 2.2) * 1.1
-    const pitch = g.qgTime > 0 ? 0.18 : 0
+    const stride = ((g.runAnim % 12) + 12) % 12
+    const bounce = speed > 5 && g.qgTime <= 0 ? Math.sin((stride / 12) * Math.PI * 2) * 1.5 : Math.sin(g.time * 2.2) * 1.1
+    const pitch = g.qgTime > 0 ? 0.18 : speed > 5 ? 0.025 : 0
     if (g.attackAnim > 0 && g.qgTime <= 0) {
       const t = 1 - g.attackAnim / 0.34
       const frame = Math.min(3, Math.floor(t * 4))
@@ -1005,7 +1008,7 @@ function drawHero(
       const mirror = g.moveVx < 0
       drawSheet12Blend(
         ctx,
-        img(back ? 'anim/hero_qinglian_walk_back_12f.webp' : 'anim/hero_qinglian_walk_12f.webp'),
+        img(back ? 'sprites/hero_qinglian_walk_back_12f.webp' : 'sprites/hero_qinglian_walk_12f.webp'),
         g.runAnim,
         hx,
         yy - bounce - hover,
@@ -1085,5 +1088,46 @@ function drawHero(
       ctx.ellipse(x, yy - 18, 22, 28, 0, 0, Math.PI * 2)
       ctx.stroke()
     }
+  }
+}
+
+function drawHoofFire(ctx: CanvasRenderingContext2D, g: GameEngine): void {
+  for (const h of g.hoofFx) {
+    const fade = clamp(h.life / h.max, 0, 1)
+    ctx.save()
+    ctx.globalCompositeOperation = 'lighter'
+    if (h.kind === 'scorch' || h.kind === 'shimmer') {
+      const glow = ctx.createRadialGradient(h.x, h.y, 0, h.x, h.y, h.size * (h.kind === 'shimmer' ? 1.1 : 1.6))
+      const alpha = h.kind === 'shimmer' ? fade * 0.28 : fade * 0.78
+      glow.addColorStop(0, `rgba(255, 196, 92, ${alpha})`)
+      glow.addColorStop(0.45, `rgba(220, 64, 28, ${alpha * 0.55})`)
+      glow.addColorStop(1, 'rgba(120, 20, 8, 0)')
+      ctx.fillStyle = glow
+      ctx.beginPath()
+      ctx.ellipse(h.x, h.y, h.size * (0.7 + (1 - fade) * 0.5), h.size * 0.38, 0, 0, Math.PI * 2)
+      ctx.fill()
+    } else if (h.kind === 'wisp') {
+      const ang = Math.atan2(h.vy, h.vx || -1) + Math.sin(h.phase * 7 + h.curl) * 0.35
+      ctx.translate(h.x, h.y)
+      ctx.rotate(ang)
+      ctx.globalAlpha = fade * 0.86
+      const flame = ctx.createLinearGradient(-h.size, 0, h.size * 1.4, 0)
+      flame.addColorStop(0, 'rgba(255, 214, 120, 0.15)')
+      flame.addColorStop(0.45, 'rgba(255, 168, 64, 0.85)')
+      flame.addColorStop(1, 'rgba(214, 48, 28, 0.05)')
+      ctx.fillStyle = flame
+      ctx.beginPath()
+      ctx.moveTo(-h.size * 0.2, 0)
+      ctx.quadraticCurveTo(h.size * 0.2, -h.size * 0.55 * fade, h.size * 1.5 * fade, 0)
+      ctx.quadraticCurveTo(h.size * 0.2, h.size * 0.45 * fade, -h.size * 0.2, 0)
+      ctx.fill()
+    } else {
+      ctx.globalAlpha = fade
+      ctx.fillStyle = fade > 0.55 ? '#fff6d2' : '#ffd27a'
+      ctx.beginPath()
+      ctx.arc(h.x, h.y, h.size * (0.45 + fade * 0.55), 0, Math.PI * 2)
+      ctx.fill()
+    }
+    ctx.restore()
   }
 }
