@@ -14,8 +14,10 @@ import type {
 } from './types'
 
 export const SAVE_KEY = 'qingfeng-wendao-save-v1'
-export const WORLD_W = 2240
-export const WORLD_H = 1260
+export const WORLD_W = 3200
+export const WORLD_H = 1800
+export const WORLD_SCALE_X = WORLD_W / 2240
+export const WORLD_SCALE_Y = WORLD_H / 1260
 export const DUNGEON_W = 1920
 export const DUNGEON_H = 1080
 export const COMBO_WINDOW = 4.2
@@ -248,6 +250,22 @@ export const MAPS: Record<MapId, MapDef> = {
     enemies: ['竹葉盜', '青竹蛇', '迷途刀客'],
     boss: '竹林鎮守',
     art: 'v3/map_city_plaza.webp',
+    levelMax: 8,
+    region: '青雲城',
+  },
+  grove: {
+    id: 'grove',
+    name: '竹林秘境',
+    desc: '青竹夾道，秘境深處藏有舊日劍塚。',
+    unlockLevel: 6,
+    sky: ['#cfe8c8', '#8fbf88'],
+    ground: ['#6f8f58', '#4d6a3c'],
+    fog: 'rgba(180, 220, 150, 0.05)',
+    enemies: ['竹林刀客', '青葉蛇', '竹傀'],
+    boss: '竹塚劍魂',
+    art: 'maps/map_bamboo.webp',
+    levelMax: 14,
+    region: '竹林秘境',
   },
   desert: {
     id: 'desert',
@@ -260,6 +278,8 @@ export const MAPS: Record<MapId, MapDef> = {
     enemies: ['沙蠍', '荒原馬賊', '荒漠石衛'],
     boss: '赤沙蠍王',
     art: 'v3/map_desert_camp.webp',
+    levelMax: 12,
+    region: '大漠孤煙',
   },
   frost: {
     id: 'frost',
@@ -272,6 +292,8 @@ export const MAPS: Record<MapId, MapDef> = {
     enemies: ['冰魄蝠', '霜甲衛', '寒潭蛟奴'],
     boss: '寒潭妖將',
     art: 'v3/map_dungeon_arena.webp',
+    levelMax: 18,
+    region: '寒潭絕壁',
   },
   altar: {
     id: 'altar',
@@ -284,10 +306,65 @@ export const MAPS: Record<MapId, MapDef> = {
     enemies: ['祭壇傀儡', '玄冥祭司', '血符衛'],
     boss: '鎮殿魔王',
     art: 'v3/map_dungeon_arena.webp',
+    levelMax: 24,
+    region: '玄冥祭壇',
+  },
+  peach: {
+    id: 'peach',
+    name: '江南桃花渡',
+    desc: '桃花夾岸，石橋橫波。水賊與劍奴盤踞渡口。',
+    unlockLevel: 10,
+    sky: ['#f7d6e4', '#f0b8c8'],
+    ground: ['#d8c8b0', '#b9a48a'],
+    fog: 'rgba(255, 196, 210, 0.06)',
+    enemies: ['太湖水賊', '桃花劍奴'],
+    boss: '血手浪人',
+    art: 'maps/map_peach_harbor.webp',
+    levelMax: 22,
+    region: '江南桃花渡',
+  },
+  valley: {
+    id: 'valley',
+    name: '翠竹劍谷',
+    desc: '翠竹成峽，太極坪上劍意未散。',
+    unlockLevel: 22,
+    sky: ['#d8f0c8', '#8fbf78'],
+    ground: ['#6f8a52', '#4a6238'],
+    fog: 'rgba(170, 230, 180, 0.05)',
+    enemies: ['劍谷叛徒', '青竹劍傀'],
+    boss: '獨孤劍魔',
+    art: 'maps/map_bamboo_valley.webp',
+    levelMax: 35,
+    region: '翠竹劍谷',
+  },
+  kunlun: {
+    id: 'kunlun',
+    name: '昆侖雪嶺',
+    desc: '白玉仙台立於雲上，寒晶與雪狼共守天門。',
+    unlockLevel: 35,
+    sky: ['#e8f4ff', '#b8d4ee'],
+    ground: ['#e8eef4', '#c5d4e4'],
+    fog: 'rgba(210, 236, 255, 0.08)',
+    enemies: ['雪域妖狼', '寒冰護法'],
+    boss: '玄冰教主',
+    art: 'maps/map_kunlun_snow.webp',
+    levelMax: 55,
+    region: '昆侖雪嶺',
   },
 }
 
-export const MAP_ORDER: MapId[] = ['bamboo', 'desert', 'frost', 'altar']
+export const MAP_ORDER: MapId[] = ['bamboo', 'grove', 'desert', 'peach', 'frost', 'altar', 'valley', 'kunlun']
+export const WORLD_MAP_ORDER: MapId[] = ['bamboo', 'peach', 'valley', 'grove', 'desert', 'kunlun', 'frost', 'altar']
+export const MAP_LINKS: Record<MapId, MapId[]> = {
+  bamboo: ['grove', 'desert', 'peach'],
+  grove: ['bamboo', 'valley'],
+  desert: ['bamboo', 'frost'],
+  frost: ['desert', 'altar', 'kunlun'],
+  altar: ['frost'],
+  peach: ['bamboo', 'valley'],
+  valley: ['peach', 'grove', 'kunlun'],
+  kunlun: ['valley', 'frost'],
+}
 export const SECT_ORDER: SectId[] = ['qinglian', 'cangming', 'xuanyang', 'hanshuang']
 export const SLOT_ORDER: SlotId[] = ['weapon', 'armor', 'helm', 'bracer', 'boots', 'jade']
 

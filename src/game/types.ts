@@ -1,5 +1,7 @@
 export type SectId = 'qinglian' | 'cangming' | 'xuanyang' | 'hanshuang'
-export type MapId = 'bamboo' | 'desert' | 'frost' | 'altar'
+export type MapId = 'bamboo' | 'grove' | 'desert' | 'frost' | 'altar' | 'peach' | 'valley' | 'kunlun'
+export type ArtifactId = 'xuanyuan' | 'pangu' | 'donghuang' | 'lianyao' | 'kunlun'
+export type HiddenId = 'lihua' | 'kongque' | 'xiaoli' | 'bingpo' | 'jinshe'
 export type SlotId = 'weapon' | 'armor' | 'helm' | 'bracer' | 'boots' | 'jade'
 export type RarityId = 'white' | 'green' | 'blue' | 'purple' | 'orange' | 'red'
 export type RealmId = 'houtian' | 'xiantian' | 'zongshi' | 'dazongshi'
@@ -17,6 +19,9 @@ export type PanelId =
   | 'dungeon'
   | 'escort'
   | 'system'
+  | 'character'
+  | 'artifact'
+  | 'hidden'
 export type CursorKind = 'default' | 'attack' | 'talk' | 'loot' | 'portal'
 export type NpcMark = '' | '!' | '?'
 export type QuestKind = 'talk' | 'kill' | 'enhance' | 'boss' | 'travel' | 'upgrade' | 'daily'
@@ -72,9 +77,14 @@ export interface MapDef {
     | 'maps/map_desert.webp'
     | 'maps/map_cliff.webp'
     | 'maps/map_altar.webp'
+    | 'maps/map_peach_harbor.webp'
+    | 'maps/map_bamboo_valley.webp'
+    | 'maps/map_kunlun_snow.webp'
     | 'v3/map_city_plaza.webp'
     | 'v3/map_desert_camp.webp'
     | 'v3/map_dungeon_arena.webp'
+  levelMax: number
+  region: string
 }
 
 export interface Item {
@@ -153,6 +163,13 @@ export interface PersistState {
   dungeonClears?: Record<DungeonId, number>
   escortQuality?: CartQuality
   escortRuns?: number
+  artifactId?: ArtifactId | null
+  artifacts?: Partial<Record<ArtifactId, { awakened: boolean; star: number }>>
+  artifactEssence?: number
+  hiddenId?: HiddenId | null
+  hiddenWeapons?: Partial<Record<HiddenId, { forged: boolean; rank: number }>>
+  hiddenOre?: number
+  worldRev?: number
 }
 
 export interface DerivedStats {
@@ -286,6 +303,7 @@ export interface HudSnapshot {
   def: number
   crit: number
   dodge: number
+  spd: number
   realmName: string
   mapId: MapId
   mapName: string
@@ -355,6 +373,24 @@ export interface HudSnapshot {
   bowBlessingMax: number
   bowStones: number
   bowName: string
+  artifactId: ArtifactId | null
+  artifacts: Partial<Record<ArtifactId, { awakened: boolean; star: number }>>
+  artifactEssence: number
+  artifactName: string
+  hiddenId: HiddenId | null
+  hiddenWeapons: Partial<Record<HiddenId, { forged: boolean; rank: number }>>
+  hiddenOre: number
+  hiddenName: string
+  upgradeDots: {
+    character: boolean
+    bag: boolean
+    meridian: boolean
+    mount: boolean
+    artifact: boolean
+    hidden: boolean
+    martial: boolean
+    enhance: boolean
+  }
   dungeon: DungeonHud | null
   escort: EscortHud | null
   escortQuality: CartQuality
@@ -419,6 +455,8 @@ export interface Enemy {
   hitFlash: number
   flinch?: number
   slow: number
+  poison?: number
+  bleed?: number
   alive: boolean
   facing: number
   faceRight: boolean
@@ -484,6 +522,9 @@ export interface Projectile {
   fromPlayer: boolean
   slow?: number
   bow?: boolean
+  hidden?: boolean
+  poison?: boolean
+  bleed?: boolean
 }
 
 export interface Telegraph {
@@ -521,6 +562,8 @@ export type SkillFxKind =
   | 'frost'
   | 'swordrain'
   | 'shock'
+  | 'lotus'
+  | 'needle'
 
 export interface SkillFx {
   kind: SkillFxKind

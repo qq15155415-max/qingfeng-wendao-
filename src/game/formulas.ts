@@ -8,6 +8,7 @@ import {
   SLOT_ORDER,
 } from './data'
 import { socketBonuses } from './gems'
+import { relicBonuses } from './relics'
 import { passiveBonuses } from './skills'
 import type { DerivedStats, Item, PersistState, RarityId, SlotId } from './types'
 
@@ -139,6 +140,12 @@ export function computeStats(save: PersistState, combo: number): DerivedStats {
   crit += arts.crit
   spd += arts.spd
 
+  const relics = relicBonuses(save)
+  maxHp += relics.hp
+  atk += relics.atk
+  def += relics.def
+  crit += relics.crit
+
   const realmMul = 1 + realmIdx * 0.08
   atk *= realmMul
   def *= realmMul
@@ -161,6 +168,7 @@ export function computeStats(save: PersistState, combo: number): DerivedStats {
       totalMeridian(save) * 8 +
       save.qinggongTier * 28 +
       gems.power +
+      relics.power +
       SLOT_ORDER.reduce((s, slot) => s + (save.equipment[slot]?.enhance ?? 0) * 10, 0),
   )
 

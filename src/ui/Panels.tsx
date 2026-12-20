@@ -15,8 +15,6 @@ import {
   GEM_NAMES,
   GEM_ORDER,
   GEM_STATS,
-  MAP_ORDER,
-  MAPS,
   MERIDIAN_BONUS,
   MERIDIAN_NAMES,
   MERIDIAN_NODES,
@@ -57,6 +55,11 @@ import {
 import type { GameEngine } from '../game/engine'
 import type { GemId, HudSnapshot, Item, PanelId, SlotId } from '../game/types'
 import { GearPreview } from './GearPreview'
+import { GearIcon, GearTooltip } from './GearIcon'
+import { CharacterPanel } from './CharacterPanel'
+import { WorldMap } from './WorldMap'
+import { ARTIFACT_ORDER, ARTIFACTS, HIDDEN_ORDER, HIDDENS, artifactStarCost, hiddenRankCost } from '../game/relics'
+import type { ArtifactId, HiddenId } from '../game/types'
 
 interface Props {
   panel: PanelId
@@ -64,6 +67,7 @@ interface Props {
   engine: GameEngine
   onClose: () => void
   onReset: () => void
+  onOpen?: (panel: PanelId) => void
 }
 
 function ItemLine({ item }: { item: Item }) {
@@ -97,7 +101,7 @@ function ItemStats({ item, compare }: { item: Item; compare?: Item | null }) {
   )
 }
 
-export function Panels({ panel, hud, engine, onClose, onReset }: Props) {
+export function Panels({ panel, hud, engine, onClose, onReset, onOpen }: Props) {
   const [picked, setPicked] = useState<string | null>(null)
   const [martialTab, setMartialTab] = useState<'active' | 'passive' | 'shop'>('active')
   const [enhanceTab, setEnhanceTab] = useState<'forge' | 'gem'>('forge')
@@ -105,6 +109,7 @@ export function Panels({ panel, hud, engine, onClose, onReset }: Props) {
   const [gemPick, setGemPick] = useState<{ gem: GemId; lv: number } | null>(null)
   const [socketSlot, setSocketSlot] = useState<SlotId>('weapon')
   if (panel === 'none') return null
+  if (panel === 'map') return <WorldMap hud={hud} engine={engine} onClose={onClose} />
   const selected = hud.inventory.find((i) => i.id === picked) ?? null
   const slots = Array.from({ length: BAG_CAP }, (_, i) => hud.inventory[i] ?? null)
   const selectedBook = selected && isSkillBook(selected) ? martialById(selected.skillId ?? '') : null
@@ -119,16 +124,24 @@ export function Panels({ panel, hud, engine, onClose, onReset }: Props) {
             {panel === 'meridian' && '奇經八脈'}
             {panel === 'mount' && (mountTab === 'bow' ? '神弓暗器' : mountTab === 'qinggong' ? '輕功心法' : '坐騎進階')}
             {panel === 'qinggong' && '輕功心法'}
-            {panel === 'map' && '江湖地圖'}
             {panel === 'martial' && '武學秘笈'}
             {panel === 'dungeon' && '江湖副本'}
             {panel === 'escort' && '鏢局運鏢'}
             {panel === 'system' && '系統'}
+            {panel === 'character' && '角色裝備'}
+            {panel === 'artifact' && '神器祭煉'}
+            {panel === 'hidden' && '暗器鍛造'}
           </h2>
           <button className="btn ghost" onClick={onClose}>
             關閉
           </button>
         </header>
+
+        {panel === 'character' && (
+          <div className="panel-body">
+            <CharacterPanel hud={hud} engine={engine} onEnhance={() => onOpen?.('enhance')} onBag={() => onOpen?.('bag')} />
+          </div>
+        )}
 
         {panel === 'bag' && (
           <div className="panel-body">
@@ -143,7 +156,8 @@ export function Panels({ panel, hud, engine, onClose, onReset }: Props) {
               {SLOT_ORDER.map((slot) => {
                 const item = hud.equipment[slot]
                 return (
-                  <button key={slot} className="equip-slot" onClick={() => engine.unequip(slot)}>
+                  <button key={slot} className="equip-slot gear-slot-rich" onClick={() => engine.unequip(slot)}>
+                    <GearIcon item={item} size={48} emptyLabel="空" />
                     <small>{SLOT_NAMES[slot]}</small>
                     {item ? <ItemLine item={item} /> : <span className="muted">未裝備</span>}
                   </button>
@@ -167,16 +181,7 @@ export function Panels({ panel, hud, engine, onClose, onReset }: Props) {
                   onClick={() => item && setPicked(item.id)}
                   title={item ? (isSkillBook(item) ? item.name : `${item.name} +${item.enhance}`) : '空格'}
                 >
-                  {item ? (
-                    <>
-                      <b style={{ color: isSkillBook(item) ? '#9be7c4' : RARITY_COLORS[item.rarity] }}>
-                        {isSkillBook(item) ? '笈' : item.name.slice(0, 2)}
-                      </b>
-                      <em>{isSkillBook(item) ? '秘' : `+${item.enhance}`}</em>
-                    </>
-                  ) : (
-                    <span />
-                  )}
+                  {item ? <GearIcon item={item} size={46} /> : <span />}
                 </button>
               ))}
             </div>
@@ -207,6 +212,7 @@ export function Panels({ panel, hud, engine, onClose, onReset }: Props) {
             )}
             {selected && !selectedBook && (
               <div className="bag-item">
+                <GearTooltip item={selected} compare={hud.equipment[selected.slot]} />
                 <ItemLine item={selected} />
                 <ItemStats item={selected} compare={hud.equipment[selected.slot]} />
                 {hud.equipment[selected.slot] && (
@@ -257,7 +263,9 @@ export function Panels({ panel, hud, engine, onClose, onReset }: Props) {
                   const cost = item ? enhanceCost(item.enhance) : null
                   return (
                     <div key={slot} className={`enhance-row glow-${item ? Math.min(5, Math.floor(item.enhance / 3)) : 0}`}>
-                      <div>
+                      <div className="enhance-gear">
+                        <GearIcon item={item} size={48} emptyLabel="空" />
+                        <div>
                         <small>{SLOT_NAMES[slot]}</small>
                         {item ? <ItemLine item={item} /> : <span className="muted">未裝備</span>}
                         {item && cost && item.enhance < 15 && (
@@ -266,6 +274,7 @@ export function Panels({ panel, hud, engine, onClose, onReset }: Props) {
                             {(enhanceChance(item.enhance) * 100).toFixed(0)}%
                           </small>
                         )}
+                        </div>
                       </div>
                       <button className="btn gold" disabled={!item || item.enhance >= 15} onClick={() => engine.enhanceSlot(slot)}>
                         {item && item.enhance >= 15 ? '已滿' : '強化'}
@@ -547,17 +556,68 @@ export function Panels({ panel, hud, engine, onClose, onReset }: Props) {
           </div>
         )}
 
-        {panel === 'map' && (
-          <div className="panel-body map-list">
-            <p className="muted">大地圖需步行至傳送陣往來。此處僅標示已探之地與建議等級。</p>
-            {MAP_ORDER.map((id) => {
-              const m = MAPS[id]
-              const open = hud.unlockedMaps.includes(id)
+        {panel === 'artifact' && (
+          <div className="panel-body relic-list">
+            <p>
+              神器精華 {hud.artifactEssence} · 銅幣 {hud.gold} · 真氣 {Math.floor(hud.qi)} · 當前 {hud.artifactName}
+            </p>
+            {ARTIFACT_ORDER.map((id: ArtifactId) => {
+              const def = ARTIFACTS[id]
+              const st = hud.artifacts[id]
+              const star = st?.star ?? 0
+              const cost = artifactStarCost(Math.max(1, star))
               return (
-                <div key={id} className={`map-card ${hud.mapId === id ? 'on' : ''}`}>
-                  <strong>{m.name}</strong>
-                  <span>{open ? m.desc : `等級 ${m.unlockLevel} 或推進主線後開啟`}</span>
-                  {hud.mapId === id && !hud.dungeon && <em>目前所在 · {hud.zoneName}</em>}
+                <div key={id} className={`relic-card ${hud.artifactId === id ? 'on' : ''}`}>
+                  <div className="relic-orb" style={{ background: def.color }} />
+                  <div>
+                    <strong>{def.name}</strong>
+                    <small>{def.desc}</small>
+                    <small>
+                      {st?.awakened ? `已覺醒 · ${star} 星` : `未覺醒 · 需 Lv.${def.unlockLevel}`} · 攻{def.atk} 防{def.def} 血{def.hp}
+                    </small>
+                  </div>
+                  <div className="row-btns">
+                    <button className="btn gold" onClick={() => engine.awakenArtifact(id)}>
+                      {st?.awakened ? '裝備' : '覺醒'}
+                    </button>
+                    <button className="btn jade" disabled={!st?.awakened || star >= 5} onClick={() => engine.refineArtifact(id)}>
+                      煉化 {cost.essence}精華
+                    </button>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        )}
+
+        {panel === 'hidden' && (
+          <div className="panel-body relic-list">
+            <p>
+              暗器礦砂 {hud.hiddenOre} · 銅幣 {hud.gold} · 當前 {hud.hiddenName}
+            </p>
+            {HIDDEN_ORDER.map((id: HiddenId) => {
+              const def = HIDDENS[id]
+              const st = hud.hiddenWeapons[id]
+              const rank = st?.rank ?? 0
+              const cost = hiddenRankCost(Math.max(1, rank))
+              return (
+                <div key={id} className={`relic-card ${hud.hiddenId === id ? 'on' : ''}`}>
+                  <div className="relic-orb" style={{ background: def.color }} />
+                  <div>
+                    <strong>{def.name}</strong>
+                    <small>{def.desc}</small>
+                    <small>
+                      {st?.forged ? `已鍛造 · ${rank} 階` : `未鍛造 · 需 Lv.${def.unlockLevel}`} · 會心+{(def.crit * 100).toFixed(1)}% · {def.statusLabel}
+                    </small>
+                  </div>
+                  <div className="row-btns">
+                    <button className="btn gold" onClick={() => engine.forgeHidden(id)}>
+                      {st?.forged ? '裝備' : '鍛造'}
+                    </button>
+                    <button className="btn jade" disabled={!st?.forged || rank >= 8} onClick={() => engine.refineHidden(id)}>
+                      精煉 {cost.ore}礦砂
+                    </button>
+                  </div>
                 </div>
               )
             })}
@@ -755,7 +815,7 @@ export function Panels({ panel, hud, engine, onClose, onReset }: Props) {
               </button>
             </div>
             <div className="help">
-              <p>電腦：左鍵點地移動、點 NPC 對話、點怪鎖定。WASD 亦可移動。1/2/3/4 施展已裝配武學，J 普攻，K 武學，Tab 切換目標，Z 掛機，T 自動任務，X 打坐，F 拾取，空白鍵輕功，M 上馬。</p>
+              <p>電腦：左鍵點地移動、點 NPC 對話、點怪鎖定。WASD 亦可移動。1/2/3/4 施展已裝配武學，J 普攻，C 角色，B 背包，N 沖穴，T 坐騎，G 神器，H 暗器，K 武學，U 強化，M 世界地圖，Tab 切換目標，Z 掛機，X 打坐，F 拾取，空白鍵輕功，R 上馬。</p>
               <p>手機：左下搖桿移動，點擊地面與目標。右下快捷欄可施展已裝配武學、打坐。頂部「自動任務」可一鍵跑主線與懸賞。</p>
               <p>
                 連斬達 {COMBO_TIERS[3]!.need}/{COMBO_TIERS[4]!.need}/{COMBO_TIERS[5]!.need} 時，觸發破竹、百連、如麻等連斬絕技。

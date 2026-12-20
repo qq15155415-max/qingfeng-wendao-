@@ -30,6 +30,14 @@ const SFX_FILES = [
   'qinggong_leap.mp3',
   'mob_death.mp3',
   'loot_drop.mp3',
+  'level_up.mp3',
+  'quest_complete.mp3',
+  'mount_advance.mp3',
+  'meridian_breakthrough.mp3',
+  'gear_enhance.mp3',
+  'skill_learn.mp3',
+  'equip_gear.mp3',
+  'ui_click.mp3',
 ] as const
 
 type SfxFile = (typeof SFX_FILES)[number]
@@ -42,6 +50,8 @@ const HIT_MIN_INTERVAL_MS = 55
 const HIT_MAX_VOICES = 4
 const DEATH_MIN_INTERVAL_MS = 90
 const LOOT_MIN_INTERVAL_MS = 80
+const UI_CLICK_MIN_INTERVAL_MS = 70
+const SYSTEM_MIN_INTERVAL_MS = 120
 
 const SKILL_SLASH_PITCH = [0.96, 1.0, 1.05] as const
 const SKILL_ULT_PITCH = [0.97, 1.04] as const
@@ -64,6 +74,8 @@ export class GameAudio {
   private hitVoices = 0
   private lastDeathAt = 0
   private lastLootAt = 0
+  private lastUiAt = 0
+  private lastSystemAt = 0
   muted = false
 
   setMuted(muted: boolean): void {
@@ -348,10 +360,50 @@ export class GameAudio {
     this.playNoise(0.03, gainJitter(0.02), 'highpass', 3200, 1800, 0.8)
   }
 
+  private playSystem(file: SfxFile, peak: number, rate = 1): boolean {
+    if (this.muted) return true
+    const nowMs = performance.now()
+    if (nowMs - this.lastSystemAt < SYSTEM_MIN_INTERVAL_MS) return true
+    this.lastSystemAt = nowMs
+    return this.playSample(file, rate * randRange(0.985, 1.02), gainJitter(peak, 0.04))
+  }
+
   levelup(): void {
+    if (this.playSystem('level_up.mp3', 0.62)) return
+    if (!this.allowFallback()) return
     this.playTone('sine', 392, 396, 0.14, 0.04)
     this.playTone('sine', 523, 528, 0.18, 0.035)
     this.playTone('triangle', 659, 662, 0.24, 0.03)
+  }
+
+  questComplete(): void {
+    if (this.playSystem('quest_complete.mp3', 0.58)) return
+    this.success()
+  }
+
+  mountAdvance(): void {
+    if (this.playSystem('mount_advance.mp3', 0.56)) return
+    this.success()
+  }
+
+  meridianBreakthrough(): void {
+    if (this.playSystem('meridian_breakthrough.mp3', 0.58)) return
+    this.success()
+  }
+
+  gearEnhance(): void {
+    if (this.playSystem('gear_enhance.mp3', 0.55)) return
+    this.success()
+  }
+
+  skillLearn(): void {
+    if (this.playSystem('skill_learn.mp3', 0.56)) return
+    this.success()
+  }
+
+  equipGear(): void {
+    if (this.playSystem('equip_gear.mp3', 0.5)) return
+    this.ui()
   }
 
   boss(): void {
@@ -360,6 +412,12 @@ export class GameAudio {
   }
 
   ui(): void {
+    if (this.muted) return
+    const nowMs = performance.now()
+    if (nowMs - this.lastUiAt < UI_CLICK_MIN_INTERVAL_MS) return
+    this.lastUiAt = nowMs
+    if (this.playSample('ui_click.mp3', randRange(0.97, 1.04), gainJitter(0.34, 0.05))) return
+    if (!this.allowFallback()) return
     this.playTone('sine', jitter(520, 0.03), jitter(480, 0.03), 0.05, 0.022)
   }
 

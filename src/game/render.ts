@@ -11,6 +11,7 @@ import {
   weaponRarity,
 } from './gearLook'
 import { CART_COLORS, CART_NAMES, MAPS, MOUNTS, REALM_NAMES, SECTS } from './data'
+import { ARTIFACTS } from './relics'
 import { clamp } from './formulas'
 import { npcMark, titleBadge } from './quests'
 import { glowSprite, lanternGlow, maybeFlash } from './sprites'
@@ -251,8 +252,10 @@ function drawBackdrop(g: GameEngine): void {
   if (g.dungeon?.id === 'combo') ctx.fillStyle = 'rgba(255, 168, 64, 0.08)'
   else if (g.dungeon?.id === 'maze') ctx.fillStyle = 'rgba(90, 210, 170, 0.1)'
   else if (g.dungeon?.id === 'beasts') ctx.fillStyle = 'rgba(255, 120, 48, 0.08)'
-  else if (map === 'frost') ctx.fillStyle = 'rgba(150, 220, 255, 0.16)'
+  else if (map === 'frost' || map === 'kunlun') ctx.fillStyle = 'rgba(150, 220, 255, 0.14)'
   else if (map === 'altar') ctx.fillStyle = 'rgba(255, 186, 72, 0.1)'
+  else if (map === 'peach') ctx.fillStyle = 'rgba(255, 176, 196, 0.08)'
+  else if (map === 'valley' || map === 'grove') ctx.fillStyle = 'rgba(150, 210, 140, 0.07)'
   else ctx.fillStyle = 'rgba(255, 236, 196, 0.05)'
   ctx.fillRect(g.camX, g.camY, g.viewW, g.viewH)
 }
@@ -266,6 +269,7 @@ export function drawWorld(g: GameEngine): void {
   drawZones(ctx, g)
   drawAmbient(g)
   drawBraziers(g)
+  drawMapAtmosphere(g)
 
   for (const t of g.telegraphs) {
     const p = 1 - t.life / t.max
@@ -342,7 +346,25 @@ export function drawWorld(g: GameEngine): void {
     ctx.save()
     ctx.globalCompositeOperation = 'lighter'
     ctx.fillStyle = p.color
-    if (p.bow) {
+    if (p.hidden) {
+      ctx.save()
+      ctx.translate(p.x, p.y - 16)
+      ctx.rotate(Math.atan2(p.vy, p.vx))
+      ctx.fillStyle = p.color
+      ctx.beginPath()
+      ctx.moveTo(14, 0)
+      ctx.lineTo(-10, -3)
+      ctx.lineTo(-6, 0)
+      ctx.lineTo(-10, 3)
+      ctx.closePath()
+      ctx.fill()
+      ctx.strokeStyle = 'rgba(255,255,230,0.7)'
+      ctx.beginPath()
+      ctx.moveTo(-10, 0)
+      ctx.lineTo(-20, 0)
+      ctx.stroke()
+      ctx.restore()
+    } else if (p.bow) {
       ctx.save()
       ctx.translate(p.x, p.y - 16)
       ctx.rotate(Math.atan2(p.vy, p.vx))
@@ -466,6 +488,7 @@ export function drawWorld(g: GameEngine): void {
   }
 
   for (const fx of g.skillFx) drawSkillFx(ctx, fx)
+  if (g.levelUpFx > 0) drawLevelPillar(ctx, g)
 
   if (g.autoQuest || g.autoPathing) {
     ctx.save()
@@ -507,6 +530,71 @@ function drawZones(ctx: CanvasRenderingContext2D, g: GameEngine): void {
     ctx.fillText(z.name, z.x, z.y - z.radius * 0.42 - 8)
     ctx.restore()
   }
+}
+
+function drawMapAtmosphere(g: GameEngine): void {
+  const ctx = g.ctx
+  const map = g.viewMapId()
+  if (map === 'peach') {
+    ctx.save()
+    ctx.globalCompositeOperation = 'lighter'
+    ctx.globalAlpha = 0.12 + Math.sin(g.time * 2.2) * 0.04
+    ctx.fillStyle = '#7ad0c8'
+    ctx.fillRect(g.camX, g.camY, g.viewW, g.viewH)
+    ctx.restore()
+  } else if (map === 'kunlun') {
+    ctx.save()
+    ctx.globalCompositeOperation = 'lighter'
+    ctx.globalAlpha = 0.1 + Math.sin(g.time * 1.6) * 0.03
+    ctx.fillStyle = '#8fd4ff'
+    ctx.fillRect(g.camX, g.camY, g.viewW, g.viewH)
+    ctx.restore()
+  }
+}
+
+function drawOrbitArtifact(ctx: CanvasRenderingContext2D, x: number, y: number, g: GameEngine): void {
+  const id = g.save.artifactId
+  if (!id || !g.save.artifacts?.[id]?.awakened) return
+  const def = ARTIFACTS[id]
+  const star = g.save.artifacts[id]?.star ?? 1
+  const ang = g.time * 1.7
+  const ox = x + Math.cos(ang) * (34 + star * 2)
+  const oy = y - 46 + Math.sin(ang) * 12
+  ctx.save()
+  ctx.globalCompositeOperation = 'lighter'
+  ctx.globalAlpha = 0.85
+  ctx.fillStyle = def.color
+  ctx.beginPath()
+  ctx.arc(ox, oy, 7 + star * 0.6, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.strokeStyle = '#fff6d8'
+  ctx.lineWidth = 1.4
+  ctx.stroke()
+  ctx.globalAlpha = 0.35
+  ctx.beginPath()
+  ctx.ellipse(x, y - 8, 38, 14, 0, 0, Math.PI * 2)
+  ctx.strokeStyle = def.color
+  ctx.stroke()
+  ctx.restore()
+}
+
+function drawLevelPillar(ctx: CanvasRenderingContext2D, g: GameEngine): void {
+  const t = 1 - g.levelUpFx / 1.35
+  ctx.save()
+  ctx.globalCompositeOperation = 'lighter'
+  ctx.globalAlpha = clamp(g.levelUpFx, 0, 1)
+  const grd = ctx.createLinearGradient(g.px, g.py - 180, g.px, g.py)
+  grd.addColorStop(0, 'rgba(255, 236, 170, 0)')
+  grd.addColorStop(0.45, 'rgba(255, 214, 110, 0.55)')
+  grd.addColorStop(1, 'rgba(255, 180, 70, 0.08)')
+  ctx.fillStyle = grd
+  ctx.fillRect(g.px - 18 - t * 8, g.py - 190, 36 + t * 16, 190)
+  ctx.strokeStyle = '#ffe7a8'
+  ctx.lineWidth = 2
+  ctx.beginPath()
+  ctx.ellipse(g.px, g.py - 6, 28 + t * 36, 10 + t * 12, 0, 0, Math.PI * 2)
+  ctx.stroke()
+  ctx.restore()
 }
 
 function drawBraziers(g: GameEngine): void {
@@ -868,6 +956,28 @@ function drawSkillFx(ctx: CanvasRenderingContext2D, fx: SkillFx): void {
     ctx.beginPath()
     ctx.ellipse(0, 16, 40 + t * 50, 14 + t * 16, 0, 0, Math.PI * 2)
     ctx.stroke()
+  } else if (fx.kind === 'lotus') {
+    ctx.strokeStyle = '#ffe7a8'
+    ctx.lineWidth = 3
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + t * 0.8
+      ctx.beginPath()
+      ctx.ellipse(Math.cos(a) * 18, Math.sin(a) * 8, 16 + t * 10, 7, a, 0, Math.PI * 2)
+      ctx.stroke()
+    }
+    ctx.fillStyle = 'rgba(255, 220, 140, 0.35)'
+    ctx.beginPath()
+    ctx.ellipse(0, 8, 28 + t * 20, 10, 0, 0, Math.PI * 2)
+    ctx.fill()
+  } else if (fx.kind === 'needle') {
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2 + t
+      ctx.save()
+      ctx.rotate(a)
+      ctx.fillStyle = i % 2 ? '#ffe7a8' : '#ffffff'
+      ctx.fillRect(12 + t * 28, -1.2, 16, 2.4)
+      ctx.restore()
+    }
   } else if (fx.kind === 'shock') {
     ctx.strokeStyle = 'rgba(231, 255, 244, 0.95)'
     ctx.lineWidth = 4
@@ -1303,6 +1413,7 @@ function drawHero(
     drawShoulderTrim(ctx, hx, yy - hover, !!mounted, g)
     drawQiHalo(ctx, hx, yy - hover, g)
     if (sword) drawWeaponAura(ctx, sword.hilt, sword.tip, g)
+    drawOrbitArtifact(ctx, hx, yy - hover, g)
   }
 
   if (ghost && ghostColor) {
