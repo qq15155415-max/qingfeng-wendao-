@@ -53,21 +53,14 @@ export function drawSheetFrame(
   ctx.translate(x, y)
   if (flip) ctx.scale(-1, 1)
   ctx.globalAlpha *= alpha
-  ctx.shadowColor = 'rgba(255, 214, 140, 0.35)'
-  ctx.shadowBlur = 6
-  if (flash) ctx.filter = 'brightness(2.8) saturate(0.12)'
-  ctx.drawImage(
-    image,
-    index * cell,
-    0,
-    cell,
-    cell,
-    (-cell * scale) / 2 - (footX - cell / 2) * scale,
-    -foot * scale,
-    cell * scale,
-    cell * scale,
-  )
-  ctx.filter = 'none'
+  const dx = (-cell * scale) / 2 - (footX - cell / 2) * scale
+  const dy = -foot * scale
+  ctx.drawImage(image, index * cell, 0, cell, cell, dx, dy, cell * scale, cell * scale)
+  if (flash) {
+    ctx.globalCompositeOperation = 'lighter'
+    ctx.globalAlpha *= 0.28
+    ctx.drawImage(image, index * cell, 0, cell, cell, dx, dy, cell * scale, cell * scale)
+  }
   ctx.restore()
 }
 
@@ -93,21 +86,14 @@ export function drawSheet12(
   if (flip) ctx.scale(-1, 1)
   if (rot) ctx.rotate(flip ? -rot : rot)
   ctx.globalAlpha *= alpha
-  ctx.shadowColor = 'rgba(255, 214, 140, 0.35)'
-  ctx.shadowBlur = 6
-  if (flash) ctx.filter = 'brightness(2.8) saturate(0.12)'
-  ctx.drawImage(
-    image,
-    index * cell,
-    0,
-    cell,
-    cell,
-    (-cell * scale) / 2 - (footX - cell / 2) * scale,
-    -foot * scale,
-    cell * scale,
-    cell * scale,
-  )
-  ctx.filter = 'none'
+  const dx = (-cell * scale) / 2 - (footX - cell / 2) * scale
+  const dy = -foot * scale
+  ctx.drawImage(image, index * cell, 0, cell, cell, dx, dy, cell * scale, cell * scale)
+  if (flash) {
+    ctx.globalCompositeOperation = 'lighter'
+    ctx.globalAlpha *= 0.28
+    ctx.drawImage(image, index * cell, 0, cell, cell, dx, dy, cell * scale, cell * scale)
+  }
   ctx.restore()
 }
 
@@ -160,9 +146,6 @@ export function drawBiped(
   if (pose.shear) ctx.transform(1, 0, pose.shear, 1, 0, 0)
   if (pose.rot) ctx.rotate(pose.rot)
   ctx.globalAlpha *= pose.alpha ?? 1
-  ctx.shadowColor = 'rgba(255, 214, 140, 0.42)'
-  ctx.shadowBlur = 7
-  if (pose.flash) ctx.filter = 'brightness(2.8) saturate(0.12)'
 
   const iw = image.width
   const ih = image.height
@@ -219,13 +202,17 @@ export function drawBiped(
   const headBob = Math.sin(phase * 0.7) * (0.6 + blend * 1.1)
   blit(ctx, image, 0, 0, iw, headH, -w / 2 + Math.sin(phase) * blend * 0.8, -height + headBob, w, headH * scale)
 
-  ctx.filter = 'none'
+  if (pose.flash) {
+    ctx.globalCompositeOperation = 'lighter'
+    ctx.globalAlpha *= 0.32
+    blit(ctx, image, 0, 0, iw, ih, -w / 2, -height, w, height)
+  }
   ctx.restore()
 }
 
 export function drawMountBody(
   ctx: CanvasRenderingContext2D,
-  image: HTMLImageElement,
+  image: SpriteSource,
   x: number,
   y: number,
   height: number,
@@ -241,9 +228,6 @@ export function drawMountBody(
   ctx.save()
   ctx.translate(x, y)
   if (flip) ctx.scale(-1, 1)
-  ctx.shadowColor = 'rgba(255, 214, 140, 0.42)'
-  ctx.shadowBlur = 7
-  if (flash) ctx.filter = 'brightness(2.8) saturate(0.12)'
 
   if (tier >= 4) {
     // Azure dragon: 4-segment serpentine wave.
@@ -285,7 +269,11 @@ export function drawMountBody(
     )
   }
 
-  ctx.filter = 'none'
+  if (flash) {
+    ctx.globalCompositeOperation = 'lighter'
+    ctx.globalAlpha = 0.3
+    ctx.drawImage(image, -w / 2, -height, w, height)
+  }
   ctx.restore()
 }
 
