@@ -1,4 +1,4 @@
-import { drawBiped, drawMountBody, drawSash, drawSheet12, drawSheetFrame, sashColor } from './animator'
+import { drawBiped, drawMountBody, drawSash, drawSheet12Blend, drawSheetFrame, sashColor } from './animator'
 import { img, type AssetPath } from './assets'
 import { CART_COLORS, CART_NAMES, MAPS, MOUNTS, REALM_NAMES, SECTS } from './data'
 import { clamp } from './formulas'
@@ -26,9 +26,9 @@ const ATTACK_FOOT_X = [84, 46, 73, 72]
 const GALLOP_FOOT_X = [194, 201, 187, 129]
 const RIDER_IDLE_FOOT_X = 167
 const MOUNTED_H = 140
-const WALK12_FOOT = [124, 55, 126, 125, 89, 89, 89, 89, 123, 123, 122, 125]
-const BACK12_FOOT = [101, 101, 101, 65, 105, 103, 103, 102, 65, 63, 64, 65]
-const GALLOP12_FOOT = [135, 134, 164, 143, 92, 93, 89, 90, 150, 147, 152, 152]
+const WALK12_ANCHOR = 77
+const BACK12_ANCHOR = 89
+const GALLOP12_ANCHOR = 102
 const HERO_H = 88
 const MOUNT_H = 124
 const NPC_H = 86
@@ -890,8 +890,9 @@ function drawJianghu(ctx: CanvasRenderingContext2D, p: JianghuActor, time: numbe
     if (p.sect === 'qinglian' && p.mountTier < 2) {
       const moving = Math.hypot(p.destX - p.x, p.destY - p.y) > 8
       if (moving) {
-        const frame = Math.floor(time * 14 + p.id) % 12
-        drawSheet12(ctx, img('anim/hero_qinglian_mounted_horse_12f.webp'), frame, p.x, p.y, MOUNTED_H, flip, false, 1, GALLOP12_FOOT[frame])
+        const gallop = time * 12.5 + p.id
+        const lift = Math.sin((gallop % 12) / 12 * Math.PI * 2) * 2.5
+        drawSheet12Blend(ctx, img('anim/hero_qinglian_mounted_horse_12f.webp'), gallop, p.x, p.y - lift, MOUNTED_H, flip, false, 1, GALLOP12_ANCHOR)
       } else {
         const breath = Math.sin(time * 2.2 + p.id) * 1.2
         drawSheetFrame(ctx, img('anim/hero_qinglian_mounted_horse_idle.webp'), 0, p.x, p.y - breath, MOUNTED_H, flip, false, 1, RIDER_IDLE_FOOT_X)
@@ -950,18 +951,19 @@ function drawHero(
   if (mounted) {
     if (sheetHorse && g.save.sect === 'qinglian') {
       if (speed > 5) {
-        const frame = Math.floor(g.time * 14) % 12
-        drawSheet12(
+        const f = ((g.gallopAnim % 12) + 12) % 12
+        const lift = Math.sin((f / 12) * Math.PI * 2) * 2.5
+        drawSheet12Blend(
           ctx,
           img('anim/hero_qinglian_mounted_horse_12f.webp'),
-          frame,
+          g.gallopAnim,
           hx,
-          yy - hover,
+          yy - hover - lift,
           MOUNTED_H,
           flip,
           g.hitFlash > 0 && !ghost,
           1,
-          GALLOP12_FOOT[frame],
+          GALLOP12_ANCHOR,
         )
       } else {
         const breath = Math.sin(g.time * 2.2) * 1.2
@@ -992,27 +994,26 @@ function drawHero(
       drawSeatedRider(ctx, img(HERO_ART[g.save.sect]!), hx + back, yy - 56 - hover, 62, flip, g.hitFlash > 0)
     }
   } else if (sheetHero) {
-    const bounce = speed > 5 ? Math.abs(Math.sin(g.time * 14)) * 2.2 : Math.sin(g.time * 2.2) * 1.1
+    const bounce = speed > 5 || g.qgTime > 0 ? 0 : Math.sin(g.time * 2.2) * 1.1
     const pitch = g.qgTime > 0 ? 0.18 : 0
     if (g.attackAnim > 0 && g.qgTime <= 0) {
       const t = 1 - g.attackAnim / 0.34
       const frame = Math.min(3, Math.floor(t * 4))
       drawSheetFrame(ctx, img('anim/hero_qinglian_attack_sheet.webp'), frame, hx, yy - hover, 124, flip, g.hitFlash > 0, 1, ATTACK_FOOT_X[frame])
     } else if (speed > 5 || g.qgTime > 0 || ghost) {
-      const frame = Math.floor(g.time * 14) % 12
       const back = g.moveVy < -15
       const mirror = g.moveVx < 0
-      drawSheet12(
+      drawSheet12Blend(
         ctx,
         img(back ? 'anim/hero_qinglian_walk_back_12f.webp' : 'anim/hero_qinglian_walk_12f.webp'),
-        frame,
+        g.runAnim,
         hx,
         yy - bounce - hover,
         122,
         mirror,
         g.hitFlash > 0 && !ghost,
         ghost ? 0.7 : 1,
-        back ? BACK12_FOOT[frame] : WALK12_FOOT[frame],
+        back ? BACK12_ANCHOR : WALK12_ANCHOR,
         pitch,
       )
     } else {

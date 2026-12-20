@@ -109,6 +109,27 @@ export function drawSheet12(
   ctx.restore()
 }
 
+export function drawSheet12Blend(
+  ctx: CanvasRenderingContext2D,
+  image: HTMLImageElement,
+  animTime: number,
+  x: number,
+  y: number,
+  height: number,
+  flip: boolean,
+  flash = false,
+  alpha = 1,
+  footX = 96,
+  rot = 0,
+): void {
+  const f = ((animTime % 12) + 12) % 12
+  const idxA = Math.floor(f)
+  const idxB = (idxA + 1) % 12
+  const frac = f - idxA
+  drawSheet12(ctx, image, idxA, x, y, height, flip, flash, alpha, footX, rot)
+  if (frac > 0.001) drawSheet12(ctx, image, idxB, x, y, height, flip, flash, alpha * frac * 0.65, footX, rot)
+}
+
 export function drawBiped(
   ctx: CanvasRenderingContext2D,
   image: HTMLImageElement,

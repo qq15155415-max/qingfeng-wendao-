@@ -196,6 +196,8 @@ export class GameEngine {
   moveSpeed = 0
   moveVx = 0
   moveVy = 0
+  runAnim = 0
+  gallopAnim = 0
   stridePhase = 0
   faceBlend = 1
   sash: { x: number; y: number; px: number; py: number }[] = []
@@ -1462,6 +1464,8 @@ export class GameEngine {
 
   private update(dt: number): void {
     this.time += dt
+    this.runAnim += dt * 13.5
+    this.gallopAnim += dt * 12.5
     this.save.playTime += dt
     this.toastLife = Math.max(0, this.toastLife - dt)
     this.portalLock = Math.max(0, this.portalLock - dt)
@@ -1740,9 +1744,12 @@ export class GameEngine {
       }
     }
     const traveled = dt > 0 ? Math.hypot(this.px - ox, this.py - oy) / dt : 0
-    this.moveSpeed += (traveled - this.moveSpeed) * Math.min(1, dt * 10)
-    this.moveVx = dt > 0 ? (this.px - ox) / dt : 0
-    this.moveVy = dt > 0 ? (this.py - oy) / dt : 0
+    const ease = 1 - Math.exp(-9 * dt)
+    this.moveSpeed += (traveled - this.moveSpeed) * ease
+    const ivx = dt > 0 ? (this.px - ox) / dt : 0
+    const ivy = dt > 0 ? (this.py - oy) / dt : 0
+    this.moveVx += (ivx - this.moveVx) * ease
+    this.moveVy += (ivy - this.moveVy) * ease
     this.clampPlayer()
     this.updateCamera(dt)
   }
@@ -3016,7 +3023,7 @@ export class GameEngine {
   private updateCamera(dt: number): void {
     const tx = clamp(this.px - this.viewW / 2, 0, Math.max(0, this.worldW() - this.viewW))
     const ty = clamp(this.py - this.viewH / 2, 0, Math.max(0, this.worldH() - this.viewH))
-    const k = 1 - Math.exp(-dt * 7.5)
+    const k = 1 - Math.exp(-9 * dt)
     this.camX += (tx - this.camX) * k
     this.camY += (ty - this.camY) * k
   }
