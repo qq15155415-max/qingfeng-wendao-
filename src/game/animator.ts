@@ -42,11 +42,11 @@ export function drawSheetFrame(
   flash = false,
   alpha = 1,
   footX = 128,
+  foot = 247,
 ): void {
   const cell = 256
   const index = ((Math.floor(frame) % 4) + 4) % 4
   const scale = height / cell
-  const foot = 248
   ctx.save()
   ctx.translate(x, y)
   if (flip) ctx.scale(-1, 1)
@@ -85,7 +85,7 @@ export function drawSheet12(
   const cell = 192
   const index = ((Math.floor(frame) % 12) + 12) % 12
   const scale = height / cell
-  const foot = 187
+  const foot = 180
   ctx.save()
   ctx.translate(x, y)
   if (flip) ctx.scale(-1, 1)

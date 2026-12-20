@@ -893,11 +893,9 @@ function drawJianghu(ctx: CanvasRenderingContext2D, p: JianghuActor, time: numbe
       const moving = Math.hypot(p.destX - p.x, p.destY - p.y) > 8
       if (moving) {
         const gallop = time * 12.5 + p.id
-        const lift = Math.sin((gallop % 12) / 12 * Math.PI * 2) * 2.5
-        drawSheet12Blend(ctx, img('anim/hero_qinglian_mounted_horse_12f.webp'), gallop, p.x, p.y - lift, MOUNTED_H, flip, false, 1, GALLOP12_ANCHOR)
+        drawSheet12Blend(ctx, img('sprites/hero_qinglian_mounted_horse_12f.webp'), gallop, p.x, p.y, MOUNTED_H, flip, false, 1, GALLOP12_ANCHOR)
       } else {
-        const breath = Math.sin(time * 2.2 + p.id) * 1.2
-        drawSheetFrame(ctx, img('anim/hero_qinglian_mounted_horse_idle.webp'), 0, p.x, p.y - breath, MOUNTED_H, flip, false, 1, RIDER_IDLE_FOOT_X)
+        drawSheetFrame(ctx, img('anim/hero_qinglian_mounted_horse_idle.webp'), 0, p.x, p.y, MOUNTED_H, flip, false, 1, RIDER_IDLE_FOOT_X, 249)
       }
     } else {
       const mart = img(mountArt(p.mountTier))
@@ -953,14 +951,12 @@ function drawHero(
   if (mounted) {
     if (sheetHorse && g.save.sect === 'qinglian') {
       if (speed > 5) {
-        const f = ((g.gallopAnim % 12) + 12) % 12
-        const lift = Math.sin((f / 12) * Math.PI * 2) * 2.5
         drawSheet12Blend(
           ctx,
-          img('anim/hero_qinglian_mounted_horse_12f.webp'),
+          img('sprites/hero_qinglian_mounted_horse_12f.webp'),
           g.gallopAnim,
           hx,
-          yy - hover - lift,
+          yy - hover,
           MOUNTED_H,
           flip,
           g.hitFlash > 0 && !ghost,
@@ -968,18 +964,18 @@ function drawHero(
           GALLOP12_ANCHOR,
         )
       } else {
-        const breath = Math.sin(g.time * 2.2) * 1.2
         drawSheetFrame(
           ctx,
           img('anim/hero_qinglian_mounted_horse_idle.webp'),
           0,
           hx,
-          yy - breath - hover,
+          yy - hover,
           MOUNTED_H,
           flip,
           g.hitFlash > 0 && !ghost,
           1,
           RIDER_IDLE_FOOT_X,
+          249,
         )
       }
     } else {
@@ -996,8 +992,7 @@ function drawHero(
       drawSeatedRider(ctx, img(HERO_ART[g.save.sect]!), hx + back, yy - 56 - hover, 62, flip, g.hitFlash > 0)
     }
   } else if (sheetHero) {
-    const stride = ((g.runAnim % 12) + 12) % 12
-    const bounce = speed > 5 && g.qgTime <= 0 ? Math.sin((stride / 12) * Math.PI * 2) * 1.5 : Math.sin(g.time * 2.2) * 1.1
+    const bounce = 0
     const pitch = g.qgTime > 0 ? 0.18 : speed > 5 ? 0.025 : 0
     if (g.attackAnim > 0 && g.qgTime <= 0) {
       const t = 1 - g.attackAnim / 0.34
