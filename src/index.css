@@ -3061,7 +3061,7 @@ img { display: block; max-width: 100%; }
 .live-hero-stance {
   position: absolute;
   left: 50%;
-  top: 8px;
+  top: 6px;
   z-index: 3;
   display: flex;
   gap: 4px;

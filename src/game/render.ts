@@ -1,10 +1,10 @@
 import { drawBiped, drawMountBody, drawRibbon, drawSheetFrame, gaitMoving, idleBreath, type SpriteSource } from './animator'
 import { img, type AssetPath } from './assets'
 import {
-  accessoryRank,
   armorLook,
   armorRarity,
   enhanceGlow,
+  helmRarity,
   tintedSprite,
   tintHueSprite,
   tintMountSprite,
@@ -12,17 +12,7 @@ import {
   weaponLook,
   weaponRarity,
 } from './gearLook'
-import {
-  drawBoots,
-  drawBracers,
-  drawCape,
-  drawGearFlash,
-  drawHelm,
-  drawJadePendant,
-  drawPauldrons,
-  drawWeapon,
-  type GearPose,
-} from './gearDraw'
+import { drawCapeRibbon, drawGearFlash, drawSwordQi, type GearPose } from './gearDraw'
 import { gearVisual } from './gearVisual'
 import { CART_COLORS, CART_NAMES, MAPS, MOUNTS, REALM_NAMES, SECTS } from './data'
 import { ARTIFACT_ART, ARTIFACT_PALETTE, ARTIFACTS, HIDDEN_ART } from './relics'
@@ -1513,47 +1503,6 @@ function drawHeroRibbons(ctx: CanvasRenderingContext2D, g: GameEngine): void {
   })
 }
 
-function drawShoulderTrim(ctx: CanvasRenderingContext2D, x: number, y: number, mounted: boolean, g: GameEngine): void {
-  const look = armorLook(armorRarity(g.save))
-  if (!look.robe && !look.goldEdge) return
-  ctx.save()
-  ctx.strokeStyle = look.trim
-  ctx.lineWidth = look.goldEdge ? 2.2 : 1.5
-  ctx.globalAlpha = 0.8
-  const lift = mounted ? 108 : 70
-  ctx.beginPath()
-  ctx.ellipse(x - 10, y - lift, 7, 3.2, -0.4, 0, Math.PI * 2)
-  ctx.ellipse(x + 10, y - lift, 7, 3.2, 0.4, 0, Math.PI * 2)
-  ctx.stroke()
-  ctx.restore()
-}
-
-function drawQiHalo(ctx: CanvasRenderingContext2D, x: number, y: number, g: GameEngine): void {
-  const rank = accessoryRank(g.save)
-  if (rank < 2) return
-  const gold = rank >= 4
-  const color = gold ? '#ffd978' : rank >= 3 ? '#d7a6ff' : '#8fe0c0'
-  ctx.save()
-  ctx.globalCompositeOperation = 'lighter'
-  for (let i = 0; i < 3; i++) {
-    const a = g.time * (1.4 + i * 0.15) + (i * Math.PI * 2) / 3
-    const ox = Math.cos(a) * (18 + i * 2)
-    const oy = Math.sin(a * 1.3) * 6 - 36 - i * 2
-    ctx.globalAlpha = 0.55
-    ctx.fillStyle = color
-    ctx.beginPath()
-    ctx.ellipse(x + ox, y + oy, 3.2, 2.1, a, 0, Math.PI * 2)
-    ctx.fill()
-  }
-  ctx.globalAlpha = 0.28
-  ctx.strokeStyle = color
-  ctx.lineWidth = 1.4
-  ctx.beginPath()
-  ctx.ellipse(x, y - 34, 22, 8, 0, 0, Math.PI * 2)
-  ctx.stroke()
-  ctx.restore()
-}
-
 function drawWeaponAura(
   ctx: CanvasRenderingContext2D,
   hilt: { x: number; y: number },
@@ -1601,6 +1550,7 @@ function drawBattlefieldGear(
   faceRight: boolean,
   mounted: boolean,
   g: GameEngine,
+  sword: { hilt: { x: number; y: number }; tip: { x: number; y: number } } | null,
 ): void {
   const look = gearVisual(g.save)
   const pose: GearPose = {
@@ -1612,12 +1562,7 @@ function drawBattlefieldGear(
     mounted,
     flash: g.gearFlash > 0 ? 1 - g.gearFlash / 0.7 : 0,
   }
-  drawPauldrons(ctx, pose, look)
-  drawHelm(ctx, pose, look)
-  drawBoots(ctx, pose, look)
-  drawBracers(ctx, pose, look)
-  drawJadePendant(ctx, pose, look)
-  drawWeapon(ctx, pose, look)
+  if (sword) drawSwordQi(ctx, sword.hilt, sword.tip, look, g.time)
   drawGearFlash(ctx, pose)
 }
 
@@ -1660,7 +1605,7 @@ function drawHero(
   if (!ghost) {
     drawHeroRibbons(ctx, g)
     const look = gearVisual(g.save)
-    drawCape(ctx, {
+    drawCapeRibbon(ctx, {
       x: hx,
       y: yy - hover,
       scale: mounted ? 0.58 : 0.52,
@@ -1710,7 +1655,7 @@ function drawHero(
       const t = 1 - g.attackAnim / 0.34
       const frame = Math.min(3, Math.floor(t * 4))
       const attack = maybeFlash(
-        tintedSprite(img('sprites/hero_attack_sheet.webp'), 'attack4', rarity),
+        tintedSprite(img('sprites/hero_attack_sheet.webp'), 'attack4', rarity, 'robe', helmRarity(g.save)),
         `attack4-${rarity}`,
         g.hitFlash > 0,
       )
@@ -1723,7 +1668,7 @@ function drawHero(
     } else {
       const moving = gaitMoving(speed) || g.qgTime > 0 || ghost
       const walk = maybeFlash(
-        tintedSprite(img('sprites/hero_walk_sheet.webp'), 'walk4', rarity),
+        tintedSprite(img('sprites/hero_walk_sheet.webp'), 'walk4', rarity, 'robe', helmRarity(g.save)),
         `walk4-${rarity}`,
         g.hitFlash > 0 && !ghost,
       )
@@ -1750,10 +1695,8 @@ function drawHero(
   }
 
   if (!ghost) {
-    drawShoulderTrim(ctx, hx, yy - hover, !!mounted, g)
-    drawQiHalo(ctx, hx, yy - hover, g)
     if (sword) drawWeaponAura(ctx, sword.hilt, sword.tip, g)
-    drawBattlefieldGear(ctx, hx, yy - hover, faceRight, !!mounted, g)
+    drawBattlefieldGear(ctx, hx, yy - hover, faceRight, !!mounted, g, sword)
     drawOrbitArtifact(ctx, hx, yy - hover, g)
   }
 
