@@ -14,8 +14,8 @@ import type {
 } from './types'
 
 export const SAVE_KEY = 'qingfeng-wendao-save-v1'
-export const WORLD_W = 3200
-export const WORLD_H = 1800
+export const WORLD_W = 1920
+export const WORLD_H = 1080
 export const WORLD_SCALE_X = WORLD_W / 2240
 export const WORLD_SCALE_Y = WORLD_H / 1260
 export const DUNGEON_W = 1920
@@ -249,7 +249,7 @@ export const MAPS: Record<MapId, MapDef> = {
     fog: 'rgba(255, 244, 214, 0.02)',
     enemies: ['竹葉盜', '青竹蛇', '迷途刀客'],
     boss: '竹林鎮守',
-    art: 'v3/map_city_plaza.webp',
+    art: 'maps/map_city_hd.webp',
     levelMax: 8,
     region: '青雲城',
   },

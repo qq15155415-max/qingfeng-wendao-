@@ -34,7 +34,11 @@ function hudUnchanged(a: HudSnapshot, b: HudSnapshot): boolean {
     a.logs.length === b.logs.length &&
     a.dialogue?.npcId === b.dialogue?.npcId &&
     a.gold === b.gold &&
-    a.mounted === b.mounted
+    a.mounted === b.mounted &&
+    a.titleId === b.titleId &&
+    a.bestRank === b.bestRank &&
+    a.power === b.power &&
+    a.qi === b.qi
   )
 }
 
@@ -87,7 +91,7 @@ export function GameScreen({ save, onReset }: Props) {
       if (e.code === 'Digit5') engine.pressSkill(4)
       if (e.code === 'KeyQ') engine.pressPotion()
       if (e.code === 'KeyE') engine.pressMpPotion()
-      if (e.code === 'KeyR') engine.toggleMount()
+      if (e.code === 'KeyR') setPanel('rank')
       if (e.code === 'KeyZ') engine.toggleAuto()
       if (e.code === 'KeyY') engine.toggleAutoQuest()
       if (e.code === 'KeyX') engine.toggleMeditate()
@@ -250,6 +254,7 @@ export function GameScreen({ save, onReset }: Props) {
                   ['escort', '運鏢', V3_ICONS.escort, false],
                   ['system', '系統', V3_ICONS.sit, false],
                   ['map', '地圖', V3_ICONS.auto, false],
+                  ['rank', '排行', V3_ICONS.martial, false],
                 ] as const
               ).map(([id, label, icon]) => (
                 <button
@@ -436,6 +441,7 @@ export function GameScreen({ save, onReset }: Props) {
                 ['hidden', '暗器', 'H', V3_ICONS.skill3, hud.upgradeDots.hidden],
                 ['martial', '武學', 'K', V3_ICONS.martial, hud.upgradeDots.martial],
                 ['enhance', '強化', 'U', V3_ICONS.gem, hud.upgradeDots.enhance],
+                ['rank', '排行', 'R', V3_ICONS.auto, false],
               ] as const
             ).map(([id, label, key, icon, dot]) => (
               <button

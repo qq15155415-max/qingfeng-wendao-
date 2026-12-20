@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { img } from '../game/assets'
 import { armorLook, armorRarity, tintedSprite, weaponLook, weaponRarity, accessoryRank } from '../game/gearLook'
-import { ARTIFACTS } from '../game/relics'
+import { ARTIFACT_ART } from '../game/relics'
 import type { GameEngine } from '../game/engine'
 
 export function GearPreview({ engine, ornate = false }: { engine: GameEngine; ornate?: boolean }) {
@@ -81,17 +81,12 @@ export function GearPreview({ engine, ornate = false }: { engine: GameEngine; or
 
       const artId = save.artifactId
       if (artId && save.artifacts?.[artId]?.awakened) {
-        const def = ARTIFACTS[artId]
+        const sprite = img(ARTIFACT_ART[artId])
         const ang = t * 1.8
         const ox = cx + Math.cos(ang) * 52
         const oy = (ornate ? 128 : 86) + Math.sin(ang) * 16
-        ctx.save()
-        ctx.globalCompositeOperation = 'lighter'
-        ctx.fillStyle = def.color
-        ctx.beginPath()
-        ctx.arc(ox, oy, 8, 0, Math.PI * 2)
-        ctx.fill()
-        ctx.restore()
+        const size = ornate ? 36 : 28
+        ctx.drawImage(sprite, ox - size / 2, oy - size / 2, size, size)
       }
 
       if (!ornate) {

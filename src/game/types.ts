@@ -22,6 +22,7 @@ export type PanelId =
   | 'character'
   | 'artifact'
   | 'hidden'
+  | 'rank'
 export type CursorKind = 'default' | 'attack' | 'talk' | 'loot' | 'portal'
 export type NpcMark = '' | '!' | '?'
 export type QuestKind = 'talk' | 'kill' | 'enhance' | 'boss' | 'travel' | 'upgrade' | 'daily'
@@ -31,6 +32,8 @@ export type GemId = 'ruby' | 'jade' | 'sapphire' | 'topaz'
 export type DungeonId = 'combo' | 'maze' | 'beasts'
 export type CartQuality = 'white' | 'green' | 'blue' | 'purple' | 'gold'
 export type BeastId = 'qinglong' | 'baihu' | 'zhuque' | 'xuanwu'
+export type TitleId = 'churu' | 'bairen' | 'lianzhan' | 'qijing' | 'jingmai' | 'shenbing' | 'shijie' | 'tianxia'
+export type LeaderboardTab = 'power' | 'level' | 'combo' | 'mount' | 'meridian'
 
 export interface SkillDef {
   id: string
@@ -80,6 +83,7 @@ export interface MapDef {
     | 'maps/map_peach_harbor.webp'
     | 'maps/map_bamboo_valley.webp'
     | 'maps/map_kunlun_snow.webp'
+    | 'maps/map_city_hd.webp'
     | 'v3/map_city_plaza.webp'
     | 'v3/map_desert_camp.webp'
     | 'v3/map_dungeon_arena.webp'
@@ -170,6 +174,9 @@ export interface PersistState {
   hiddenWeapons?: Partial<Record<HiddenId, { forged: boolean; rank: number }>>
   hiddenOre?: number
   worldRev?: number
+  titleId?: TitleId
+  unlockedTitles?: TitleId[]
+  bestRank?: number
 }
 
 export interface DerivedStats {
@@ -284,6 +291,11 @@ export interface HudSnapshot {
   sectName: string
   sectColor: string
   titleBadge: string
+  titleId: TitleId
+  titleName: string
+  unlockedTitles: TitleId[]
+  bestRank: number
+  boardRanks: Record<LeaderboardTab, number>
   level: number
   exp: number
   expNeed: number
@@ -523,6 +535,7 @@ export interface Projectile {
   slow?: number
   bow?: boolean
   hidden?: boolean
+  hiddenId?: HiddenId
   poison?: boolean
   bleed?: boolean
 }

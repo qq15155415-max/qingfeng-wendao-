@@ -1,4 +1,21 @@
 import type { ArtifactId, HiddenId, PersistState } from './types'
+import type { AssetPath } from './assets'
+
+export const ARTIFACT_ART: Record<ArtifactId, AssetPath> = {
+  xuanyuan: 'artifacts/artifact_0.webp',
+  pangu: 'artifacts/artifact_1.webp',
+  donghuang: 'artifacts/artifact_2.webp',
+  lianyao: 'artifacts/artifact_3.webp',
+  kunlun: 'artifacts/artifact_4.webp',
+}
+
+export const HIDDEN_ART: Record<HiddenId, AssetPath> = {
+  lihua: 'hidden/hidden_0.webp',
+  kongque: 'hidden/hidden_1.webp',
+  xiaoli: 'hidden/hidden_2.webp',
+  bingpo: 'hidden/hidden_3.webp',
+  jinshe: 'hidden/hidden_4.webp',
+}
 
 export const ARTIFACT_ORDER: ArtifactId[] = ['xuanyuan', 'pangu', 'donghuang', 'lianyao', 'kunlun']
 export const HIDDEN_ORDER: HiddenId[] = ['lihua', 'kongque', 'xiaoli', 'bingpo', 'jinshe']

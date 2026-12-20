@@ -15,16 +15,10 @@ import {
   GEM_NAMES,
   GEM_ORDER,
   GEM_STATS,
-  MERIDIAN_BONUS,
-  MERIDIAN_NAMES,
-  MERIDIAN_NODES,
-  MERIDIAN_ORDER,
   MOUNTS,
   QINGGONG,
   RARITY_COLORS,
   RARITY_NAMES,
-  REALM_NAMES,
-  REALM_ORDER,
   SLOT_NAMES,
   SLOT_ORDER,
   SOCKET_CAP,
@@ -34,11 +28,7 @@ import {
   enhanceChance,
   enhanceCost,
   itemPower,
-  meridianChance,
-  meridianCost,
   mountChance,
-  realmNeed,
-  totalMeridian,
 } from '../game/formulas'
 import { assetUrl } from '../game/assets'
 import { mountArt } from '../game/render'
@@ -57,8 +47,10 @@ import type { GemId, HudSnapshot, Item, PanelId, SlotId } from '../game/types'
 import { GearPreview } from './GearPreview'
 import { GearIcon, GearTooltip } from './GearIcon'
 import { CharacterPanel } from './CharacterPanel'
+import { MeridianPanel } from './MeridianPanel'
+import { RankPanel } from './RankPanel'
 import { WorldMap } from './WorldMap'
-import { ARTIFACT_ORDER, ARTIFACTS, HIDDEN_ORDER, HIDDENS, artifactStarCost, hiddenRankCost } from '../game/relics'
+import { ARTIFACT_ART, ARTIFACT_ORDER, ARTIFACTS, HIDDEN_ART, HIDDEN_ORDER, HIDDENS, artifactStarCost, hiddenRankCost } from '../game/relics'
 import type { ArtifactId, HiddenId } from '../game/types'
 
 interface Props {
@@ -131,6 +123,7 @@ export function Panels({ panel, hud, engine, onClose, onReset, onOpen }: Props) 
             {panel === 'character' && '角色裝備'}
             {panel === 'artifact' && '神器祭煉'}
             {panel === 'hidden' && '暗器鍛造'}
+            {panel === 'rank' && '江湖排行榜'}
           </h2>
           <button className="btn ghost" onClick={onClose}>
             關閉
@@ -139,7 +132,15 @@ export function Panels({ panel, hud, engine, onClose, onReset, onOpen }: Props) 
 
         {panel === 'character' && (
           <div className="panel-body">
-            <CharacterPanel hud={hud} engine={engine} onEnhance={() => onOpen?.('enhance')} onBag={() => onOpen?.('bag')} />
+            <CharacterPanel
+              hud={hud}
+              engine={engine}
+              onEnhance={() => onOpen?.('enhance')}
+              onBag={() => onOpen?.('bag')}
+              onRank={() => onOpen?.('rank')}
+              onArtifact={() => onOpen?.('artifact')}
+              onHidden={() => onOpen?.('hidden')}
+            />
           </div>
         )}
 
@@ -357,69 +358,14 @@ export function Panels({ panel, hud, engine, onClose, onReset, onOpen }: Props) 
         )}
 
         {panel === 'meridian' && (
+          <div className="panel-body meridian-body-panel">
+            <MeridianPanel hud={hud} engine={engine} />
+          </div>
+        )}
+
+        {panel === 'rank' && (
           <div className="panel-body">
-            <p>
-              境界 {hud.realmName} · 真氣 {Math.floor(hud.qi)} · 修為 {Math.floor(hud.xiuwei)} · 經脈總重{' '}
-              {totalMeridian(engine.save)} · 銅人 {hud.copperMen}
-            </p>
-            <label className="check">
-              <input
-                type="checkbox"
-                checked={hud.useCopperMan}
-                onChange={(e) => engine.setUseCopperMan(e.target.checked)}
-              />
-              運功時使用經脈銅人（成功率大幅提升，銅人不足則如常沖穴）
-            </label>
-            <div className="meridian-chart eight">
-              {MERIDIAN_ORDER.map((id) => {
-                const lv = hud.meridians[id] ?? 0
-                const cost = meridianCost(lv)
-                const chance = meridianChance(lv, hud.useCopperMan && hud.copperMen > 0)
-                return (
-                  <div key={id} className="meridian-col">
-                    <strong>{MERIDIAN_NAMES[id]}</strong>
-                    <small className="muted">{MERIDIAN_BONUS[id]}</small>
-                    <div className="nodes">
-                      {Array.from({ length: MERIDIAN_NODES }, (_, i) => (
-                        <button
-                          key={i}
-                          className={`node ${i < lv ? 'on' : ''} ${i === lv ? 'next' : ''}`}
-                          disabled={i !== lv}
-                          onClick={() => engine.upgradeMeridian(id)}
-                          title={i === lv ? `耗真氣${cost.qi}、修為${cost.xiuwei} · 成功率${(chance * 100).toFixed(0)}%` : MERIDIAN_NAMES[id]}
-                        >
-                          {i + 1}
-                        </button>
-                      ))}
-                    </div>
-                    <small>
-                      {lv}/{MERIDIAN_NODES}
-                      {lv < MERIDIAN_NODES ? ` · 真氣${cost.qi} · ${(chance * 100).toFixed(0)}%` : ' · 已貫通'}
-                    </small>
-                    {lv < MERIDIAN_NODES && (
-                      <button className="btn gold" onClick={() => engine.upgradeMeridian(id)}>
-                        運功沖穴
-                      </button>
-                    )}
-                  </div>
-                )
-              })}
-            </div>
-            <div className="row-btns">
-              <button className="btn jade" onClick={() => engine.buyCopperMan()}>
-                購買經脈銅人
-              </button>
-              <button className="btn gold" onClick={() => engine.toggleMeditate()}>
-                {hud.meditating ? '結束打坐' : '打坐凝氣'}
-              </button>
-            </div>
-            {REALM_ORDER.indexOf(hud.realm) < REALM_ORDER.length - 1 && (
-              <button className="btn jade wide" onClick={() => engine.breakthroughRealm()}>
-                突破至 {REALM_NAMES[REALM_ORDER[REALM_ORDER.indexOf(hud.realm) + 1]!]}（需經脈
-                {realmNeed(REALM_ORDER.indexOf(hud.realm)).meridian}、修為
-                {realmNeed(REALM_ORDER.indexOf(hud.realm)).xiuwei}）
-              </button>
-            )}
+            <RankPanel hud={hud} engine={engine} />
           </div>
         )}
 
@@ -557,70 +503,80 @@ export function Panels({ panel, hud, engine, onClose, onReset, onOpen }: Props) 
         )}
 
         {panel === 'artifact' && (
-          <div className="panel-body relic-list">
+          <div className="panel-body relic-showcase">
             <p>
               神器精華 {hud.artifactEssence} · 銅幣 {hud.gold} · 真氣 {Math.floor(hud.qi)} · 當前 {hud.artifactName}
             </p>
-            {ARTIFACT_ORDER.map((id: ArtifactId) => {
-              const def = ARTIFACTS[id]
-              const st = hud.artifacts[id]
-              const star = st?.star ?? 0
-              const cost = artifactStarCost(Math.max(1, star))
-              return (
-                <div key={id} className={`relic-card ${hud.artifactId === id ? 'on' : ''}`}>
-                  <div className="relic-orb" style={{ background: def.color }} />
-                  <div>
+            <div className="relic-grid">
+              {ARTIFACT_ORDER.map((id: ArtifactId) => {
+                const def = ARTIFACTS[id]
+                const st = hud.artifacts[id]
+                const star = st?.star ?? 0
+                const cost = artifactStarCost(Math.max(1, star))
+                return (
+                  <div key={id} className={`relic-pedestal ${hud.artifactId === id ? 'on' : ''} ${st?.awakened ? 'awake' : ''}`}>
+                    <div className="relic-frame">
+                      <img src={assetUrl(ARTIFACT_ART[id])} alt={def.name} />
+                    </div>
                     <strong>{def.name}</strong>
                     <small>{def.desc}</small>
                     <small>
-                      {st?.awakened ? `已覺醒 · ${star} 星` : `未覺醒 · 需 Lv.${def.unlockLevel}`} · 攻{def.atk} 防{def.def} 血{def.hp}
+                      {st?.awakened ? `已覺醒 · ${'★'.repeat(Math.max(1, star))}` : `未覺醒 · 需 Lv.${def.unlockLevel}`}
                     </small>
+                    <small>
+                      攻{def.atk} 防{def.def} 血{def.hp} · {def.proc}
+                    </small>
+                    <div className="star-row">{Array.from({ length: 5 }, (_, i) => (
+                      <i key={i} className={i < star ? 'on' : ''} />
+                    ))}</div>
+                    <div className="row-btns">
+                      <button className="btn gold" onClick={() => engine.awakenArtifact(id)}>
+                        {st?.awakened ? '裝備' : '覺醒'}
+                      </button>
+                      <button className="btn jade" disabled={!st?.awakened || star >= 5} onClick={() => engine.refineArtifact(id)}>
+                        升星 {cost.essence}精華
+                      </button>
+                    </div>
                   </div>
-                  <div className="row-btns">
-                    <button className="btn gold" onClick={() => engine.awakenArtifact(id)}>
-                      {st?.awakened ? '裝備' : '覺醒'}
-                    </button>
-                    <button className="btn jade" disabled={!st?.awakened || star >= 5} onClick={() => engine.refineArtifact(id)}>
-                      煉化 {cost.essence}精華
-                    </button>
-                  </div>
-                </div>
-              )
-            })}
+                )
+              })}
+            </div>
           </div>
         )}
 
         {panel === 'hidden' && (
-          <div className="panel-body relic-list">
+          <div className="panel-body relic-showcase">
             <p>
               暗器礦砂 {hud.hiddenOre} · 銅幣 {hud.gold} · 當前 {hud.hiddenName}
             </p>
-            {HIDDEN_ORDER.map((id: HiddenId) => {
-              const def = HIDDENS[id]
-              const st = hud.hiddenWeapons[id]
-              const rank = st?.rank ?? 0
-              const cost = hiddenRankCost(Math.max(1, rank))
-              return (
-                <div key={id} className={`relic-card ${hud.hiddenId === id ? 'on' : ''}`}>
-                  <div className="relic-orb" style={{ background: def.color }} />
-                  <div>
+            <div className="relic-grid hidden-grid">
+              {HIDDEN_ORDER.map((id: HiddenId) => {
+                const def = HIDDENS[id]
+                const st = hud.hiddenWeapons[id]
+                const rank = st?.rank ?? 0
+                const cost = hiddenRankCost(Math.max(1, rank))
+                return (
+                  <div key={id} className={`relic-pedestal ${hud.hiddenId === id ? 'on' : ''} ${st?.forged ? 'awake' : ''}`}>
+                    <div className="relic-frame hidden">
+                      <img src={assetUrl(HIDDEN_ART[id])} alt={def.name} />
+                    </div>
                     <strong>{def.name}</strong>
                     <small>{def.desc}</small>
                     <small>
                       {st?.forged ? `已鍛造 · ${rank} 階` : `未鍛造 · 需 Lv.${def.unlockLevel}`} · 會心+{(def.crit * 100).toFixed(1)}% · {def.statusLabel}
                     </small>
+                    <div className="row-btns">
+                      <button className="btn gold" onClick={() => engine.forgeHidden(id)}>
+                        {st?.forged ? '裝備' : '鍛造'}
+                      </button>
+                      <button className="btn jade" disabled={!st?.forged || rank >= 8} onClick={() => engine.refineHidden(id)}>
+                        精煉 {cost.ore}礦砂
+                      </button>
+                    </div>
                   </div>
-                  <div className="row-btns">
-                    <button className="btn gold" onClick={() => engine.forgeHidden(id)}>
-                      {st?.forged ? '裝備' : '鍛造'}
-                    </button>
-                    <button className="btn jade" disabled={!st?.forged || rank >= 8} onClick={() => engine.refineHidden(id)}>
-                      精煉 {cost.ore}礦砂
-                    </button>
-                  </div>
-                </div>
-              )
-            })}
+                )
+              })}
+            </div>
           </div>
         )}
 
@@ -815,7 +771,7 @@ export function Panels({ panel, hud, engine, onClose, onReset, onOpen }: Props) 
               </button>
             </div>
             <div className="help">
-              <p>電腦：左鍵點地移動、點 NPC 對話、點怪鎖定。WASD 亦可移動。1/2/3/4 施展已裝配武學，J 普攻，C 角色，B 背包，N 沖穴，T 坐騎，G 神器，H 暗器，K 武學，U 強化，M 世界地圖，Tab 切換目標，Z 掛機，X 打坐，F 拾取，空白鍵輕功，R 上馬。</p>
+              <p>電腦：左鍵點地移動、點 NPC 對話、點怪鎖定。WASD 亦可移動。1/2/3/4 施展已裝配武學，J 普攻，C 角色，B 背包，N 沖穴，T 坐騎，G 神器，H 暗器，R 排行，K 武學，U 強化，M 世界地圖，Tab 切換目標，Z 掛機，X 打坐，F 拾取，空白鍵輕功。</p>
               <p>手機：左下搖桿移動，點擊地面與目標。右下快捷欄可施展已裝配武學、打坐。頂部「自動任務」可一鍵跑主線與懸賞。</p>
               <p>
                 連斬達 {COMBO_TIERS[3]!.need}/{COMBO_TIERS[4]!.need}/{COMBO_TIERS[5]!.need} 時，觸發破竹、百連、如麻等連斬絕技。

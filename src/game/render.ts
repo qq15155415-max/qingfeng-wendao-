@@ -11,7 +11,8 @@ import {
   weaponRarity,
 } from './gearLook'
 import { CART_COLORS, CART_NAMES, MAPS, MOUNTS, REALM_NAMES, SECTS } from './data'
-import { ARTIFACTS } from './relics'
+import { ARTIFACT_ART, ARTIFACTS, HIDDEN_ART } from './relics'
+import { equippedTitle, TITLES } from './titles'
 import { clamp } from './formulas'
 import { npcMark, titleBadge } from './quests'
 import { glowSprite, lanternGlow, maybeFlash } from './sprites'
@@ -247,6 +248,7 @@ function drawBackdrop(g: GameEngine): void {
   const sw = clamp((g.viewW / ww) * image.width, 1, image.width - sx)
   const sh = clamp((g.viewH / wh) * image.height, 1, image.height - sy)
   ctx.imageSmoothingEnabled = true
+  ctx.imageSmoothingQuality = 'high'
   ctx.drawImage(image, sx, sy, sw, sh, g.camX, g.camY, g.viewW, g.viewH)
   const map = g.viewMapId()
   if (g.dungeon?.id === 'combo') ctx.fillStyle = 'rgba(255, 168, 64, 0.08)'
@@ -350,18 +352,24 @@ export function drawWorld(g: GameEngine): void {
       ctx.save()
       ctx.translate(p.x, p.y - 16)
       ctx.rotate(Math.atan2(p.vy, p.vx))
-      ctx.fillStyle = p.color
+      ctx.strokeStyle = 'rgba(255, 246, 210, 0.92)'
+      ctx.lineWidth = 2.2
       ctx.beginPath()
-      ctx.moveTo(14, 0)
-      ctx.lineTo(-10, -3)
-      ctx.lineTo(-6, 0)
-      ctx.lineTo(-10, 3)
+      ctx.moveTo(18, 0)
+      ctx.lineTo(-16, 0)
+      ctx.stroke()
+      ctx.fillStyle = '#fff6d8'
+      ctx.beginPath()
+      ctx.moveTo(20, 0)
+      ctx.lineTo(8, -3.2)
+      ctx.lineTo(8, 3.2)
       ctx.closePath()
       ctx.fill()
-      ctx.strokeStyle = 'rgba(255,255,230,0.7)'
+      ctx.strokeStyle = p.color
+      ctx.lineWidth = 1.2
       ctx.beginPath()
-      ctx.moveTo(-10, 0)
-      ctx.lineTo(-20, 0)
+      ctx.moveTo(-4, 0)
+      ctx.lineTo(-22, 0)
       ctx.stroke()
       ctx.restore()
     } else if (p.bow) {
@@ -396,6 +404,15 @@ export function drawWorld(g: GameEngine): void {
       ctx.fill()
       ctx.restore()
     }
+    ctx.restore()
+  }
+
+  if (g.hiddenFlash > 0 && g.save.hiddenId) {
+    const flash = img(HIDDEN_ART[g.save.hiddenId])
+    const a = clamp(g.hiddenFlash / 0.28, 0, 1)
+    ctx.save()
+    ctx.globalAlpha = a
+    ctx.drawImage(flash, g.px - 22, g.py - 78, 44, 44)
     ctx.restore()
   }
 
@@ -557,23 +574,133 @@ function drawOrbitArtifact(ctx: CanvasRenderingContext2D, x: number, y: number, 
   if (!id || !g.save.artifacts?.[id]?.awakened) return
   const def = ARTIFACTS[id]
   const star = g.save.artifacts[id]?.star ?? 1
-  const ang = g.time * 1.7
-  const ox = x + Math.cos(ang) * (34 + star * 2)
-  const oy = y - 46 + Math.sin(ang) * 12
+  const ang = g.time * 1.55
+  const bob = Math.sin(g.time * 3.2) * 4
+  const ox = x + Math.cos(ang) * (38 + star * 2)
+  const oy = y - 52 + Math.sin(ang) * 11 + bob
+  const sprite = img(ARTIFACT_ART[id])
+  const size = 34 + star * 2
   ctx.save()
   ctx.globalCompositeOperation = 'lighter'
-  ctx.globalAlpha = 0.85
-  ctx.fillStyle = def.color
+  ctx.globalAlpha = 0.28 + Math.sin(g.time * 5) * 0.06
+  ctx.drawImage(glowSprite('#ffe7a8', 28), ox - 28, oy - 28, 56, 56)
+  ctx.restore()
+  ctx.save()
+  ctx.imageSmoothingEnabled = true
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(sprite, ox - size / 2, oy - size / 2, size, size)
+  ctx.restore()
+  ctx.save()
+  ctx.globalCompositeOperation = 'lighter'
+  for (let i = 0; i < 5; i++) {
+    const p = g.time * 2.4 + i * 1.3
+    const px = ox + Math.cos(p) * (10 + i)
+    const py = oy + Math.sin(p * 1.2) * 8 - ((g.time * 18 + i * 7) % 16)
+    ctx.globalAlpha = 0.35 + (i % 2) * 0.15
+    ctx.fillStyle = i % 2 ? '#ffe7a8' : def.color
+    ctx.beginPath()
+    ctx.arc(px, py, 1.4, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  ctx.restore()
+}
+
+function drawTitlePlaque(ctx: CanvasRenderingContext2D, x: number, y: number, g: GameEngine): void {
+  const id = equippedTitle(g.save)
+  const def = TITLES[id]
+  const pulse = 0.86 + Math.sin(g.time * 3.4) * 0.08
+  ctx.save()
+  ctx.font = '700 11px "Noto Serif TC", serif'
+  ctx.textAlign = 'center'
+  const label = def.plaque
+  const textW = ctx.measureText(label).width
+  const w = Math.max(78, textW + 28)
+  const h = 18
+  const left = x - w / 2
+  const top = y - 16
+  const wing = def.style === 'jade' ? 14 : def.style === 'imperial' ? 26 : 20
+  ctx.globalAlpha = pulse
+  const fill =
+    def.style === 'flame'
+      ? '#6a180c'
+      : def.style === 'cyan'
+        ? '#0d3a38'
+        : def.style === 'dragon'
+          ? '#4a3208'
+          : def.style === 'wing'
+            ? '#3a1858'
+            : def.style === 'imperial'
+              ? '#5a1408'
+              : '#12382c'
+  const edge =
+    def.style === 'flame'
+      ? '#ffb347'
+      : def.style === 'cyan'
+        ? '#7dffe0'
+        : def.style === 'dragon'
+          ? '#ffd36a'
+          : def.style === 'wing'
+            ? '#e0b0ff'
+            : def.style === 'imperial'
+              ? '#ffe08a'
+              : '#9be7c4'
+  ctx.fillStyle = fill
+  ctx.strokeStyle = edge
+  ctx.lineWidth = 1.6
   ctx.beginPath()
-  ctx.arc(ox, oy, 7 + star * 0.6, 0, Math.PI * 2)
+  ctx.moveTo(left, top + 3)
+  ctx.lineTo(left + 8, top)
+  ctx.lineTo(left + w - 8, top)
+  ctx.lineTo(left + w, top + 3)
+  ctx.lineTo(left + w, top + h - 3)
+  ctx.lineTo(left + w - 8, top + h)
+  ctx.lineTo(left + 8, top + h)
+  ctx.lineTo(left, top + h - 3)
+  ctx.closePath()
   ctx.fill()
-  ctx.strokeStyle = '#fff6d8'
-  ctx.lineWidth = 1.4
   ctx.stroke()
-  ctx.globalAlpha = 0.35
+  ctx.fillStyle = edge
   ctx.beginPath()
-  ctx.ellipse(x, y - 8, 38, 14, 0, 0, Math.PI * 2)
-  ctx.strokeStyle = def.color
+  ctx.moveTo(left, top + 4)
+  ctx.quadraticCurveTo(left - wing, top - 8, left - wing - 6, top + 2)
+  ctx.quadraticCurveTo(left - wing + 4, top + 8, left - 2, top + h - 3)
+  ctx.closePath()
+  ctx.fill()
+  ctx.beginPath()
+  ctx.moveTo(left + w, top + 4)
+  ctx.quadraticCurveTo(left + w + wing, top - 8, left + w + wing + 6, top + 2)
+  ctx.quadraticCurveTo(left + w + wing - 4, top + 8, left + w + 2, top + h - 3)
+  ctx.closePath()
+  ctx.fill()
+  ctx.strokeStyle = edge
+  if (def.style === 'flame' || def.style === 'imperial') {
+    ctx.globalCompositeOperation = 'lighter'
+    ctx.globalAlpha = 0.35
+    ctx.fillStyle = def.style === 'imperial' ? '#ffb347' : '#ff6a3a'
+    ctx.beginPath()
+    ctx.ellipse(x, top + h + 2, w * 0.28, 4, 0, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.globalCompositeOperation = 'source-over'
+    ctx.globalAlpha = pulse
+  }
+  ctx.fillStyle = edge
+  ctx.fillText(label, x, y - 2)
+  ctx.restore()
+}
+
+function drawJadeFootRing(ctx: CanvasRenderingContext2D, x: number, y: number, time: number): void {
+  ctx.save()
+  ctx.strokeStyle = '#7dffe0'
+  ctx.globalAlpha = 0.72 + Math.sin(time * 3.2) * 0.12
+  ctx.lineWidth = 2
+  ctx.beginPath()
+  ctx.ellipse(x, y + 2, 20, 8, 0, 0, Math.PI * 2)
+  ctx.stroke()
+  ctx.strokeStyle = '#ffe08a'
+  ctx.globalAlpha = 0.55
+  ctx.lineWidth = 1.2
+  ctx.beginPath()
+  ctx.ellipse(x, y + 2, 14, 5.4, 0, 0, Math.PI * 2)
   ctx.stroke()
   ctx.restore()
 }
@@ -597,7 +724,39 @@ function drawLevelPillar(ctx: CanvasRenderingContext2D, g: GameEngine): void {
   ctx.restore()
 }
 
+function drawCityLights(g: GameEngine): void {
+  if (g.dungeon || g.viewMapId() !== 'bamboo') return
+  const ctx = g.ctx
+  const spots = [
+    [210, 250],
+    [430, 250],
+    [1180, 210],
+    [1420, 250],
+    [1680, 210],
+    [1680, 430],
+    [250, 860],
+    [620, 980],
+    [1560, 820],
+    [708, 410],
+    [1188, 410],
+    [708, 786],
+    [1188, 786],
+  ]
+  spots.forEach((s, i) => {
+    const x = s[0]!
+    const y = s[1]!
+    if (!inView(g, x, y, 80)) return
+    ctx.save()
+    ctx.globalCompositeOperation = 'lighter'
+    const pulse = 0.28 + Math.sin(g.time * 4.4 + i) * 0.08
+    ctx.globalAlpha = pulse
+    ctx.drawImage(glowSprite(i >= 9 ? '#ffb347' : '#ff6a3a', 42), x - 42, y - 42, 84, 84)
+    ctx.restore()
+  })
+}
+
 function drawBraziers(g: GameEngine): void {
+  drawCityLights(g)
   if (!g.dungeon && g.viewMapId() !== 'frost' && g.viewMapId() !== 'altar') return
   const ctx = g.ctx
   const colors =
@@ -1017,7 +1176,7 @@ function drawEnemy(ctx: CanvasRenderingContext2D, e: Enemy, time: number): void 
   const dir = e.faceRight ? 1 : -1
   const flinch = (e.flinch ?? 0) > 0 ? (e.flinch ?? 0) * 16 : 0
   const fx = e.x + dir * lunge - dir * flinch
-  shadow(ctx, e.x, e.y, e.boss ? 32 : 16, e.boss ? 11 : 6)
+  shadow(ctx, e.x, e.y, e.boss ? 34 : 18, e.boss ? 12 : 7)
   if (e.boss && e.alive) auraRing(ctx, e.x, e.y, beast ? 50 : 40, e.aura ?? '#ffb347', time)
   if (beast) {
     drawMountBody(ctx, maybeFlash(image, enemyArt(e), e.hitFlash > 0), fx, e.y + collapse, h, shouldFlip(enemyFacesLeft(e), e.faceRight), e.sprite === 'dragon' ? 4 : e.sprite === 'phoenix' ? 3 : 2, time * 10 + e.id, moving ? 1 : 0.25, e.hitFlash > 0)
@@ -1050,7 +1209,7 @@ function drawEnemy(ctx: CanvasRenderingContext2D, e: Enemy, time: number): void 
 
 function drawNpc(ctx: CanvasRenderingContext2D, npc: NpcActor, g: GameEngine): void {
   const image = img(HERO_ART[npc.sect]!)
-  shadow(ctx, npc.x, npc.y, 15, 6)
+  shadow(ctx, npc.x, npc.y, 17, 7)
   drawBiped(ctx, image, npc.x, npc.y, NPC_H, {
     phase: g.time * 2.4 + npc.x * 0.01,
     moveBlend: 0.08,
@@ -1284,7 +1443,8 @@ function drawHero(
   const phase = ghost ? g.time * 8 : g.stridePhase
   const blend = ghost ? 0.7 : g.moveBlend
 
-  shadow(ctx, hx, y, mounted ? 34 : 16, mounted ? 11 : 6, z + hover + (mounted ? mountHover(g.save.mountTier, g.time) : 0))
+  shadow(ctx, hx, y, mounted ? 36 : 18, mounted ? 12 : 7, z + hover + (mounted ? mountHover(g.save.mountTier, g.time) : 0))
+  if (!ghost) drawJadeFootRing(ctx, hx, y, g.time)
   if (!ghost) drawHeroRibbons(ctx, g)
   if (!ghost && mounted) {
     auraRing(ctx, x, y, 32 + Math.sin(g.time * 8) * 2, g.save.mountTier >= 2 ? '#7dcea0' : '#f0d9a0', g.time)
@@ -1431,6 +1591,7 @@ function drawHero(
 
   if (!ghost) {
     const top = mounted ? yy - 148 : yy - 102 - hover
+    drawTitlePlaque(ctx, x, top - 16, g)
     nameplate(ctx, x, top, g.save.name, sect.accent, titleBadge(g.save))
     ctx.fillStyle = '#5a3a16'
     ctx.font = '600 10px "Noto Sans TC", sans-serif'

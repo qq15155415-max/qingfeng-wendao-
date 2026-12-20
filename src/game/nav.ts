@@ -33,30 +33,41 @@ function scaleRects(rects: Rect[], dungeon: boolean, imgW = MAP_IMG_W, imgH = MA
   return rects.map((r) => ({ x: r.x * sx, y: r.y * sy, w: r.w * sx, h: r.h * sy }))
 }
 
-/** Image-space (1280×720) blockers. Stair treads stay open; water, rails, and props do not. */
+/** Image-space (1920×1080) blockers for map_city_hd. Bridge deck, stair treads, and plaza stay open. */
 function cityObstaclesImg(): Rect[] {
   return [
-    // Top lotus canal, split around the arched bridge deck and its stairs.
-    { x: 392, y: 78, w: 148, h: 128 },
-    { x: 768, y: 18, w: 248, h: 168 },
-    { x: 400, y: 198, w: 132, h: 28 },
-    { x: 776, y: 178, w: 228, h: 28 },
-    // Bridge balustrades — thin rails that never cover the walkable treads.
-    { x: 528, y: 28, w: 18, h: 168 },
-    { x: 754, y: 22, w: 18, h: 176 },
-    // Left / right / bottom canals.
-    { x: 0, y: 292, w: 148, h: 228 },
-    { x: 1136, y: 292, w: 144, h: 228 },
-    { x: 168, y: 598, w: 820, h: 122 },
-    { x: 196, y: 572, w: 760, h: 28 },
-    // Pavilion bodies only. Front stairs and landings stay walkable.
-    { x: 18, y: 8, w: 248, h: 118 },
-    { x: 1008, y: 8, w: 254, h: 118 },
-    // Corner lions / lantern plinths.
-    { x: 0, y: 508, w: 108, h: 132 },
-    { x: 1172, y: 508, w: 108, h: 132 },
-    { x: 0, y: 0, w: 18, h: 720 },
-    { x: 1262, y: 0, w: 18, h: 720 },
+    // Outer frame
+    { x: 0, y: 0, w: 1920, h: 18 },
+    { x: 0, y: 1062, w: 1920, h: 18 },
+    { x: 0, y: 0, w: 18, h: 1080 },
+    { x: 1902, y: 0, w: 18, h: 1080 },
+    // Top-left hall and rock garden; front stairs stay walkable.
+    { x: 20, y: 18, w: 430, h: 210 },
+    { x: 20, y: 220, w: 250, h: 70 },
+    // Top-center / top-right halls. Stair flights remain open.
+    { x: 1088, y: 18, w: 430, h: 168 },
+    { x: 1548, y: 18, w: 352, h: 150 },
+    { x: 1188, y: 186, w: 250, h: 70 },
+    // Left canal and willow bank. Bridge deck is a gap between rails.
+    { x: 18, y: 300, w: 250, h: 430 },
+    { x: 250, y: 430, w: 70, h: 250 },
+    { x: 300, y: 500, w: 28, h: 150 },
+    { x: 500, y: 500, w: 28, h: 150 },
+    // Right willow grove and hall.
+    { x: 1540, y: 300, w: 360, h: 250 },
+    { x: 1488, y: 560, w: 412, h: 150 },
+    // Bottom-left hall, canal, and stone bank.
+    { x: 18, y: 820, w: 360, h: 242 },
+    { x: 360, y: 900, w: 280, h: 162 },
+    { x: 430, y: 980, w: 420, h: 82 },
+    // Bottom-right hall; stair treads stay open.
+    { x: 1480, y: 760, w: 420, h: 302 },
+    { x: 1320, y: 900, w: 170, h: 162 },
+    // Plaza braziers — small plinths, walk around them.
+    { x: 688, y: 392, w: 36, h: 36 },
+    { x: 1168, y: 392, w: 36, h: 36 },
+    { x: 688, y: 768, w: 36, h: 36 },
+    { x: 1168, y: 768, w: 36, h: 36 },
   ]
 }
 
@@ -165,13 +176,9 @@ function groveObstaclesImg(): Rect[] {
 
 export function occlusionProps(mapId: MapId, dungeon: boolean): OcclusionProp[] {
   if (dungeon) return []
-  const s = 3200 / 2240
+  const s = 1920 / 2240
   if (mapId === 'bamboo') {
-    return [
-      { kind: 'archway', x: 980 * s, y: 700 * s, scale: 0.46 },
-      { kind: 'pavilion', x: 1380 * s, y: 620 * s, scale: 0.44 },
-      { kind: 'archway', x: 1120 * s, y: 430 * s, scale: 0.4 },
-    ]
+    return []
   }
   if (mapId === 'peach') return [{ kind: 'pavilion', x: 420 * s, y: 280 * s, scale: 0.42 }]
   if (mapId === 'valley') return [{ kind: 'pavilion', x: 380 * s, y: 260 * s, scale: 0.4 }]
@@ -216,7 +223,7 @@ export function obstaclesFor(mapId: MapId, dungeon: boolean): Rect[] {
   if (mapId === 'grove') {
     return [...scaleRects(groveObstaclesImg(), dungeon), ...propObstacles(occlusionProps(mapId, dungeon))]
   }
-  return [...scaleRects(cityObstaclesImg(), dungeon), ...propObstacles(occlusionProps(mapId, dungeon))]
+  return [...scaleRects(cityObstaclesImg(), dungeon, 1920, 1080), ...propObstacles(occlusionProps(mapId, dungeon))]
 }
 
 function hits(rects: Rect[], x: number, y: number, pad = 10, dungeon = false): boolean {

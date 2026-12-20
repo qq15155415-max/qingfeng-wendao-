@@ -1,4 +1,5 @@
 import { MAP_LINKS, MAP_ORDER, MAPS } from './data'
+import { titlePlaque } from './titles'
 import { layoutOf } from './world'
 import type { DialogueState, MapId, NpcActor, NpcDef, PersistState, QuestHud, QuestKind } from './types'
 
@@ -495,11 +496,7 @@ export function grantQuestRewards(save: PersistState, def: MainQuestDef): void {
 }
 
 export function titleBadge(save: PersistState): string {
-  if ((save.mainQuest ?? 1) > MAIN_QUEST_END || save.level >= 15 || save.realm === 'dazongshi' || save.realm === 'zongshi') {
-    return '【無雙戰神】'
-  }
-  if ((save.mainQuest ?? 1) >= 6 || save.level >= 5 || save.realm === 'xiantian') return '【青鋒劍客】'
-  return '【初入江湖】'
+  return titlePlaque(save)
 }
 
 export type AutoQuestPhase =
