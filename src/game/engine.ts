@@ -1747,19 +1747,10 @@ export class GameEngine {
           color: this.viewMapId() === 'desert' ? 'rgba(214,176,104,0.7)' : 'rgba(90,70,48,0.45)',
         })
       }
-      if (this.save.mounted && this.save.mountTier >= 2) {
-        this.mountTrails.push({
-          x: this.px - mx * 18,
-          y: this.py + 6,
-          life: 0.46,
-          color: '#7dcea0',
-          size: this.save.mountTier >= 3 ? 11 : 9,
-        })
-      }
     } else if (!this.save.mounted) {
       this.footDustAcc = 0.28
     }
-    if (this.save.mounted && this.save.mountTier < 2) {
+    if (this.save.mounted) {
       if (wantMove) this.spawnHoofGallop(mx, my)
       else this.spawnHoofIdle(dt)
     }

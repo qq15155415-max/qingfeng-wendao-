@@ -33,8 +33,6 @@ const PROP_ART: Record<WorldProp['kind'], AssetPath> = {
 }
 
 const ATTACK_FOOT_X = [84, 46, 73, 72]
-const GALLOP_FOOT_X = [194, 201, 187, 129]
-const RIDER_IDLE_FOOT_X = 167
 const MOUNTED_H = 140
 const WALK12_ANCHOR = 77
 const BACK12_ANCHOR = 91
@@ -50,6 +48,26 @@ export function mountArt(tier: number): AssetPath {
   if (tier >= 3) return 'mounts/mount_phoenix.webp'
   if (tier >= 2) return 'mounts/mount_wolf.webp'
   return 'mounts/mount_horse.webp'
+}
+
+const MOUNT_SHEETS: AssetPath[] = [
+  'sprites/hero_qinglian_mounted_horse_12f.webp',
+  'sprites/hero_qinglian_mounted_white_horse_12f.webp',
+  'sprites/hero_qinglian_mounted_wolf_12f.webp',
+  'sprites/hero_qinglian_mounted_qilin_12f.webp',
+  'sprites/hero_qinglian_mounted_dragon_12f.webp',
+]
+
+export function mountSheet(tier: number): AssetPath {
+  return MOUNT_SHEETS[Math.max(0, Math.min(4, tier))]!
+}
+
+function mountFoot(_tier: number): number {
+  return 180
+}
+
+function mountHover(tier: number, time: number): number {
+  return tier >= 4 ? 10 + Math.sin(time * 3.1) * 2.2 : 0
 }
 
 export function mountFacesLeft(tier: number): boolean {
@@ -925,13 +943,14 @@ function drawJianghu(ctx: CanvasRenderingContext2D, p: JianghuActor, time: numbe
   if (mounted) {
     auraRing(ctx, p.x, p.y, 28, '#f0d9a0', time)
     const flip = !p.faceRight
-    if (p.sect === 'qinglian' && p.mountTier < 2) {
+    if (p.sect === 'qinglian') {
       const moving = Math.hypot(p.destX - p.x, p.destY - p.y) > 8
+      const lift = mountHover(p.mountTier, time)
       if (moving) {
         const gallop = time * 12.5 + p.id
-        drawSheet12Blend(ctx, img('sprites/hero_qinglian_mounted_horse_12f.webp'), gallop, p.x, p.y, MOUNTED_H, flip, false, 1, GALLOP12_ANCHOR)
+        drawSheet12Blend(ctx, img(mountSheet(p.mountTier)), gallop, p.x, p.y - lift, MOUNTED_H, flip, false, 1, GALLOP12_ANCHOR, 0, 0.65, mountFoot(p.mountTier))
       } else {
-        drawSheetFrame(ctx, img('anim/hero_qinglian_mounted_horse_idle.webp'), 0, p.x, p.y, MOUNTED_H, flip, false, 1, RIDER_IDLE_FOOT_X, 249)
+        drawSheet12Blend(ctx, img(mountSheet(p.mountTier)), 0, p.x, p.y - lift, MOUNTED_H, flip, false, 1, GALLOP12_ANCHOR, 0, 0, mountFoot(p.mountTier))
       }
     } else {
       const mart = img(mountArt(p.mountTier))
@@ -1129,7 +1148,7 @@ function drawHero(
   const phase = ghost ? g.time * 8 : g.stridePhase
   const blend = ghost ? 0.7 : g.moveBlend
 
-  shadow(ctx, hx, y, mounted ? 34 : 16, mounted ? 11 : 6, z + hover)
+  shadow(ctx, hx, y, mounted ? 34 : 16, mounted ? 11 : 6, z + hover + (mounted ? mountHover(g.save.mountTier, g.time) : 0))
   if (!ghost) drawHeroRibbons(ctx, g)
   if (!ghost && mounted) {
     auraRing(ctx, x, y, 32 + Math.sin(g.time * 8) * 2, g.save.mountTier >= 2 ? '#7dcea0' : '#f0d9a0', g.time)
@@ -1138,63 +1157,41 @@ function drawHero(
   if (!ghost && g.combo >= 200) auraRing(ctx, x, y, 44, '#ffb347', g.time)
 
   const speed = ghost ? 40 : g.moveSpeed
-  const sheetHorse = mounted && g.save.mountTier < 2
   const flip = !faceRight
   const rarity = armorRarity(g.save)
+  const rideLift = mounted ? mountHover(g.save.mountTier, g.time) : 0
   let sword: { hilt: { x: number; y: number }; tip: { x: number; y: number } } | null = null
 
   if (mounted) {
-    if (sheetHorse && g.save.sect === 'qinglian') {
-      const horseArt = tintedSprite(img('sprites/hero_qinglian_mounted_horse_12f.webp'), 'horse12', rarity, 'rider')
-      const idleArt = tintedSprite(img('anim/hero_qinglian_mounted_horse_idle.webp'), 'horseIdle', rarity, 'rider')
-      if (speed > 5) {
-        const frame = Math.floor(((g.gallopAnim % 12) + 12) % 12)
-        drawSheet12Blend(
-          ctx,
-          horseArt,
-          g.gallopAnim,
-          hx,
-          yy - hover,
-          MOUNTED_H,
-          flip,
-          g.hitFlash > 0 && !ghost,
-          1,
-          GALLOP12_ANCHOR,
-        )
-        const pose = HORSE_SWORD[frame]!
-        sword = {
-          hilt: sheetPoint(pose[0], pose[1], hx, yy - hover, MOUNTED_H, 192, GALLOP12_ANCHOR, 180, flip),
-          tip: sheetPoint(pose[2], pose[3], hx, yy - hover, MOUNTED_H, 192, GALLOP12_ANCHOR, 180, flip),
-        }
-      } else {
-        drawSheetFrame(
-          ctx,
-          idleArt,
-          0,
-          hx,
-          yy - hover,
-          MOUNTED_H,
-          flip,
-          g.hitFlash > 0 && !ghost,
-          1,
-          RIDER_IDLE_FOOT_X,
-          249,
-        )
-        sword = {
-          hilt: sheetPoint(150, 78, hx, yy - hover, MOUNTED_H, 256, RIDER_IDLE_FOOT_X, 249, flip),
-          tip: sheetPoint(118, 150, hx, yy - hover, MOUNTED_H, 256, RIDER_IDLE_FOOT_X, 249, flip),
-        }
+    if (g.save.sect === 'qinglian') {
+      const sheetPath = mountSheet(g.save.mountTier)
+      const horseArt = tintedSprite(img(sheetPath), `mount-${g.save.mountTier}`, rarity, 'rider')
+      const frame = Math.floor(((g.gallopAnim % 12) + 12) % 12)
+      const foot = mountFoot(g.save.mountTier)
+      drawSheet12Blend(
+        ctx,
+        horseArt,
+        speed > 5 ? g.gallopAnim : 0,
+        hx,
+        yy - hover - rideLift,
+        MOUNTED_H,
+        flip,
+        g.hitFlash > 0 && !ghost,
+        1,
+        GALLOP12_ANCHOR,
+        0,
+        speed > 5 ? 0.65 : 0,
+        foot,
+      )
+      const pose = HORSE_SWORD[speed > 5 ? frame : 0]!
+      sword = {
+        hilt: sheetPoint(pose[0], pose[1], hx, yy - hover - rideLift, MOUNTED_H, 192, GALLOP12_ANCHOR, foot, flip),
+        tip: sheetPoint(pose[2], pose[3], hx, yy - hover - rideLift, MOUNTED_H, 192, GALLOP12_ANCHOR, foot, flip),
       }
     } else {
       const mart = img(mountArt(g.save.mountTier))
       const mflip = shouldFlip(mountFacesLeft(g.save.mountTier), faceRight)
-      if (sheetHorse) {
-        const gallop = img('anim/mount_horse_gallop_sheet.webp')
-        const frame = speed > 5 ? Math.floor(g.time * 9.5) % 4 : 0
-        drawSheetFrame(ctx, gallop, frame, hx, yy, 132, flip, g.hitFlash > 0 && !ghost, 1, GALLOP_FOOT_X[frame])
-      } else {
-        drawMountBody(ctx, mart, hx, yy, MOUNT_H, mflip, g.save.mountTier, phase, Math.max(0.2, blend), g.hitFlash > 0 && !ghost)
-      }
+      drawMountBody(ctx, mart, hx, yy, MOUNT_H, mflip, g.save.mountTier, phase, Math.max(0.2, blend), g.hitFlash > 0 && !ghost)
       const back = faceRight ? -10 : 10
       const rider = tintedSprite(img(HERO_ART[g.save.sect]!), `rider-${g.save.sect}`, rarity)
       drawSeatedRider(ctx, rider, hx + back, yy - 56 - hover, 62, flip, g.hitFlash > 0)
@@ -1325,7 +1322,16 @@ function drawHero(
   }
 }
 
+function hoofPalette(tier: number): { core: string; mid: string; edge: string; spark: string; sparkHot: string } {
+  if (tier >= 4) return { core: 'rgba(186, 246, 255, 0.9)', mid: 'rgba(64, 196, 230, 0.7)', edge: 'rgba(255, 220, 120, 0.15)', spark: '#e8fbff', sparkHot: '#ffe7a0' }
+  if (tier >= 3) return { core: 'rgba(255, 214, 120, 0.92)', mid: 'rgba(232, 72, 28, 0.72)', edge: 'rgba(120, 20, 8, 0.08)', spark: '#fff1c2', sparkHot: '#ffb347' }
+  if (tier >= 2) return { core: 'rgba(196, 230, 255, 0.88)', mid: 'rgba(110, 168, 220, 0.62)', edge: 'rgba(40, 70, 110, 0.08)', spark: '#f4fbff', sparkHot: '#9fd4ff' }
+  if (tier >= 1) return { core: 'rgba(236, 248, 255, 0.92)', mid: 'rgba(176, 214, 236, 0.62)', edge: 'rgba(120, 160, 190, 0.08)', spark: '#ffffff', sparkHot: '#d7f1ff' }
+  return { core: 'rgba(255, 214, 120, 0.9)', mid: 'rgba(220, 64, 28, 0.62)', edge: 'rgba(120, 20, 8, 0.08)', spark: '#fff6d2', sparkHot: '#ffd27a' }
+}
+
 function drawHoofFire(ctx: CanvasRenderingContext2D, g: GameEngine): void {
+  const pal = hoofPalette(g.save.mountTier)
   for (const h of g.hoofFx) {
     const fade = clamp(h.life / h.max, 0, 1)
     ctx.save()
@@ -1333,9 +1339,9 @@ function drawHoofFire(ctx: CanvasRenderingContext2D, g: GameEngine): void {
     if (h.kind === 'scorch' || h.kind === 'shimmer') {
       const glow = ctx.createRadialGradient(h.x, h.y, 0, h.x, h.y, h.size * (h.kind === 'shimmer' ? 1.1 : 1.6))
       const alpha = h.kind === 'shimmer' ? fade * 0.28 : fade * 0.78
-      glow.addColorStop(0, `rgba(255, 196, 92, ${alpha})`)
-      glow.addColorStop(0.45, `rgba(220, 64, 28, ${alpha * 0.55})`)
-      glow.addColorStop(1, 'rgba(120, 20, 8, 0)')
+      glow.addColorStop(0, pal.core.replace(/[\d.]+\)$/, `${alpha})`))
+      glow.addColorStop(0.45, pal.mid.replace(/[\d.]+\)$/, `${alpha * 0.55})`))
+      glow.addColorStop(1, pal.edge)
       ctx.fillStyle = glow
       ctx.beginPath()
       ctx.ellipse(h.x, h.y, h.size * (0.7 + (1 - fade) * 0.5), h.size * 0.38, 0, 0, Math.PI * 2)
@@ -1346,9 +1352,9 @@ function drawHoofFire(ctx: CanvasRenderingContext2D, g: GameEngine): void {
       ctx.rotate(ang)
       ctx.globalAlpha = fade * 0.86
       const flame = ctx.createLinearGradient(-h.size, 0, h.size * 1.4, 0)
-      flame.addColorStop(0, 'rgba(255, 214, 120, 0.15)')
-      flame.addColorStop(0.45, 'rgba(255, 168, 64, 0.85)')
-      flame.addColorStop(1, 'rgba(214, 48, 28, 0.05)')
+      flame.addColorStop(0, pal.edge)
+      flame.addColorStop(0.45, pal.core)
+      flame.addColorStop(1, pal.mid)
       ctx.fillStyle = flame
       ctx.beginPath()
       ctx.moveTo(-h.size * 0.2, 0)
@@ -1357,7 +1363,7 @@ function drawHoofFire(ctx: CanvasRenderingContext2D, g: GameEngine): void {
       ctx.fill()
     } else {
       ctx.globalAlpha = fade
-      ctx.fillStyle = fade > 0.55 ? '#fff6d2' : '#ffd27a'
+      ctx.fillStyle = fade > 0.55 ? pal.spark : pal.sparkHot
       ctx.beginPath()
       ctx.arc(h.x, h.y, h.size * (0.45 + fade * 0.55), 0, Math.PI * 2)
       ctx.fill()
