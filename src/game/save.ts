@@ -1,4 +1,4 @@
-import { CART_ORDER, MAP_ORDER, MERIDIAN_ORDER, SAVE_KEY, SECTS, WORLD_H, WORLD_W } from './data'
+import { BOWS, CART_ORDER, MAP_ORDER, MERIDIAN_ORDER, MOUNTS, SAVE_KEY, SECTS, WORLD_H, WORLD_W } from './data'
 import { emptyArtifacts, emptyHiddens } from './relics'
 import { emptyEquipment, makeStarterArmor, makeStarterWeapon } from './formulas'
 import { emptyGemBag, emptySockets, ensureGems } from './gems'
@@ -152,6 +152,8 @@ function migrate(data: PersistState): PersistState {
   if (data.bowTier == null) data.bowTier = 0
   if (data.bowBlessing == null) data.bowBlessing = 0
   if (data.bowStones == null) data.bowStones = 0
+  data.mountTier = Math.max(0, Math.min(MOUNTS.length - 1, data.mountTier ?? 0))
+  data.bowTier = Math.max(0, Math.min(BOWS.length - 1, data.bowTier ?? 0))
   if (!data.dungeonClears) data.dungeonClears = emptyClears()
   data.dungeonClears = { ...emptyClears(), ...data.dungeonClears }
   if (!data.escortQuality || !CART_ORDER.includes(data.escortQuality as CartQuality)) data.escortQuality = 'white'

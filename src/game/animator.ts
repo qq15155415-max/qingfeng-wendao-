@@ -229,8 +229,8 @@ export function drawMountBody(
   ctx.translate(x, y)
   if (flip) ctx.scale(-1, 1)
 
-  if (tier >= 4) {
-    // Azure dragon: 4-segment serpentine wave.
+  if (tier >= 5) {
+    // Azure dragon / sacred beast: 4-segment serpentine wave.
     const segs = 4
     for (let i = 0; i < segs; i++) {
       const sy = (image.height / segs) * i
@@ -238,8 +238,8 @@ export function drawMountBody(
       const wave = Math.sin(phase * 1.4 + i * 0.9) * (4 + blend * 5)
       blit(ctx, image, 0, sy, image.width, sh, -w / 2 + wave, -height + (height / segs) * i, w, height / segs)
     }
-  } else if (tier >= 3) {
-    // Phoenix: left wing, body, right wing flap.
+  } else if (tier >= 4) {
+    // Qilin / phoenix: left wing, body, right wing flap.
     const flap = Math.sin(phase * 1.8) * (8 + blend * 10)
     const third = image.width / 3
     blit(ctx, image, 0, 0, third, image.height, -w / 2, -height - flap, w / 3, height)
