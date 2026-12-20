@@ -1,6 +1,6 @@
-import { MAPS } from './data'
+import { MAP_ORDER, MAPS } from './data'
 import { layoutOf } from './world'
-import type { DialogueState, MapId, NpcActor, PersistState, QuestHud, QuestKind } from './types'
+import type { DialogueState, MapId, NpcActor, NpcDef, PersistState, QuestHud, QuestKind } from './types'
 
 export interface MainQuestDef {
   step: number
@@ -199,7 +199,7 @@ export function maxEnhance(save: PersistState): number {
   return Math.max(
     0,
     ...Object.values(save.equipment).map((it) => it?.enhance ?? 0),
-    ...save.inventory.map((it) => it.enhance),
+    ...save.inventory.filter((it) => it.kind !== 'skillbook').map((it) => it.enhance),
   )
 }
 
@@ -368,6 +368,7 @@ export function dialogueFor(save: PersistState, npc: NpcActor): DialogueState {
     canAccept,
     canTurnIn,
     canEnhanceHint: npc.role === 'smith',
+    canShopSkills: npc.role === 'lore' || npc.role === 'daily',
   }
 }
 
@@ -400,60 +401,236 @@ export function titleBadge(save: PersistState): string {
   return '【初入江湖】'
 }
 
-export function autoPathTarget(save: PersistState): { mapId: MapId; x: number; y: number; label: string } | null {
+export type AutoQuestPhase =
+  | 'accept'
+  | 'kill'
+  | 'boss'
+  | 'enhance'
+  | 'upgrade'
+  | 'turnin'
+  | 'daily-hunt'
+  | 'daily-turnin'
+  | 'daily-accept'
+
+export interface AutoQuestPlan {
+  phase: AutoQuestPhase
+  mapId: MapId
+  x: number
+  y: number
+  label: string
+  status: string
+  npcKey?: string
+  campId?: string
+  mobName?: string
+}
+
+export function nextMapHop(from: MapId, to: MapId): MapId {
+  const a = MAP_ORDER.indexOf(from)
+  const b = MAP_ORDER.indexOf(to)
+  if (a < 0 || b < 0 || a === b) return from
+  return MAP_ORDER[a + Math.sign(b - a)]!
+}
+
+export function npcMatchesKey(npc: { id: string; role: NpcActor['role'] }, key: string): boolean {
+  if (npc.id === key) return true
+  if (key === 'chief' && npc.role === 'chief') return true
+  if (key === 'smith' && npc.role === 'smith') return true
+  if (key === 'tamer' && npc.role === 'mount') return true
+  if (key === 'lore' && (npc.role === 'lore' || npc.role === 'daily')) return true
+  if (key === 'daily' && (npc.role === 'daily' || npc.role === 'lore' || npc.role === 'chief')) return true
+  return false
+}
+
+export function requiredTurnInMap(def: MainQuestDef): MapId | null {
+  if (def.turnIn.startsWith('desert')) return 'desert'
+  if (def.turnIn.startsWith('frost')) return 'frost'
+  if (def.turnIn.startsWith('altar')) return 'altar'
+  if (def.turnIn === 'chief' || def.turnIn === 'smith' || def.turnIn === 'tamer') return 'bamboo'
+  return def.mapId
+}
+
+export function findNpcOnMap(mapId: MapId, key: string): NpcDef | undefined {
+  return layoutOf(mapId).npcs.find((n) => npcMatchesKey(n, key) || n.id === key)
+}
+
+export function resolveNpcTarget(
+  save: PersistState,
+  key: string,
+  lockedMap?: MapId | null,
+): { mapId: MapId; npc: NpcDef } | null {
+  if (lockedMap) {
+    const npc = findNpcOnMap(lockedMap, key)
+    return npc ? { mapId: lockedMap, npc } : null
+  }
+  const here = findNpcOnMap(save.mapId, key)
+  if (here) return { mapId: save.mapId, npc: here }
+  for (const mapId of MAP_ORDER) {
+    const npc = findNpcOnMap(mapId, key)
+    if (npc) return { mapId, npc }
+  }
+  return null
+}
+
+function giverKey(def: MainQuestDef): string {
+  return def.giver
+}
+
+function campOnMap(mapId: MapId, campId?: string) {
+  const layout = layoutOf(mapId)
+  return (campId ? layout.camps.find((c) => c.id === campId) : null) ?? layout.camps[0] ?? null
+}
+
+export function autoQuestPlan(save: PersistState): AutoQuestPlan | null {
   const step = save.mainQuest ?? 1
   if (step > 10) {
-    const layout = layoutOf(save.mapId)
-    const camp = layout.camps[0]
+    const kills = save.dailyKills ?? 0
+    if (save.dailyDone) {
+      const npc = resolveNpcTarget(save, 'daily')
+      if (!npc) return null
+      return {
+        phase: 'daily-accept',
+        mapId: npc.mapId,
+        x: npc.npc.x,
+        y: npc.npc.y,
+        label: npc.npc.name,
+        npcKey: 'daily',
+        status: `自動任務中：前往${npc.npc.name}接取懸賞`,
+      }
+    }
+    if (kills >= DAILY_QUEST.need) {
+      const npc = resolveNpcTarget(save, 'daily')
+      if (!npc) return null
+      return {
+        phase: 'daily-turnin',
+        mapId: npc.mapId,
+        x: npc.npc.x,
+        y: npc.npc.y,
+        label: npc.npc.name,
+        npcKey: 'daily',
+        status: '自動任務中：返回交付任務',
+      }
+    }
+    const camp = campOnMap(save.mapId)
     if (!camp) return null
-    return { mapId: save.mapId, x: camp.x, y: camp.y, label: camp.name }
+    return {
+      phase: 'daily-hunt',
+      mapId: save.mapId,
+      x: camp.x,
+      y: camp.y,
+      label: camp.name,
+      campId: camp.id,
+      status: `自動任務中：日常除魔 (${Math.min(DAILY_QUEST.need, kills)}/${DAILY_QUEST.need})`,
+    }
   }
+
   const def = currentMain(save)
   if (!def) return null
-  const layout = layoutOf(def.mapId)
-  if (!save.questAccepted || def.kind === 'talk') {
-    const npc = layoutOf(save.mapId === def.mapId ? save.mapId : def.mapId).npcs.find((n) =>
-      def.giver === 'chief' ? n.role === 'chief' : def.giver === 'smith' ? n.role === 'smith' : def.giver === 'tamer' ? n.role === 'mount' : n.role === 'lore' || n.role === 'daily',
-    )
-    const home = layoutOf(def.mapId)
-    const giver = home.npcs.find((n) =>
-      def.giver === 'chief' ? n.role === 'chief' : def.giver === 'smith' ? n.role === 'smith' : def.giver === 'tamer' ? n.role === 'mount' : n.role === 'lore' || n.role === 'daily',
-    )
-    const target = save.mapId === def.mapId ? npc ?? giver : giver
-    if (!target) return { mapId: def.mapId, x: home.spawnX, y: home.spawnY, label: def.title }
-    return { mapId: def.mapId, x: target.x, y: target.y, label: target.name }
+
+  if (!save.questAccepted) {
+    const locked = def.giver === 'chief' || def.giver === 'smith' || def.giver === 'tamer' || def.giver === 'lore' ? null : def.mapId
+    const npc = resolveNpcTarget(save, giverKey(def), locked)
+    if (!npc) return null
+    return {
+      phase: 'accept',
+      mapId: npc.mapId,
+      x: npc.npc.x,
+      y: npc.npc.y,
+      label: npc.npc.name,
+      npcKey: def.giver,
+      status: `自動任務中：前往${npc.npc.name}接取任務`,
+    }
   }
-  if (isQuestDone(save, def)) {
-    const turnLayout = layoutOf(
-      def.turnIn.startsWith('desert')
-        ? 'desert'
-        : def.turnIn.startsWith('frost')
-          ? 'frost'
-          : def.turnIn.startsWith('altar')
-            ? 'altar'
-            : def.mapId === 'bamboo' || def.step === 8
-              ? save.mapId === 'bamboo'
-                ? 'bamboo'
-                : def.mapId
-              : def.mapId,
-    )
-    const npc = turnLayout.npcs.find((n) => n.id === def.turnIn || (def.turnIn === 'chief' && n.role === 'chief') || (def.turnIn === 'smith' && n.role === 'smith') || (def.turnIn === 'tamer' && n.role === 'mount'))
-    if (npc) return { mapId: turnLayout === layoutOf('bamboo') && def.turnIn === 'chief' ? 'bamboo' : npc.id.startsWith('desert') ? 'desert' : npc.id.startsWith('frost') ? 'frost' : npc.id.startsWith('altar') ? 'altar' : def.mapId, x: npc.x, y: npc.y, label: npc.name }
+
+  if (isQuestDone(save, def) || def.kind === 'talk') {
+    const locked = requiredTurnInMap(def)
+    const npc = resolveNpcTarget(save, def.turnIn, locked)
+    if (!npc) return null
+    return {
+      phase: 'turnin',
+      mapId: npc.mapId,
+      x: npc.npc.x,
+      y: npc.npc.y,
+      label: npc.npc.name,
+      npcKey: def.turnIn,
+      status: '自動任務中：返回交付任務',
+    }
   }
-  if (def.kind === 'kill' && def.campId) {
-    const camp = layout.camps.find((c) => c.id === def.campId)
-    if (camp) return { mapId: def.mapId, x: camp.x, y: camp.y, label: camp.name }
+
+  if (def.kind === 'kill') {
+    const camp = campOnMap(def.mapId, def.campId)
+    const progress = questProgress(save, def)
+    if (!camp) return null
+    return {
+      phase: 'kill',
+      mapId: def.mapId,
+      x: camp.x,
+      y: camp.y,
+      label: camp.name,
+      campId: camp.id,
+      mobName: def.mobName,
+      status: `自動任務中：擊殺${def.mobName ?? '妖邪'} (${progress}/${def.need})`,
+    }
   }
+
   if (def.kind === 'boss') {
-    return { mapId: def.mapId, x: layout.boss.x, y: layout.boss.y, label: layout.boss.name }
+    const layout = layoutOf(def.mapId)
+    const killed = (save.questKills ?? 0) >= 1
+    const needLoot = def.step === 6 && killed && !save.questLooted
+    return {
+      phase: 'boss',
+      mapId: def.mapId,
+      x: layout.boss.x,
+      y: layout.boss.y,
+      label: layout.boss.name,
+      status: needLoot
+        ? '自動任務中：拾取鎮守掉落'
+        : killed
+          ? '自動任務中：返回交付任務'
+          : `自動任務中：討伐${layout.boss.name}`,
+    }
   }
+
   if (def.kind === 'enhance') {
-    const smith = layoutOf('bamboo').npcs.find((n) => n.role === 'smith')
-    if (smith) return { mapId: 'bamboo', x: smith.x, y: smith.y, label: smith.name }
+    const npc = resolveNpcTarget(save, 'smith', 'bamboo')
+    if (!npc) return null
+    return {
+      phase: 'enhance',
+      mapId: npc.mapId,
+      x: npc.npc.x,
+      y: npc.npc.y,
+      label: npc.npc.name,
+      npcKey: 'smith',
+      status: '自動任務中：前往鐵山強化裝備',
+    }
   }
+
   if (def.kind === 'upgrade') {
-    const tamer = layoutOf(save.mapId).npcs.find((n) => n.role === 'mount') ?? layoutOf('bamboo').npcs.find((n) => n.role === 'mount')
-    if (tamer) return { mapId: save.mapId, x: tamer.x, y: tamer.y, label: tamer.name }
+    const npc = resolveNpcTarget(save, 'tamer')
+    if (!npc) return null
+    return {
+      phase: 'upgrade',
+      mapId: npc.mapId,
+      x: npc.npc.x,
+      y: npc.npc.y,
+      label: npc.npc.name,
+      npcKey: 'tamer',
+      status: '自動任務中：前往馴獸使者修行',
+    }
   }
-  return { mapId: def.mapId, x: layout.spawnX, y: layout.spawnY, label: def.title }
+
+  const layout = layoutOf(def.mapId)
+  return {
+    phase: 'accept',
+    mapId: def.mapId,
+    x: layout.spawnX,
+    y: layout.spawnY,
+    label: def.title,
+    status: `自動任務中：${def.title}`,
+  }
+}
+
+export function autoPathTarget(save: PersistState): { mapId: MapId; x: number; y: number; label: string } | null {
+  const plan = autoQuestPlan(save)
+  if (!plan) return null
+  return { mapId: plan.mapId, x: plan.x, y: plan.y, label: plan.label }
 }

@@ -311,14 +311,14 @@ export function drawWorld(g: GameEngine): void {
     ctx.restore()
   }
 
-  if (g.autoPathing) {
+  if (g.autoQuest || g.autoPathing) {
     ctx.save()
     ctx.font = '700 14px "Noto Sans TC", sans-serif'
     ctx.textAlign = 'center'
     ctx.fillStyle = '#ffe7a8'
     ctx.strokeStyle = 'rgba(0,0,0,0.7)'
     ctx.lineWidth = 4
-    const label = '自動尋路中...'
+    const label = g.autoQuest ? g.autoQuestStatus || '自動任務中' : '自動尋路中...'
     ctx.strokeText(label, g.px, g.py - 148)
     ctx.fillText(label, g.px, g.py - 148)
     ctx.restore()
@@ -525,8 +525,9 @@ function drawLoot(ctx: CanvasRenderingContext2D, d: LootDrop, time: number): voi
     orange: '#ffd36a',
     red: '#ffb347',
   }
-  const c = colors[d.rarity] ?? '#fff'
-  const tall = d.rarity === 'orange' || d.rarity === 'red' ? 150 : d.rarity === 'purple' ? 128 : 108
+  const book = d.kind === 'skillbook'
+  const c = book ? '#9be7c4' : (colors[d.rarity] ?? '#fff')
+  const tall = book ? 168 : d.rarity === 'orange' || d.rarity === 'red' ? 150 : d.rarity === 'purple' ? 128 : 108
   const yy = d.y - d.z
   ctx.save()
   ctx.globalCompositeOperation = 'lighter'
@@ -542,8 +543,8 @@ function drawLoot(ctx: CanvasRenderingContext2D, d: LootDrop, time: number): voi
   ctx.beginPath()
   ctx.ellipse(d.x, d.y, 10, 5, 0, 0, Math.PI * 2)
   ctx.fill()
-  ctx.fillStyle = '#fff8e8'
-  ctx.font = '700 12px "Noto Sans TC", sans-serif'
+  ctx.fillStyle = book ? '#ffe7a8' : '#fff8e8'
+  ctx.font = `${book ? 800 : 700} 12px "Noto Sans TC", sans-serif`
   ctx.textAlign = 'center'
   ctx.strokeStyle = 'rgba(0,0,0,0.7)'
   ctx.lineWidth = 3

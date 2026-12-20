@@ -1,5 +1,6 @@
 import { MAP_ORDER, SAVE_KEY, SECTS } from './data'
 import { emptyEquipment, makeStarterArmor, makeStarterWeapon } from './formulas'
+import { defaultHotbar, defaultLearnedSkills, ensureSkillSave } from './skills'
 import { layoutOf } from './world'
 import type { PersistState, SectId } from './types'
 
@@ -53,6 +54,9 @@ export function createNewSave(name: string, sect: SectId): PersistState {
     dailyKills: 0,
     dailyDone: false,
     talkedNpcs: [],
+    learnedSkills: defaultLearnedSkills(),
+    skillMastery: {},
+    hotbarSkills: defaultHotbar(),
   }
 }
 
@@ -84,6 +88,17 @@ function migrate(data: PersistState): PersistState {
   if (data.dailyDone == null) data.dailyDone = false
   if (!data.talkedNpcs) data.talkedNpcs = []
   if (data.questAccepted == null) data.questAccepted = false
+  const hadSkills = !!data.learnedSkills
+  ensureSkillSave(data, !hadSkills)
+  if (!hadSkills) {
+    data.learnedSkills = {
+      ...defaultLearnedSkills(),
+      'flame-palm': 1,
+      'earth-slash': 1,
+      'vajra-shield': 1,
+    }
+    data.hotbarSkills = ['sect-starter', 'earth-slash', 'flame-palm', 'basic-strike']
+  }
   return data
 }
 

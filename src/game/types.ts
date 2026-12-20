@@ -4,7 +4,7 @@ export type SlotId = 'weapon' | 'armor' | 'helm' | 'bracer' | 'boots' | 'jade'
 export type RarityId = 'white' | 'green' | 'blue' | 'purple' | 'orange' | 'red'
 export type RealmId = 'houtian' | 'xiantian' | 'zongshi' | 'dazongshi'
 export type MeridianId = 'ren' | 'du' | 'chong' | 'dai'
-export type SkillShape = 'dash' | 'line' | 'nova' | 'cone' | 'blink' | 'rain'
+export type SkillShape = 'dash' | 'line' | 'nova' | 'cone' | 'blink' | 'rain' | 'strike' | 'shield'
 export type PanelId =
   | 'none'
   | 'bag'
@@ -13,6 +13,7 @@ export type PanelId =
   | 'mount'
   | 'qinggong'
   | 'map'
+  | 'martial'
   | 'system'
 export type CursorKind = 'default' | 'attack' | 'talk' | 'loot' | 'portal'
 export type NpcMark = '' | '!' | '?'
@@ -74,6 +75,8 @@ export interface Item {
   def: number
   hp: number
   crit: number
+  kind?: 'equip' | 'skillbook'
+  skillId?: string
 }
 
 export interface PersistState {
@@ -119,6 +122,9 @@ export interface PersistState {
   dailyKills?: number
   dailyDone?: boolean
   talkedNpcs?: string[]
+  learnedSkills?: Record<string, number>
+  skillMastery?: Record<string, number>
+  hotbarSkills?: [string | null, string | null, string | null, string | null]
 }
 
 export interface DerivedStats {
@@ -184,6 +190,7 @@ export interface DialogueState {
   canAccept: boolean
   canTurnIn: boolean
   canEnhanceHint: boolean
+  canShopSkills: boolean
 }
 
 export interface HudSnapshot {
@@ -222,6 +229,8 @@ export interface HudSnapshot {
   comboLabel: string
   autoBattle: boolean
   autoPathing: boolean
+  autoQuest: boolean
+  autoQuestStatus: string
   meditating: boolean
   muted: boolean
   mounted: boolean
@@ -235,9 +244,11 @@ export interface HudSnapshot {
   qinggongTier: number
   stamina: number
   maxStamina: number
-  skillCds: [number, number, number]
-  skillMax: [number, number, number]
-  skillNames: [string, string, string]
+  skillCds: [number, number, number, number]
+  skillMax: [number, number, number, number]
+  skillNames: [string, string, string, string]
+  hotbarSkills: [string | null, string | null, string | null, string | null]
+  learnedSkills: Record<string, number>
   inventory: Item[]
   equipment: Record<SlotId, Item | null>
   meridians: Record<MeridianId, number>
@@ -334,7 +345,7 @@ export interface LootDrop {
   vy: number
   vz: number
   settled: boolean
-  kind: 'item' | 'gold' | 'qi' | 'stone' | 'pill' | 'potion' | 'mpPotion' | 'gall' | 'mountPill'
+  kind: 'item' | 'gold' | 'qi' | 'stone' | 'pill' | 'potion' | 'mpPotion' | 'gall' | 'mountPill' | 'skillbook'
   item?: Item
   amount: number
   rarity: RarityId

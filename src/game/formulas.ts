@@ -5,6 +5,7 @@ import {
   SECTS,
   SLOT_ORDER,
 } from './data'
+import { passiveBonuses } from './skills'
 import type { DerivedStats, Item, PersistState, RarityId, SlotId } from './types'
 
 export function clamp(n: number, a: number, b: number): number {
@@ -109,6 +110,12 @@ export function computeStats(save: PersistState, combo: number): DerivedStats {
   def += save.meridians.dai * 1.6
   crit += save.meridians.chong * 0.008
   maxMp += save.meridians.chong * 4
+  const arts = passiveBonuses(save)
+  maxHp += arts.hp
+  atk += arts.atk
+  def += arts.def
+  crit += arts.crit
+  spd += arts.spd
 
   const realmMul = 1 + realmIdx * 0.08
   atk *= realmMul

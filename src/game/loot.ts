@@ -54,6 +54,7 @@ export function makeItem(level: number, rarity: RarityId, sectWeapon?: string): 
 }
 
 export function strongerThanEquipped(item: Item, save: PersistState): boolean {
+  if (item.kind === 'skillbook') return false
   const cur = save.equipment[item.slot]
   if (!cur) return true
   const score = (it: Item) =>

@@ -20,6 +20,16 @@ import {
 import { enhanceChance, enhanceCost, itemPower, meridianCost, mountChance, realmNeed, totalMeridian } from '../game/formulas'
 import { assetUrl } from '../game/assets'
 import { mountArt } from '../game/render'
+import {
+  MARTIAL_SKILLS,
+  isSkillBook,
+  martialById,
+  rankLabel,
+  scaledSkill,
+  shopCatalog,
+  skillRank,
+  upgradeCost,
+} from '../game/skills'
 import type { GameEngine } from '../game/engine'
 import type { HudSnapshot, Item, PanelId, SlotId } from '../game/types'
 
@@ -32,6 +42,13 @@ interface Props {
 }
 
 function ItemLine({ item }: { item: Item }) {
+  if (isSkillBook(item)) {
+    return (
+      <span className="item-line" style={{ color: '#9be7c4' }}>
+        【秘笈】{item.name}
+      </span>
+    )
+  }
   return (
     <span className="item-line" style={{ color: RARITY_COLORS[item.rarity] }}>
       {item.name} +{item.enhance} · {RARITY_NAMES[item.rarity]}
@@ -57,9 +74,11 @@ function ItemStats({ item, compare }: { item: Item; compare?: Item | null }) {
 
 export function Panels({ panel, hud, engine, onClose, onReset }: Props) {
   const [picked, setPicked] = useState<string | null>(null)
+  const [martialTab, setMartialTab] = useState<'active' | 'passive' | 'shop'>('active')
   if (panel === 'none') return null
   const selected = hud.inventory.find((i) => i.id === picked) ?? null
   const slots = Array.from({ length: BAG_CAP }, (_, i) => hud.inventory[i] ?? null)
+  const selectedBook = selected && isSkillBook(selected) ? martialById(selected.skillId ?? '') : null
 
   return (
     <div className="panel-mask" onClick={onClose}>
@@ -72,6 +91,7 @@ export function Panels({ panel, hud, engine, onClose, onReset }: Props) {
             {panel === 'mount' && '坐騎進階'}
             {panel === 'qinggong' && '輕功心法'}
             {panel === 'map' && '江湖地圖'}
+            {panel === 'martial' && '武學秘笈'}
             {panel === 'system' && '系統'}
           </h2>
           <button className="btn ghost" onClick={onClose}>
@@ -107,12 +127,14 @@ export function Panels({ panel, hud, engine, onClose, onReset }: Props) {
                   className={`inv-cell ${item && picked === item.id ? 'on' : ''}`}
                   style={{ borderColor: item ? RARITY_COLORS[item.rarity] : undefined }}
                   onClick={() => item && setPicked(item.id)}
-                  title={item ? `${item.name} +${item.enhance}` : '空格'}
+                  title={item ? (isSkillBook(item) ? item.name : `${item.name} +${item.enhance}`) : '空格'}
                 >
                   {item ? (
                     <>
-                      <b style={{ color: RARITY_COLORS[item.rarity] }}>{item.name.slice(0, 2)}</b>
-                      <em>+{item.enhance}</em>
+                      <b style={{ color: isSkillBook(item) ? '#9be7c4' : RARITY_COLORS[item.rarity] }}>
+                        {isSkillBook(item) ? '笈' : item.name.slice(0, 2)}
+                      </b>
+                      <em>{isSkillBook(item) ? '秘' : `+${item.enhance}`}</em>
                     </>
                   ) : (
                     <span />
@@ -120,7 +142,32 @@ export function Panels({ panel, hud, engine, onClose, onReset }: Props) {
                 </button>
               ))}
             </div>
-            {selected && (
+            {selected && selectedBook && (
+              <div className="bag-item skill-book-detail">
+                <ItemLine item={selected} />
+                <small>{selectedBook.desc}</small>
+                <small>
+                  {selectedBook.kind === 'active'
+                    ? `傷害倍率 ${selectedBook.mul.toFixed(2)} · 範圍 ${selectedBook.radius} · 冷卻 ${selectedBook.cd.toFixed(1)}息 · 內力 ${selectedBook.mp}`
+                    : selectedBook.desc}
+                </small>
+                <small className="muted">來源：{selectedBook.source}</small>
+                <small>
+                  {skillRank(engine.save, selectedBook.id) > 0
+                    ? `已習 ${rankLabel(skillRank(engine.save, selectedBook.id))}，再研習可提升重數`
+                    : '尚未學會，研習後可裝配快捷欄'}
+                </small>
+                <div className="vfx-preview" style={{ ['--vfx' as string]: selectedBook.color }}>
+                  {selectedBook.kind === 'active' ? `${selectedBook.name} · ${selectedBook.vfx.toUpperCase()} 特效` : '內功心法 · 永久加成'}
+                </div>
+                <div className="row-btns">
+                  <button className="btn gold wide" onClick={() => engine.learnSkillBook(selected.id)}>
+                    研習秘笈
+                  </button>
+                </div>
+              </div>
+            )}
+            {selected && !selectedBook && (
               <div className="bag-item">
                 <ItemLine item={selected} />
                 <ItemStats item={selected} compare={hud.equipment[selected.slot]} />
@@ -310,6 +357,84 @@ export function Panels({ panel, hud, engine, onClose, onReset }: Props) {
           </div>
         )}
 
+        {panel === 'martial' && (
+          <div className="panel-body">
+            <div className="row-btns">
+              <button className={`btn ${martialTab === 'active' ? 'gold' : 'ghost'}`} onClick={() => setMartialTab('active')}>
+                主動絕學
+              </button>
+              <button className={`btn ${martialTab === 'passive' ? 'gold' : 'ghost'}`} onClick={() => setMartialTab('passive')}>
+                內功心法
+              </button>
+              <button className={`btn ${martialTab === 'shop' ? 'gold' : 'ghost'}`} onClick={() => setMartialTab('shop')}>
+                秘笈兌換
+              </button>
+            </div>
+            <p className="muted">
+              真氣 {Math.floor(hud.qi)} · 銀兩 {hud.gold} · 快捷欄{' '}
+              {hud.skillNames.map((n, i) => `${i + 1}.${n}`).join(' / ')}
+            </p>
+            {martialTab !== 'shop' &&
+              MARTIAL_SKILLS.filter((s) => s.kind === martialTab).map((def) => {
+                const rank = skillRank(engine.save, def.id)
+                const learned = rank > 0
+                const scaled = learned ? scaledSkill(def, rank, hud.sect) : null
+                const cost = learned ? upgradeCost(rank) : null
+                return (
+                  <div key={def.id} className={`martial-row ${learned ? 'learned' : 'locked'}`}>
+                    <div>
+                      <strong>
+                        {def.id === 'sect-starter' ? scaledSkill(def, Math.max(1, rank), hud.sect).name : def.name}
+                      </strong>
+                      <small>{learned ? rankLabel(rank) : '未習'}</small>
+                      <small>{def.desc}</small>
+                      {scaled && def.kind === 'active' && (
+                        <small>
+                          倍率 {scaled.mul.toFixed(2)} · 範圍 {Math.round(scaled.radius)} · 冷卻 {scaled.cd.toFixed(1)}息
+                        </small>
+                      )}
+                      {!learned && <small className="muted">來源：{def.source}</small>}
+                      {learned && cost && rank < 10 && (
+                        <small className="muted">
+                          突破需真氣{cost.qi}、銀兩{cost.gold}，或消耗一本重複秘笈
+                        </small>
+                      )}
+                    </div>
+                    <div className="row-btns">
+                      {learned && rank < 10 && (
+                        <button className="btn gold" onClick={() => engine.upgradeSkill(def.id)}>
+                          突破
+                        </button>
+                      )}
+                      {learned &&
+                        def.kind === 'active' &&
+                        ([0, 1, 2, 3] as const).map((slot) => (
+                          <button key={slot} className="btn jade" onClick={() => engine.assignHotbar(slot, def.id)}>
+                            裝配{slot + 1}
+                          </button>
+                        ))}
+                    </div>
+                  </div>
+                )
+              })}
+            {martialTab === 'shop' &&
+              shopCatalog().map((def) => (
+                <div key={def.id} className="martial-row">
+                  <div>
+                    <strong>{def.bookName}</strong>
+                    <small>{def.desc}</small>
+                    <small className="muted">
+                      {def.shopTier === 'basic' ? '初級' : def.shopTier === 'mid' ? '中級' : '上級'} · 銀兩{def.shopPrice}
+                    </small>
+                  </div>
+                  <button className="btn gold" onClick={() => engine.buySkillBook(def.id)}>
+                    購買
+                  </button>
+                </div>
+              ))}
+          </div>
+        )}
+
         {panel === 'system' && (
           <div className="panel-body">
             <p>
@@ -339,8 +464,8 @@ export function Panels({ panel, hud, engine, onClose, onReset }: Props) {
               </button>
             </div>
             <div className="help">
-              <p>電腦：左鍵點地移動、點 NPC 對話、點怪鎖定。WASD 亦可移動。1/2/3 武學，4 普攻，Tab 切換目標，Z 掛機，F 拾取，空白鍵輕功，M 上馬。</p>
-              <p>手機：左下搖桿移動，點擊地面與目標。右下攻擊、武學與輕功。</p>
+              <p>電腦：左鍵點地移動、點 NPC 對話、點怪鎖定。WASD 亦可移動。1/2/3/4 施展已裝配武學，J 普攻，K 武學，Tab 切換目標，Z 掛機，T 自動任務，F 拾取，空白鍵輕功，M 上馬。</p>
+              <p>手機：左下搖桿移動，點擊地面與目標。右下快捷欄可施展已裝配武學。頂部「自動任務」可一鍵跑主線與懸賞。</p>
               <p>連斬達 {COMBO_TIERS[1]!.need}/{COMBO_TIERS[2]!.need}/{COMBO_TIERS[3]!.need}/{COMBO_TIERS[4]!.need} 時，攻擊、會心與經驗層層提升。</p>
             </div>
           </div>

@@ -40,14 +40,16 @@ export function GameScreen({ save, onReset }: Props) {
         e.preventDefault()
         engine.pressQinggong()
       }
-      if (e.code === 'KeyJ' || e.code === 'KeyK') engine.pressAttack()
+      if (e.code === 'KeyJ') engine.pressAttack()
+      if (e.code === 'KeyK') setPanel('martial')
       if (e.code === 'Digit1') engine.pressSkill(0)
       if (e.code === 'Digit2') engine.pressSkill(1)
       if (e.code === 'Digit3') engine.pressSkill(2)
-      if (e.code === 'Digit4') engine.pressAttack()
+      if (e.code === 'Digit4') engine.pressSkill(3)
       if (e.code === 'KeyQ') engine.pressPotion()
       if (e.code === 'KeyR') engine.pressMpPotion()
       if (e.code === 'KeyZ') engine.toggleAuto()
+      if (e.code === 'KeyT') engine.toggleAutoQuest()
       if (e.code === 'KeyF') engine.pressLoot()
       if (e.code === 'Tab') {
         e.preventDefault()
@@ -174,6 +176,28 @@ export function GameScreen({ save, onReset }: Props) {
             </div>
           </div>
 
+          <div className="auto-quest-dock">
+            <button
+              className={`auto-quest-btn ornate ${hud.autoQuest ? 'on' : ''}`}
+              onClick={() => engineRef.current?.toggleAutoQuest()}
+            >
+              {hud.autoQuest ? '自動任務中' : '自動任務'}
+              <small>T</small>
+            </button>
+            {hud.autoQuest && hud.autoQuestStatus && <div className="auto-quest-banner ornate">{hud.autoQuestStatus}</div>}
+            {activeQuest && (
+              <button
+                className={`quest-chip ornate ${activeQuest.done ? 'done' : ''}`}
+                onClick={() => engineRef.current?.startAutoQuest()}
+              >
+                <strong>{activeQuest.title}</strong>
+                <span>
+                  {Math.min(activeQuest.progress, activeQuest.need)}/{activeQuest.need}
+                </span>
+              </button>
+            )}
+          </div>
+
           {hud.target && (
             <div className="target-frame ornate">
               <b>
@@ -199,6 +223,7 @@ export function GameScreen({ save, onReset }: Props) {
                   ['bag', '背包'],
                   ['enhance', '強化'],
                   ['qinggong', '輕功'],
+                  ['martial', '武學'],
                   ['map', '地圖'],
                   ['auto', '掛機'],
                   ['mute', '音效'],
@@ -285,17 +310,18 @@ export function GameScreen({ save, onReset }: Props) {
                 <button
                   key={q.id}
                   className={`quest-line ${q.done ? 'done' : ''}`}
-                  onClick={() => engineRef.current?.autoPathQuest()}
+                  onClick={() => engineRef.current?.startAutoQuest()}
                 >
                   <strong>{q.title}</strong>
                   <small>
                     {q.desc} ({Math.min(q.progress, q.need)}/{q.need})
                   </small>
-                  <em>{q.accepted ? (q.done ? '可覆命 · 點擊尋路' : '點擊自動尋路') : '點擊尋路接取'}</em>
+                  <em>{hud.autoQuest ? '自動任務進行中' : q.accepted ? (q.done ? '可覆命 · 點擊自動任務' : '點擊自動任務') : '點擊自動接取'}</em>
                 </button>
               ))}
             {!activeQuest && <p className="muted">江湖已無未竟之事。</p>}
-            {hud.autoPathing && <p className="pathing">自動尋路中...</p>}
+            {hud.autoQuest && <p className="pathing">{hud.autoQuestStatus || '自動任務中...'}</p>}
+            {!hud.autoQuest && hud.autoPathing && <p className="pathing">自動尋路中...</p>}
           </aside>
 
           <aside className={`chat-panel ornate ${logOpen ? 'open' : ''}`}>
@@ -368,9 +394,14 @@ export function GameScreen({ save, onReset }: Props) {
                 </b>
               )}
             </button>
-            <button className="skill-slot atk" onClick={() => engineRef.current?.pressAttack()}>
-              <span>普攻</span>
+            <button className="skill-slot" onClick={() => engineRef.current?.pressSkill(3)}>
+              <span>{hud.skillNames[3]}</span>
               <i>4</i>
+              {hud.skillCds[3]! > 0 && hud.skillMax[3]! > 0.3 && (
+                <b className="cd-sweep" style={{ ['--cd' as string]: `${(hud.skillCds[3]! / hud.skillMax[3]!) * 100}%` }}>
+                  {hud.skillCds[3]!.toFixed(1)}
+                </b>
+              )}
             </button>
             <button className="skill-slot qg" onClick={() => engineRef.current?.pressQinggong()}>
               <span>輕功</span>
@@ -437,6 +468,17 @@ export function GameScreen({ save, onReset }: Props) {
                         }}
                       >
                         開爐強化
+                      </button>
+                    )}
+                    {dialogue.canShopSkills && (
+                      <button
+                        className="btn gold"
+                        onClick={() => {
+                          engineRef.current?.closeDialogue()
+                          setPanel('martial')
+                        }}
+                      >
+                        秘笈兌換
                       </button>
                     )}
                     <button className="btn ghost" onClick={() => engineRef.current?.closeDialogue()}>
