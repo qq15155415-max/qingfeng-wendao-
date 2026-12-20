@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from 'react'
+import { useState, type CSSProperties, type ReactNode } from 'react'
 import {
   BAG_CAP,
   BAG_COLS,
@@ -64,6 +64,8 @@ import {
   type RelicPalette,
 } from '../game/relics'
 import type { ArtifactId, HiddenId } from '../game/types'
+import { bowVfxPalette, mountVfxPalette, tierIntensity } from '../game/showcaseVfx'
+import { ShowcaseVfxCanvas } from './ShowcaseVfxCanvas'
 
 interface Props {
   panel: PanelId
@@ -154,27 +156,98 @@ function panelMeta(
   return ''
 }
 
-function RelicShowcase({
+function QinghuaClouds() {
+  return (
+    <svg className="qinghua-clouds" viewBox="0 0 320 320" aria-hidden="true">
+      <defs>
+        <linearGradient id="qinghua-gold" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#fff1c2" />
+          <stop offset="45%" stopColor="#d4a24a" />
+          <stop offset="100%" stopColor="#f6e0a0" />
+        </linearGradient>
+      </defs>
+      <circle cx="160" cy="160" r="148" fill="none" stroke="url(#qinghua-gold)" strokeWidth="5" />
+      <circle cx="160" cy="160" r="138" fill="none" stroke="#f6e0a0" strokeWidth="1.6" opacity="0.85" />
+      {Array.from({ length: 12 }, (_, i) => {
+        const a = (i / 12) * Math.PI * 2 - Math.PI / 2
+        const x = 160 + Math.cos(a) * 143
+        const y = 160 + Math.sin(a) * 143
+        return (
+          <g key={i} transform={`translate(${x} ${y}) rotate(${(a * 180) / Math.PI + 90})`}>
+            <path
+              d="M-18 3 C-16 -4, -10 -7, -6 -3 C-4 -9, 3 -10, 6 -4 C10 -9, 17 -6, 18 2 C12 1, 9 6, 3 4 C-2 7, -8 6, -12 3 C-15 5, -17 5, -18 3 Z"
+              fill="rgba(219, 234, 254, 0.18)"
+              stroke="#dbeafe"
+              strokeWidth="1.3"
+              opacity="0.86"
+            />
+          </g>
+        )
+      })}
+    </svg>
+  )
+}
+
+function RelicMedallionStage({
   src,
   alt,
-  hidden = false,
   palette,
+  intensity,
+  children,
 }: {
   src: string
   alt: string
-  hidden?: boolean
   palette: RelicPalette
+  intensity: number
+  children?: ReactNode
 }) {
   return (
-    <div className={`relic-frame ${hidden ? 'hidden' : ''}`} style={relicPaletteStyle(palette)}>
-      <img src={src} alt={alt} />
-      <i className="relic-vignette" aria-hidden="true" />
-      <i className="relic-halo" aria-hidden="true" />
-      <i className="relic-sheen" aria-hidden="true" />
-      <i className="relic-motes" aria-hidden="true" />
-      <em className="relic-element-tag">{palette.tag}</em>
+    <div
+      className="qinghua-stage"
+      data-showcase-stage="relic"
+      style={
+        {
+          ...relicPaletteStyle(palette),
+          ['--relic-bloom' as string]: palette.glow,
+        } as CSSProperties
+      }
+    >
+      <div className="qinghua-medallion">
+        <QinghuaClouds />
+        <div className="qinghua-core">
+          <img className="relic-float" src={src} alt={alt} />
+        </div>
+      </div>
+      <ShowcaseVfxCanvas
+        kind="relic"
+        intensity={intensity}
+        palette={{ primary: palette.glow, secondary: palette.border, accent: palette.accent }}
+        dualRing={intensity >= 0.78}
+      />
+      {children}
     </div>
   )
+}
+
+function artifactStats(id: ArtifactId, star: number, awakened: boolean) {
+  const def = ARTIFACTS[id]
+  const mul = awakened ? 1 + star * 0.18 : 0
+  return {
+    atk: def.atk * mul,
+    def: def.def * mul,
+    hp: def.hp * mul,
+    crit: def.crit * mul,
+  }
+}
+
+function hiddenStats(id: HiddenId, rank: number, forged: boolean) {
+  const def = HIDDENS[id]
+  const mul = forged ? 1 + rank * 0.14 : 0
+  return {
+    atk: def.atk * mul,
+    crit: def.crit * mul,
+    pierce: def.pierce * mul,
+  }
 }
 
 function ItemLine({ item }: { item: Item }) {
@@ -215,6 +288,8 @@ export function Panels({ panel, hud, engine, onClose, onReset, onOpen }: Props) 
   const [mountTab, setMountTab] = useState<'mount' | 'bow' | 'qinggong'>('mount')
   const [mountPreview, setMountPreview] = useState<number | null>(null)
   const [bowPreview, setBowPreview] = useState<number | null>(null)
+  const [artifactPreview, setArtifactPreview] = useState<ArtifactId | null>(null)
+  const [hiddenPreview, setHiddenPreview] = useState<HiddenId | null>(null)
   const [gemPick, setGemPick] = useState<{ gem: GemId; lv: number } | null>(null)
   const [socketSlot, setSocketSlot] = useState<SlotId>('weapon')
   if (panel === 'none') return null
@@ -225,7 +300,12 @@ export function Panels({ panel, hud, engine, onClose, onReset, onOpen }: Props) 
 
   return (
     <div className="panel-mask" onClick={onClose}>
-      <div className="panel" onClick={(e) => e.stopPropagation()}>
+      <div
+        className={`panel ${
+          panel === 'artifact' || panel === 'hidden' || panel === 'mount' ? 'showcase-modal' : ''
+        }`}
+        onClick={(e) => e.stopPropagation()}
+      >
         <header className="panel-head">
           <div className="panel-head-row">
             <h2>
@@ -563,6 +643,7 @@ export function Panels({ panel, hud, engine, onClose, onReset, onOpen }: Props) 
                     <>
                       <div
                         className={`ladder-hero ${locked ? 'locked' : ''}`}
+                        data-showcase-stage="mount"
                         style={{
                           ['--sig' as string]: preview.color,
                           ['--sig2' as string]: preview.secondary,
@@ -572,6 +653,17 @@ export function Panels({ panel, hud, engine, onClose, onReset, onOpen }: Props) 
                         <img src={assetUrl(preview.art)} alt={preview.name} />
                         <span className="ladder-glow" />
                         <span className="showcase-sheen" />
+                        <span className="ladder-rim" />
+                        <span className="ladder-corner tl" />
+                        <span className="ladder-corner tr" />
+                        <span className="ladder-corner bl" />
+                        <span className="ladder-corner br" />
+                        <ShowcaseVfxCanvas
+                          kind="mount"
+                          intensity={tierIntensity(shownMount, MOUNTS.length - 1)}
+                          palette={mountVfxPalette(shownMount)}
+                          dualRing={shownMount >= 7}
+                        />
                         <div className="ladder-hero-copy">
                           <em>{preview.species}</em>
                           <h3>{preview.name}</h3>
@@ -671,6 +763,7 @@ export function Panels({ panel, hud, engine, onClose, onReset, onOpen }: Props) 
                     <>
                       <div
                         className={`ladder-hero bow ${locked ? 'locked' : ''}`}
+                        data-showcase-stage="bow"
                         style={{
                           ['--sig' as string]: preview.color,
                           ['--sig2' as string]: preview.secondary,
@@ -680,6 +773,17 @@ export function Panels({ panel, hud, engine, onClose, onReset, onOpen }: Props) 
                         <img src={assetUrl(preview.art)} alt={preview.name} />
                         <span className="ladder-glow" />
                         <span className="showcase-sheen" />
+                        <span className="ladder-rim" />
+                        <span className="ladder-corner tl" />
+                        <span className="ladder-corner tr" />
+                        <span className="ladder-corner bl" />
+                        <span className="ladder-corner br" />
+                        <ShowcaseVfxCanvas
+                          kind="bow"
+                          intensity={tierIntensity(shownBow, BOWS.length - 1)}
+                          palette={bowVfxPalette(shownBow)}
+                          dualRing={shownBow >= 4}
+                        />
                         <div className="ladder-hero-copy">
                           <em>神弓</em>
                           <h3>{preview.name}</h3>
@@ -781,83 +885,161 @@ export function Panels({ panel, hud, engine, onClose, onReset, onOpen }: Props) 
 
         {panel === 'artifact' && (
           <div className="panel-body relic-showcase">
-            <div className="relic-grid">
-              {ARTIFACT_ORDER.map((id: ArtifactId) => {
-                const def = ARTIFACTS[id]
-                const pal = ARTIFACT_PALETTE[id]
-                const st = hud.artifacts[id]
-                const star = st?.star ?? 0
-                const cost = artifactStarCost(Math.max(1, star))
-                const tierLabel = relicTierLabel(star, !!st?.awakened)
-                return (
-                  <div
-                    key={id}
-                    className={`relic-pedestal ${hud.artifactId === id ? 'on' : ''} ${st?.awakened ? 'awake' : ''} ${relicTierClass(star, !!st?.awakened)}`}
-                    style={relicPaletteStyle(pal)}
-                  >
-                    <RelicShowcase src={assetUrl(ARTIFACT_ART[id])} alt={def.name} palette={pal} />
-                    <em className={`relic-tier-badge ${relicTierClass(star, !!st?.awakened)}`}>{tierLabel}</em>
+            {(() => {
+              const id = artifactPreview ?? hud.artifactId ?? ARTIFACT_ORDER[0]!
+              const def = ARTIFACTS[id]
+              const pal = ARTIFACT_PALETTE[id]
+              const st = hud.artifacts[id]
+              const awakened = !!st?.awakened
+              const star = st?.star ?? 0
+              const nextStar = awakened ? Math.min(5, star + 1) : 1
+              const cost = artifactStarCost(Math.max(1, star))
+              const now = artifactStats(id, star, awakened)
+              const next = artifactStats(id, nextStar, true)
+              const intensity = awakened ? 0.52 + (star / 5) * 0.48 : 0.58
+              return (
+                <>
+                  <RelicMedallionStage src={assetUrl(ARTIFACT_ART[id])} alt={def.name} palette={pal} intensity={intensity}>
+                    <em className="qinghua-tag">{pal.tag}</em>
+                    <b className={`ladder-badge ${hud.artifactId === id ? 'now' : awakened ? 'own' : 'lock'}`}>
+                      {hud.artifactId === id ? '裝備中' : awakened ? '已覺醒' : '未覺醒'}
+                    </b>
+                  </RelicMedallionStage>
+                  <div className="relic-hero-copy">
                     <strong>{def.name}</strong>
                     <small>{def.desc}</small>
-                    <small>
-                      {st?.awakened ? `已覺醒 · ${tierLabel}` : `未覺醒 · 需 Lv.${def.unlockLevel}`}
-                    </small>
-                    <small>
-                      攻{def.atk} 防{def.def} 血{def.hp} · {def.proc}
-                    </small>
+                    <em className={`relic-tier-badge ${relicTierClass(star, awakened)}`}>{relicTierLabel(star, awakened)}</em>
                     <div className="star-row">{Array.from({ length: 5 }, (_, i) => (
                       <i key={i} className={i < star ? 'on' : ''} />
                     ))}</div>
-                    <div className="row-btns">
-                      <button className="btn gold" onClick={() => engine.awakenArtifact(id)}>
-                        {st?.awakened ? '裝備' : '覺醒'}
-                      </button>
-                      <button className="btn jade" disabled={!st?.awakened || star >= 5} onClick={() => engine.refineArtifact(id)}>
-                        升星 {cost.essence}精華
-                      </button>
+                  </div>
+                  <div className="breakthrough-strip">
+                    <div className="break-col">
+                      <small>當前</small>
+                      <img src={assetUrl(ARTIFACT_ART[id])} alt="" />
+                      <b>{awakened ? `★${star}` : '未覺醒'}</b>
+                      <span>攻{now.atk.toFixed(0)} 防{now.def.toFixed(0)} 血{now.hp.toFixed(0)}</span>
+                    </div>
+                    <div className="break-arrow">→</div>
+                    <div className="break-col next">
+                      <small>{awakened ? (star >= 5 ? '已至巔峰' : '下一階 / 升星預覽') : '覺醒預覽'}</small>
+                      <img src={assetUrl(ARTIFACT_ART[id])} alt="" />
+                      <b>{star >= 5 && awakened ? `★${star}` : `★${nextStar}`}</b>
+                      <span>
+                        攻{next.atk.toFixed(0)} 防{next.def.toFixed(0)} 血{next.hp.toFixed(0)}
+                        {awakened && star < 5 ? `  (+${(next.atk - now.atk).toFixed(0)})` : ''}
+                      </span>
                     </div>
                   </div>
-                )
-              })}
-            </div>
+                  <div className="relic-slot-strip" role="list">
+                    {ARTIFACT_ORDER.map((slotId) => {
+                      const slot = ARTIFACTS[slotId]
+                      const slotPal = ARTIFACT_PALETTE[slotId]
+                      return (
+                        <button
+                          key={slotId}
+                          type="button"
+                          className={`relic-slot ${slotId === id ? 'on' : ''} ${hud.artifactId === slotId ? 'equipped' : ''}`}
+                          style={relicPaletteStyle(slotPal)}
+                          onClick={() => setArtifactPreview(slotId)}
+                        >
+                          <img src={assetUrl(ARTIFACT_ART[slotId])} alt={slot.name} />
+                          <small>{slot.name}</small>
+                        </button>
+                      )
+                    })}
+                  </div>
+                  <div className="row-btns">
+                    <button className="btn gold" onClick={() => engine.awakenArtifact(id)}>
+                      {awakened ? '裝備' : `覺醒 · 需 Lv.${def.unlockLevel}`}
+                    </button>
+                    <button className="btn jade" disabled={!awakened || star >= 5} onClick={() => engine.refineArtifact(id)}>
+                      升星 {cost.essence}精華
+                    </button>
+                  </div>
+                </>
+              )
+            })()}
           </div>
         )}
 
         {panel === 'hidden' && (
           <div className="panel-body relic-showcase">
-            <div className="relic-grid hidden-grid">
-              {HIDDEN_ORDER.map((id: HiddenId) => {
-                const def = HIDDENS[id]
-                const pal = HIDDEN_PALETTE[id]
-                const st = hud.hiddenWeapons[id]
-                const rank = st?.rank ?? 0
-                const cost = hiddenRankCost(Math.max(1, rank))
-                const tierLabel = hiddenTierLabel(rank, !!st?.forged)
-                return (
-                  <div
-                    key={id}
-                    className={`relic-pedestal ${hud.hiddenId === id ? 'on' : ''} ${st?.forged ? 'awake' : ''} ${hiddenTierClass(rank, !!st?.forged)}`}
-                    style={relicPaletteStyle(pal)}
-                  >
-                    <RelicShowcase src={assetUrl(HIDDEN_ART[id])} alt={def.name} hidden palette={pal} />
-                    <em className={`relic-tier-badge ${hiddenTierClass(rank, !!st?.forged)}`}>{tierLabel}</em>
+            {(() => {
+              const id = hiddenPreview ?? hud.hiddenId ?? HIDDEN_ORDER[0]!
+              const def = HIDDENS[id]
+              const pal = HIDDEN_PALETTE[id]
+              const st = hud.hiddenWeapons[id]
+              const forged = !!st?.forged
+              const rank = st?.rank ?? 0
+              const nextRank = forged ? Math.min(8, rank + 1) : 1
+              const cost = hiddenRankCost(Math.max(1, rank))
+              const now = hiddenStats(id, rank, forged)
+              const next = hiddenStats(id, nextRank, true)
+              const intensity = forged ? 0.52 + (rank / 8) * 0.48 : 0.58
+              return (
+                <>
+                  <RelicMedallionStage src={assetUrl(HIDDEN_ART[id])} alt={def.name} palette={pal} intensity={intensity}>
+                    <em className="qinghua-tag">{pal.tag}</em>
+                    <b className={`ladder-badge ${hud.hiddenId === id ? 'now' : forged ? 'own' : 'lock'}`}>
+                      {hud.hiddenId === id ? '裝備中' : forged ? '已鍛造' : '未鍛造'}
+                    </b>
+                  </RelicMedallionStage>
+                  <div className="relic-hero-copy">
                     <strong>{def.name}</strong>
                     <small>{def.desc}</small>
+                    <em className={`relic-tier-badge ${hiddenTierClass(rank, forged)}`}>{hiddenTierLabel(rank, forged)}</em>
                     <small>
-                      {st?.forged ? `已鍛造 · ${tierLabel}` : `未鍛造 · 需 Lv.${def.unlockLevel}`} · 會心+{(def.crit * 100).toFixed(1)}% · {def.statusLabel}
+                      會心+{(def.crit * 100).toFixed(1)}% · 破甲+{(def.pierce * 100).toFixed(0)}% · {def.statusLabel}
                     </small>
-                    <div className="row-btns">
-                      <button className="btn gold" onClick={() => engine.forgeHidden(id)}>
-                        {st?.forged ? '裝備' : '鍛造'}
-                      </button>
-                      <button className="btn jade" disabled={!st?.forged || rank >= 8} onClick={() => engine.refineHidden(id)}>
-                        精煉 {cost.ore}礦砂
-                      </button>
+                  </div>
+                  <div className="breakthrough-strip">
+                    <div className="break-col">
+                      <small>當前</small>
+                      <img src={assetUrl(HIDDEN_ART[id])} alt="" />
+                      <b>{forged ? `${rank} 階` : '未鍛造'}</b>
+                      <span>攻{now.atk.toFixed(0)} 會{(now.crit * 100).toFixed(1)}%</span>
+                    </div>
+                    <div className="break-arrow">→</div>
+                    <div className="break-col next">
+                      <small>{forged ? (rank >= 8 ? '已至極致' : '下一階 / 升星預覽') : '鍛造預覽'}</small>
+                      <img src={assetUrl(HIDDEN_ART[id])} alt="" />
+                      <b>{forged && rank >= 8 ? `${rank} 階` : `${nextRank} 階`}</b>
+                      <span>
+                        攻{next.atk.toFixed(0)} 會{(next.crit * 100).toFixed(1)}%
+                        {forged && rank < 8 ? `  (+${(next.atk - now.atk).toFixed(0)})` : ''}
+                      </span>
                     </div>
                   </div>
-                )
-              })}
-            </div>
+                  <div className="relic-slot-strip" role="list">
+                    {HIDDEN_ORDER.map((slotId) => {
+                      const slot = HIDDENS[slotId]
+                      const slotPal = HIDDEN_PALETTE[slotId]
+                      return (
+                        <button
+                          key={slotId}
+                          type="button"
+                          className={`relic-slot ${slotId === id ? 'on' : ''} ${hud.hiddenId === slotId ? 'equipped' : ''}`}
+                          style={relicPaletteStyle(slotPal)}
+                          onClick={() => setHiddenPreview(slotId)}
+                        >
+                          <img src={assetUrl(HIDDEN_ART[slotId])} alt={slot.name} />
+                          <small>{slot.name}</small>
+                        </button>
+                      )
+                    })}
+                  </div>
+                  <div className="row-btns">
+                    <button className="btn gold" onClick={() => engine.forgeHidden(id)}>
+                      {forged ? '裝備' : `鍛造 · 需 Lv.${def.unlockLevel}`}
+                    </button>
+                    <button className="btn jade" disabled={!forged || rank >= 8} onClick={() => engine.refineHidden(id)}>
+                      精煉 {cost.ore}礦砂
+                    </button>
+                  </div>
+                </>
+              )
+            })()}
           </div>
         )}
 

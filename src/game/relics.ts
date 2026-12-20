@@ -2,19 +2,19 @@ import type { ArtifactId, HiddenId, PersistState } from './types'
 import type { AssetPath } from './assets'
 
 export const ARTIFACT_ART: Record<ArtifactId, AssetPath> = {
-  xuanyuan: 'artifacts/artifact_0.webp',
-  pangu: 'artifacts/artifact_1.webp',
-  donghuang: 'artifacts/artifact_2.webp',
-  lianyao: 'artifacts/artifact_3.webp',
-  kunlun: 'artifacts/artifact_4.webp',
+  xuanyuan: 'ui/relics/artifact_0.webp',
+  pangu: 'ui/relics/artifact_1.webp',
+  donghuang: 'ui/relics/artifact_2.webp',
+  lianyao: 'ui/relics/artifact_3.webp',
+  kunlun: 'ui/relics/artifact_4.webp',
 }
 
 export const HIDDEN_ART: Record<HiddenId, AssetPath> = {
-  lihua: 'hidden/hidden_0.webp',
-  kongque: 'hidden/hidden_1.webp',
-  xiaoli: 'hidden/hidden_2.webp',
-  bingpo: 'hidden/hidden_3.webp',
-  jinshe: 'hidden/hidden_4.webp',
+  lihua: 'ui/relics/hidden_0.webp',
+  kongque: 'ui/relics/hidden_1.webp',
+  xiaoli: 'ui/relics/hidden_2.webp',
+  bingpo: 'ui/relics/hidden_3.webp',
+  jinshe: 'ui/relics/hidden_4.webp',
 }
 
 export const ARTIFACT_ORDER: ArtifactId[] = ['xuanyuan', 'pangu', 'donghuang', 'lianyao', 'kunlun']
@@ -28,19 +28,19 @@ export interface RelicPalette {
 }
 
 export const ARTIFACT_PALETTE: Record<ArtifactId, RelicPalette> = {
-  xuanyuan: { glow: '#FFC83D', border: '#E8B23A', accent: '#1E8F6A', tag: '金玉' },
-  pangu: { glow: '#FFB23F', border: '#D99A2B', accent: '#3E8C5A', tag: '琥珀' },
-  donghuang: { glow: '#F2C14E', border: '#C9A24A', accent: '#2A3F8F', tag: '太一' },
-  lianyao: { glow: '#A855F7', border: '#C9A24A', accent: '#D8B4FE', tag: '紫金' },
-  kunlun: { glow: '#6FD0FF', border: '#B8C7D6', accent: '#E6F7FF', tag: '冰魄' },
+  xuanyuan: { glow: '#FFC14A', border: '#F0C35A', accent: '#FF7A2A', tag: '金火' },
+  pangu: { glow: '#FFB23F', border: '#E8B23A', accent: '#FF8A2A', tag: '金火' },
+  donghuang: { glow: '#F2C14E', border: '#E0B84A', accent: '#FF9A3A', tag: '金火' },
+  lianyao: { glow: '#A855F7', border: '#C084FC', accent: '#7C3AED', tag: '紫金' },
+  kunlun: { glow: '#6FD0FF', border: '#A8ECFF', accent: '#38BDF8', tag: '冰魄' },
 }
 
 export const HIDDEN_PALETTE: Record<HiddenId, RelicPalette> = {
-  lihua: { glow: '#E23A3A', border: '#C9CED6', accent: '#FF8A8A', tag: '梨花' },
-  kongque: { glow: '#1FBF6A', border: '#D4AF37', accent: '#7CFFB2', tag: '孔雀' },
-  xiaoli: { glow: '#C8202F', border: '#E0A94A', accent: '#FF6B5A', tag: '飛刀' },
-  bingpo: { glow: '#4FB8FF', border: '#DDEAF5', accent: '#A8ECFF', tag: '霜針' },
-  jinshe: { glow: '#E6B422', border: '#7CBF3F', accent: '#FFE28A', tag: '金蛇' },
+  lihua: { glow: '#7DD3FC', border: '#E0F2FE', accent: '#38BDF8', tag: '冰魄' },
+  kongque: { glow: '#34D399', border: '#D4AF37', accent: '#F5D76E', tag: '翠金' },
+  xiaoli: { glow: '#F43F5E', border: '#E2E8F0', accent: '#FB7185', tag: '赤銀' },
+  bingpo: { glow: '#67E8F9', border: '#E0F2FE', accent: '#22D3EE', tag: '冰魄' },
+  jinshe: { glow: '#F5C542', border: '#FDE68A', accent: '#F59E0B', tag: '金火' },
 }
 
 export const ARTIFACTS: Record<
