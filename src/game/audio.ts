@@ -6,11 +6,64 @@ function gainJitter(base: number, pct = 0.12): number {
   return base * (1 + (Math.random() * 2 - 1) * pct)
 }
 
+function randRange(min: number, max: number): number {
+  return min + Math.random() * (max - min)
+}
+
+function pickCycle<T>(items: readonly T[], last: number): { item: T; index: number } {
+  if (items.length <= 1) return { item: items[0]!, index: 0 }
+  let index = Math.floor(Math.random() * items.length)
+  if (index === last) index = (index + 1 + Math.floor(Math.random() * (items.length - 1))) % items.length
+  return { item: items[index]!, index }
+}
+
+const SFX_FILES = [
+  'sword_swing_1.mp3',
+  'sword_swing_2.mp3',
+  'sword_swing_3.mp3',
+  'sword_hit_1.mp3',
+  'sword_hit_2.mp3',
+  'sword_hit_3.mp3',
+  'sword_crit.mp3',
+  'skill_slash.mp3',
+  'skill_ultimate.mp3',
+  'qinggong_leap.mp3',
+  'mob_death.mp3',
+  'loot_drop.mp3',
+] as const
+
+type SfxFile = (typeof SFX_FILES)[number]
+
+const SWING_FILES = ['sword_swing_1.mp3', 'sword_swing_2.mp3', 'sword_swing_3.mp3'] as const
+const HIT_FILES = ['sword_hit_1.mp3', 'sword_hit_2.mp3', 'sword_hit_3.mp3'] as const
+
+const FALLBACK_MS = 200
+const HIT_MIN_INTERVAL_MS = 55
+const HIT_MAX_VOICES = 4
+const DEATH_MIN_INTERVAL_MS = 90
+const LOOT_MIN_INTERVAL_MS = 80
+
+const SKILL_SLASH_PITCH = [0.96, 1.0, 1.05] as const
+const SKILL_ULT_PITCH = [0.97, 1.04] as const
+
+function sfxUrl(file: SfxFile): string {
+  return import.meta.env.BASE_URL + 'assets/sfx/' + file
+}
+
 export class GameAudio {
   private ctx: AudioContext | null = null
   private master: AudioNode | null = null
   private noiseShort: AudioBuffer | null = null
   private noiseLong: AudioBuffer | null = null
+  private buffers = new Map<SfxFile, AudioBuffer>()
+  private loadPromise: Promise<void> | null = null
+  private loadStartedAt = 0
+  private lastSwing = -1
+  private lastHit = -1
+  private lastHitAt = 0
+  private hitVoices = 0
+  private lastDeathAt = 0
+  private lastLootAt = 0
   muted = false
 
   setMuted(muted: boolean): void {
@@ -20,6 +73,7 @@ export class GameAudio {
   unlock(): void {
     const ctx = this.ensure()
     if (ctx.state === 'suspended') void ctx.resume()
+    this.preload()
   }
 
   private ensure(): AudioContext {
@@ -39,8 +93,28 @@ export class GameAudio {
       this.master = compressor
       this.noiseShort = this.makeNoise(ctx, 0.22)
       this.noiseLong = this.makeNoise(ctx, 0.7)
+      this.preload()
     }
     return this.ctx
+  }
+
+  private preload(): void {
+    if (this.loadPromise) return
+    const ctx = this.ensure()
+    this.loadStartedAt = performance.now()
+    this.loadPromise = Promise.all(
+      SFX_FILES.map(async (file) => {
+        try {
+          const res = await fetch(sfxUrl(file))
+          if (!res.ok) return
+          const data = await res.arrayBuffer()
+          const buffer = await ctx.decodeAudioData(data.slice(0))
+          this.buffers.set(file, buffer)
+        } catch {
+          // Missing or undecodable clips stay unloaded; combat falls back only briefly.
+        }
+      }),
+    ).then(() => undefined)
   }
 
   private makeNoise(ctx: AudioContext, seconds: number): AudioBuffer {
@@ -58,6 +132,29 @@ export class GameAudio {
   private out(): AudioNode {
     this.ensure()
     return this.master ?? this.ctx!.destination
+  }
+
+  private allowFallback(): boolean {
+    if (this.loadStartedAt === 0) return true
+    return performance.now() - this.loadStartedAt < FALLBACK_MS
+  }
+
+  private playSample(file: SfxFile, rate: number, peak: number, onEnded?: () => void): boolean {
+    if (this.muted) return true
+    this.preload()
+    const buffer = this.buffers.get(file)
+    if (!buffer) return false
+    const ctx = this.ensure()
+    const src = ctx.createBufferSource()
+    src.buffer = buffer
+    src.playbackRate.value = rate
+    const g = ctx.createGain()
+    g.gain.value = peak
+    src.connect(g)
+    g.connect(this.out())
+    if (onEnded) src.onended = onEnded
+    src.start()
+    return true
   }
 
   private env(gain: GainNode, peak: number, attack: number, dur: number, now: number): void {
@@ -125,17 +222,39 @@ export class GameAudio {
   }
 
   slash(): void {
+    if (this.muted) return
+    const picked = pickCycle(SWING_FILES, this.lastSwing)
+    this.lastSwing = picked.index
+    if (this.playSample(picked.item, randRange(0.94, 1.07), gainJitter(0.52, 0.06))) return
+    if (!this.allowFallback()) return
     this.playNoise(0.09, gainJitter(0.07), 'bandpass', jitter(1900, 0.06), jitter(420, 0.05), 1.35)
     this.playTone('sine', jitter(240, 0.05), jitter(90, 0.04), 0.07, gainJitter(0.018))
   }
 
   hit(): void {
+    if (this.muted) return
+    const nowMs = performance.now()
+    if (nowMs - this.lastHitAt < HIT_MIN_INTERVAL_MS) return
+    if (this.hitVoices >= HIT_MAX_VOICES) return
+    this.lastHitAt = nowMs
+    const picked = pickCycle(HIT_FILES, this.lastHit)
+    this.lastHit = picked.index
+    this.hitVoices += 1
+    const played = this.playSample(picked.item, randRange(0.93, 1.08), gainJitter(0.46, 0.06), () => {
+      this.hitVoices = Math.max(0, this.hitVoices - 1)
+    })
+    if (played) return
+    this.hitVoices = Math.max(0, this.hitVoices - 1)
+    if (!this.allowFallback()) return
     this.playNoise(0.025, gainJitter(0.09), 'highpass', jitter(2400, 0.08), jitter(1600, 0.06), 0.8)
     this.playTone('sine', jitter(165, 0.05), jitter(48, 0.04), 0.095, gainJitter(0.11), 0.002)
     this.metalRing(jitter(1860, 0.05), 0.1, gainJitter(0.028))
   }
 
   crit(): void {
+    if (this.muted) return
+    if (this.playSample('sword_crit.mp3', randRange(0.95, 1.05), gainJitter(0.58, 0.05))) return
+    if (!this.allowFallback()) return
     this.playNoise(0.03, gainJitter(0.11), 'highpass', jitter(2800, 0.07), jitter(1400, 0.05), 0.7)
     this.playTone('sine', jitter(130, 0.04), jitter(36, 0.03), 0.13, gainJitter(0.14), 0.002)
     this.metalRing(jitter(2480, 0.04), 0.16, gainJitter(0.04))
@@ -143,6 +262,20 @@ export class GameAudio {
   }
 
   skill(slot = 0, shape = 'dash'): void {
+    if (this.muted) return
+    const heavy = slot >= 3
+    if (heavy) {
+      const pitch = SKILL_ULT_PITCH[Math.min(1, Math.max(0, slot - 3))] ?? 1
+      if (this.playSample('skill_ultimate.mp3', pitch * randRange(0.985, 1.015), gainJitter(0.62, 0.05))) return
+    } else {
+      const pitch = SKILL_SLASH_PITCH[Math.min(2, Math.max(0, slot))] ?? 1
+      if (this.playSample('skill_slash.mp3', pitch * randRange(0.985, 1.015), gainJitter(0.58, 0.05))) return
+    }
+    if (!this.allowFallback()) return
+    this.skillFallback(slot, shape)
+  }
+
+  private skillFallback(slot: number, shape: string): void {
     const heavy = shape === 'nova' || shape === 'rain' || shape === 'cone' || slot >= 3
     if (slot <= 0 || shape === 'dash') {
       this.playNoise(0.12, gainJitter(0.075), 'bandpass', jitter(1600, 0.05), jitter(380, 0.05), 1.2)
@@ -172,17 +305,41 @@ export class GameAudio {
   }
 
   qinggong(): void {
+    if (this.muted) return
+    if (this.playSample('qinggong_leap.mp3', randRange(0.97, 1.04), gainJitter(0.54, 0.05))) return
+    if (!this.allowFallback()) return
     this.playNoise(0.18, gainJitter(0.055), 'bandpass', jitter(1200, 0.05), jitter(280, 0.05), 0.85, true)
     this.playTone('sine', jitter(420, 0.04), jitter(180, 0.04), 0.16, gainJitter(0.03))
     this.playNoise(0.08, gainJitter(0.03), 'highpass', jitter(1800, 0.06), jitter(900, 0.05), 0.7)
   }
 
+  death(): void {
+    if (this.muted) return
+    const nowMs = performance.now()
+    if (nowMs - this.lastDeathAt < DEATH_MIN_INTERVAL_MS) return
+    this.lastDeathAt = nowMs
+    if (this.playSample('mob_death.mp3', randRange(0.95, 1.06), gainJitter(0.5, 0.05))) return
+    if (!this.allowFallback()) return
+    this.playTone('sine', jitter(180, 0.05), jitter(70, 0.04), 0.16, gainJitter(0.05), 0.003)
+    this.playNoise(0.12, gainJitter(0.04), 'lowpass', jitter(900, 0.06), jitter(220, 0.05), 0.8)
+  }
+
   pickup(): void {
-    this.clink(0.9)
+    this.playLoot(0.92)
   }
 
   loot(): void {
-    this.clink(1)
+    this.playLoot(1)
+  }
+
+  private playLoot(scale: number): void {
+    if (this.muted) return
+    const nowMs = performance.now()
+    if (nowMs - this.lastLootAt < LOOT_MIN_INTERVAL_MS) return
+    this.lastLootAt = nowMs
+    if (this.playSample('loot_drop.mp3', randRange(0.96, 1.05) * scale, gainJitter(0.48, 0.05))) return
+    if (!this.allowFallback()) return
+    this.clink(scale)
   }
 
   private clink(scale: number): void {
