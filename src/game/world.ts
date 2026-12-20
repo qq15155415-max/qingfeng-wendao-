@@ -1,5 +1,16 @@
-import { MAPS } from './data'
+import { MAP_LINKS, MAPS, WORLD_H, WORLD_SCALE_X, WORLD_SCALE_Y, WORLD_W } from './data'
 import type { MapId, MapLayout, NpcDef, PortalDef } from './types'
+
+function sx(x: number): number {
+  return Math.round(x * WORLD_SCALE_X)
+}
+function sy(y: number): number {
+  return Math.round(y * WORLD_SCALE_Y)
+}
+
+function scaleNpc(n: NpcDef): NpcDef {
+  return { ...n, x: sx(n.x), y: sy(n.y) }
+}
 
 const BAMBOO_NPCS: NpcDef[] = [
   {
@@ -117,7 +128,21 @@ function portals(list: PortalDef[]): PortalDef[] {
   return list
 }
 
-export const MAP_LAYOUTS: Record<MapId, MapLayout> = {
+function scaleLayout(layout: MapLayout): MapLayout {
+  return {
+    ...layout,
+    spawnX: sx(layout.spawnX),
+    spawnY: sy(layout.spawnY),
+    zones: layout.zones.map((z) => ({ ...z, x: sx(z.x), y: sy(z.y), radius: Math.round(z.radius * WORLD_SCALE_X) })),
+    camps: layout.camps.map((c) => ({ ...c, x: sx(c.x), y: sy(c.y), radius: Math.round(c.radius * WORLD_SCALE_X) })),
+    roads: layout.roads.map((road) => road.map((p) => ({ x: sx(p.x), y: sy(p.y) }))),
+    boss: { ...layout.boss, x: sx(layout.boss.x), y: sy(layout.boss.y) },
+    npcs: layout.npcs.map(scaleNpc),
+    portals: layout.portals.map((p) => ({ ...p, x: sx(p.x), y: sy(p.y) })),
+  }
+}
+
+const RAW_LAYOUTS: Record<MapId, MapLayout> = {
   bamboo: {
     spawnX: 1120,
     spawnY: 780,
@@ -135,7 +160,11 @@ export const MAP_LAYOUTS: Record<MapId, MapLayout> = {
       { id: 'golem', name: '石衛古陣', x: 1680, y: 460, radius: 128, count: 14, mobName: '青竹石衛', sprite: 'golem' },
     ],
     npcs: BAMBOO_NPCS,
-    portals: portals([{ id: 'to-desert', x: 1920, y: 700, dest: 'desert', recLevel: 5 }]),
+    portals: portals([
+      { id: 'to-desert', x: 2060, y: 700, dest: 'desert', recLevel: 5 },
+      { id: 'to-grove', x: 420, y: 980, dest: 'grove', recLevel: 6 },
+      { id: 'to-peach', x: 2060, y: 980, dest: 'peach', recLevel: 10 },
+    ]),
     roads: [
       [
         { x: 640, y: 1088 },
@@ -152,18 +181,38 @@ export const MAP_LAYOUTS: Record<MapId, MapLayout> = {
         { x: 1400, y: 560 },
         { x: 1760, y: 430 },
       ],
-      [
-        { x: 1760, y: 430 },
-        { x: 1920, y: 340 },
-        { x: 2088, y: 286 },
-      ],
-      [
-        { x: 1560, y: 1040 },
-        { x: 1920, y: 880 },
-        { x: 2268, y: 742 },
-      ],
     ],
     boss: { name: '竹林鎮守', x: 1120, y: 430 },
+  },
+  grove: {
+    spawnX: 420,
+    spawnY: 780,
+    safeName: '竹林山門',
+    zones: [
+      { id: 'safe', name: '竹林山門', kind: 'safe', x: 420, y: 780, radius: 220 },
+      { id: 'bandit', name: '竹蔭刀客', kind: 'camp', x: 860, y: 520, radius: 150 },
+      { id: 'serpent', name: '青葉蛇窟', kind: 'camp', x: 1480, y: 820, radius: 150 },
+      { id: 'golem', name: '竹傀古陣', kind: 'camp', x: 1620, y: 460, radius: 148 },
+      { id: 'boss', name: '竹塚劍台', kind: 'boss', x: 1120, y: 400, radius: 160 },
+    ],
+    camps: [
+      { id: 'bandit', name: '竹蔭刀客', x: 860, y: 520, radius: 132, count: 14, mobName: '竹林刀客', sprite: 'bandit' },
+      { id: 'serpent', name: '青葉蛇窟', x: 1480, y: 820, radius: 132, count: 15, mobName: '青葉蛇', sprite: 'serpent' },
+      { id: 'golem', name: '竹傀古陣', x: 1620, y: 460, radius: 128, count: 14, mobName: '竹傀', sprite: 'golem' },
+    ],
+    npcs: villageNpcs('grove', 420, 780, '守林道人'),
+    portals: portals([
+      { id: 'to-bamboo', x: 180, y: 760, dest: 'bamboo', recLevel: 1 },
+      { id: 'to-valley', x: 2060, y: 640, dest: 'valley', recLevel: 22 },
+    ]),
+    roads: [
+      [
+        { x: 280, y: 900 },
+        { x: 640, y: 760 },
+        { x: 980, y: 620 },
+      ],
+    ],
+    boss: { name: '竹塚劍魂', x: 1120, y: 400 },
   },
   desert: {
     spawnX: 860,
@@ -192,26 +241,6 @@ export const MAP_LAYOUTS: Record<MapId, MapLayout> = {
         { x: 680, y: 900 },
         { x: 980, y: 720 },
       ],
-      [
-        { x: 980, y: 720 },
-        { x: 1260, y: 920 },
-        { x: 1500, y: 1100 },
-      ],
-      [
-        { x: 980, y: 720 },
-        { x: 1320, y: 540 },
-        { x: 1680, y: 420 },
-      ],
-      [
-        { x: 1680, y: 420 },
-        { x: 1900, y: 330 },
-        { x: 2090, y: 270 },
-      ],
-      [
-        { x: 1500, y: 1100 },
-        { x: 1900, y: 900 },
-        { x: 2268, y: 742 },
-      ],
     ],
     boss: { name: '赤沙蠍王', x: 1760, y: 360 },
   },
@@ -235,32 +264,13 @@ export const MAP_LAYOUTS: Record<MapId, MapLayout> = {
     portals: portals([
       { id: 'to-desert', x: 180, y: 640, dest: 'desert', recLevel: 5 },
       { id: 'to-altar', x: 2060, y: 640, dest: 'altar', recLevel: 15 },
+      { id: 'to-kunlun', x: 1120, y: 180, dest: 'kunlun', recLevel: 35 },
     ]),
     roads: [
       [
         { x: 360, y: 1100 },
         { x: 680, y: 900 },
         { x: 980, y: 720 },
-      ],
-      [
-        { x: 980, y: 720 },
-        { x: 1260, y: 920 },
-        { x: 1500, y: 1100 },
-      ],
-      [
-        { x: 980, y: 720 },
-        { x: 1320, y: 540 },
-        { x: 1680, y: 420 },
-      ],
-      [
-        { x: 1680, y: 420 },
-        { x: 1900, y: 330 },
-        { x: 2090, y: 270 },
-      ],
-      [
-        { x: 1500, y: 1100 },
-        { x: 1900, y: 900 },
-        { x: 2268, y: 742 },
       ],
     ],
     boss: { name: '寒潭妖將', x: 1120, y: 400 },
@@ -289,30 +299,110 @@ export const MAP_LAYOUTS: Record<MapId, MapLayout> = {
         { x: 680, y: 900 },
         { x: 980, y: 720 },
       ],
-      [
-        { x: 980, y: 720 },
-        { x: 1260, y: 920 },
-        { x: 1500, y: 1100 },
-      ],
-      [
-        { x: 980, y: 720 },
-        { x: 1320, y: 540 },
-        { x: 1680, y: 420 },
-      ],
-      [
-        { x: 1680, y: 420 },
-        { x: 1900, y: 330 },
-        { x: 2090, y: 270 },
-      ],
-      [
-        { x: 1500, y: 1100 },
-        { x: 1900, y: 900 },
-        { x: 2100, y: 520 },
-      ],
     ],
     boss: { name: '鎮殿魔王', x: 1120, y: 400 },
   },
+  peach: {
+    spawnX: 700,
+    spawnY: 620,
+    safeName: '桃花渡口',
+    zones: [
+      { id: 'safe', name: '桃花渡口', kind: 'safe', x: 700, y: 620, radius: 240 },
+      { id: 'bandit', name: '太湖水寨', kind: 'camp', x: 380, y: 860, radius: 160 },
+      { id: 'serpent', name: '畫舫劍奴', kind: 'camp', x: 1180, y: 900, radius: 150 },
+      { id: 'golem', name: '石橋伏兵', kind: 'camp', x: 1560, y: 420, radius: 148 },
+      { id: 'boss', name: '浪人碼頭', kind: 'boss', x: 1760, y: 760, radius: 160 },
+    ],
+    camps: [
+      { id: 'bandit', name: '太湖水寨', x: 380, y: 860, radius: 140, count: 15, mobName: '太湖水賊', sprite: 'bandit' },
+      { id: 'serpent', name: '畫舫劍奴', x: 1180, y: 900, radius: 136, count: 15, mobName: '桃花劍奴', sprite: 'serpent' },
+      { id: 'golem', name: '石橋伏兵', x: 1560, y: 420, radius: 128, count: 14, mobName: '桃花劍奴', sprite: 'golem', elite: true },
+    ],
+    npcs: villageNpcs('peach', 700, 620, '渡口船娘'),
+    portals: portals([
+      { id: 'to-bamboo', x: 220, y: 600, dest: 'bamboo', recLevel: 1 },
+      { id: 'to-valley', x: 2060, y: 380, dest: 'valley', recLevel: 22 },
+    ]),
+    roads: [
+      [
+        { x: 320, y: 720 },
+        { x: 700, y: 620 },
+        { x: 1120, y: 760 },
+      ],
+      [
+        { x: 1120, y: 760 },
+        { x: 1560, y: 520 },
+        { x: 1960, y: 420 },
+      ],
+    ],
+    boss: { name: '血手浪人', x: 1760, y: 760 },
+  },
+  valley: {
+    spawnX: 460,
+    spawnY: 720,
+    safeName: '劍谷山門',
+    zones: [
+      { id: 'safe', name: '劍谷山門', kind: 'safe', x: 460, y: 720, radius: 220 },
+      { id: 'bandit', name: '叛徒竹寨', kind: 'camp', x: 720, y: 440, radius: 150 },
+      { id: 'golem', name: '劍傀石坪', kind: 'camp', x: 1560, y: 860, radius: 150 },
+      { id: 'serpent', name: '溪谷伏兵', kind: 'camp', x: 1780, y: 540, radius: 148 },
+      { id: 'boss', name: '太極劍坪', kind: 'boss', x: 1120, y: 640, radius: 170 },
+    ],
+    camps: [
+      { id: 'bandit', name: '叛徒竹寨', x: 720, y: 440, radius: 136, count: 15, mobName: '劍谷叛徒', sprite: 'bandit' },
+      { id: 'golem', name: '劍傀石坪', x: 1560, y: 860, radius: 136, count: 15, mobName: '青竹劍傀', sprite: 'golem' },
+      { id: 'serpent', name: '溪谷伏兵', x: 1780, y: 540, radius: 128, count: 14, mobName: '劍谷叛徒', sprite: 'serpent', elite: true },
+    ],
+    npcs: villageNpcs('valley', 460, 720, '劍谷執事'),
+    portals: portals([
+      { id: 'to-peach', x: 180, y: 760, dest: 'peach', recLevel: 10 },
+      { id: 'to-grove', x: 360, y: 300, dest: 'grove', recLevel: 6 },
+      { id: 'to-kunlun', x: 2060, y: 340, dest: 'kunlun', recLevel: 35 },
+    ]),
+    roads: [
+      [
+        { x: 280, y: 820 },
+        { x: 640, y: 720 },
+        { x: 1120, y: 640 },
+      ],
+    ],
+    boss: { name: '獨孤劍魔', x: 1120, y: 640 },
+  },
+  kunlun: {
+    spawnX: 1120,
+    spawnY: 900,
+    safeName: '雪嶺天門',
+    zones: [
+      { id: 'safe', name: '雪嶺天門', kind: 'safe', x: 1120, y: 900, radius: 220 },
+      { id: 'bandit', name: '雪狼坡', kind: 'camp', x: 620, y: 700, radius: 150 },
+      { id: 'golem', name: '寒冰護法台', kind: 'camp', x: 1680, y: 700, radius: 150 },
+      { id: 'serpent', name: '晶簇雪原', kind: 'camp', x: 700, y: 1040, radius: 148 },
+      { id: 'boss', name: '玄冰神殿', kind: 'boss', x: 1120, y: 420, radius: 170 },
+    ],
+    camps: [
+      { id: 'bandit', name: '雪狼坡', x: 620, y: 700, radius: 136, count: 15, mobName: '雪域妖狼', sprite: 'wolf' },
+      { id: 'golem', name: '寒冰護法台', x: 1680, y: 700, radius: 136, count: 15, mobName: '寒冰護法', sprite: 'golem' },
+      { id: 'serpent', name: '晶簇雪原', x: 700, y: 1040, radius: 128, count: 14, mobName: '雪域妖狼', sprite: 'wolf', elite: true },
+    ],
+    npcs: villageNpcs('kunlun', 1120, 900, '守嶺仙吏'),
+    portals: portals([
+      { id: 'to-valley', x: 280, y: 900, dest: 'valley', recLevel: 22 },
+      { id: 'to-frost', x: 1980, y: 900, dest: 'frost', recLevel: 10 },
+    ]),
+    roads: [
+      [
+        { x: 1120, y: 1080 },
+        { x: 1120, y: 780 },
+        { x: 1120, y: 500 },
+      ],
+    ],
+    boss: { name: '玄冰教主', x: 1120, y: 420 },
+  },
 }
+
+export const MAP_LAYOUTS: Record<MapId, MapLayout> = Object.fromEntries(
+  (Object.keys(RAW_LAYOUTS) as MapId[]).map((id) => [id, scaleLayout(RAW_LAYOUTS[id]!)]),
+) as Record<MapId, MapLayout>
 
 export function layoutOf(mapId: MapId): MapLayout {
   return MAP_LAYOUTS[mapId]
@@ -320,6 +410,17 @@ export function layoutOf(mapId: MapId): MapLayout {
 
 export function portalLabel(dest: MapId, recLevel: number): string {
   return `前往：${MAPS[dest].name} (建議 Lv.${recLevel})`
+}
+
+export function linkedMaps(id: MapId): MapId[] {
+  return MAP_LINKS[id] ?? []
+}
+
+export function clampWorld(x: number, y: number): { x: number; y: number } {
+  return {
+    x: Math.max(40, Math.min(WORLD_W - 40, x)),
+    y: Math.max(40, Math.min(WORLD_H - 40, y)),
+  }
 }
 
 export const JIANGHU_NAMES = [

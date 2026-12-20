@@ -19,15 +19,17 @@ export const NAV_CELL = 30
 export const LOOT_CLEARANCE = 16
 const MAP_IMG_W = 1280
 const MAP_IMG_H = 720
+const NEW_IMG_W = 1600
+const NEW_IMG_H = 900
 
 export function worldBounds(dungeon: boolean): { w: number; h: number } {
   return dungeon ? { w: DUNGEON_W, h: DUNGEON_H } : { w: WORLD_W, h: WORLD_H }
 }
 
-function scaleRects(rects: Rect[], dungeon: boolean): Rect[] {
+function scaleRects(rects: Rect[], dungeon: boolean, imgW = MAP_IMG_W, imgH = MAP_IMG_H): Rect[] {
   const { w, h } = worldBounds(dungeon)
-  const sx = w / MAP_IMG_W
-  const sy = h / MAP_IMG_H
+  const sx = w / imgW
+  const sy = h / imgH
   return rects.map((r) => ({ x: r.x * sx, y: r.y * sy, w: r.w * sx, h: r.h * sy }))
 }
 
@@ -106,13 +108,75 @@ function arenaObstaclesImg(): Rect[] {
   ]
 }
 
-export function occlusionProps(mapId: MapId, dungeon: boolean): OcclusionProp[] {
-  if (dungeon || mapId !== 'bamboo') return []
+function peachObstaclesImg(): Rect[] {
   return [
-    { kind: 'archway', x: 980, y: 700, scale: 0.46 },
-    { kind: 'pavilion', x: 1380, y: 620, scale: 0.44 },
-    { kind: 'archway', x: 1120, y: 430, scale: 0.4 },
+    { x: 0, y: 0, w: 640, h: 248 },
+    { x: 1290, y: 18, w: 310, h: 168 },
+    { x: 1300, y: 230, w: 300, h: 150 },
+    { x: 1310, y: 430, w: 290, h: 250 },
+    { x: 1040, y: 700, w: 560, h: 200 },
+    { x: 0, y: 760, w: 200, h: 140 },
+    { x: 0, y: 0, w: 16, h: 900 },
+    { x: 1584, y: 0, w: 16, h: 900 },
+    { x: 0, y: 884, w: 1600, h: 16 },
   ]
+}
+
+function valleyObstaclesImg(): Rect[] {
+  return [
+    { x: 40, y: 20, w: 340, h: 210 },
+    { x: 1180, y: 40, w: 420, h: 280 },
+    { x: 1280, y: 300, w: 320, h: 420 },
+    { x: 0, y: 0, w: 70, h: 900 },
+    { x: 0, y: 820, w: 420, h: 80 },
+    { x: 0, y: 0, w: 1600, h: 22 },
+    { x: 1540, y: 0, w: 60, h: 900 },
+    { x: 1480, y: 700, w: 120, h: 200 },
+  ]
+}
+
+function kunlunObstaclesImg(): Rect[] {
+  return [
+    { x: 690, y: 18, w: 240, h: 118 },
+    { x: 0, y: 0, w: 280, h: 220 },
+    { x: 1320, y: 0, w: 280, h: 220 },
+    { x: 0, y: 680, w: 240, h: 220 },
+    { x: 1360, y: 680, w: 240, h: 220 },
+    { x: 180, y: 300, w: 70, h: 70 },
+    { x: 1340, y: 300, w: 70, h: 70 },
+    { x: 200, y: 560, w: 64, h: 64 },
+    { x: 1330, y: 560, w: 64, h: 64 },
+    { x: 0, y: 0, w: 1600, h: 28 },
+    { x: 0, y: 872, w: 1600, h: 28 },
+    { x: 0, y: 0, w: 36, h: 900 },
+    { x: 1564, y: 0, w: 36, h: 900 },
+  ]
+}
+
+function groveObstaclesImg(): Rect[] {
+  return [
+    { x: 0, y: 0, w: 180, h: 720 },
+    { x: 1100, y: 0, w: 180, h: 720 },
+    { x: 0, y: 0, w: 1280, h: 36 },
+    { x: 0, y: 684, w: 1280, h: 36 },
+    { x: 520, y: 80, w: 240, h: 90 },
+  ]
+}
+
+export function occlusionProps(mapId: MapId, dungeon: boolean): OcclusionProp[] {
+  if (dungeon) return []
+  const s = 3200 / 2240
+  if (mapId === 'bamboo') {
+    return [
+      { kind: 'archway', x: 980 * s, y: 700 * s, scale: 0.46 },
+      { kind: 'pavilion', x: 1380 * s, y: 620 * s, scale: 0.44 },
+      { kind: 'archway', x: 1120 * s, y: 430 * s, scale: 0.4 },
+    ]
+  }
+  if (mapId === 'peach') return [{ kind: 'pavilion', x: 420 * s, y: 280 * s, scale: 0.42 }]
+  if (mapId === 'valley') return [{ kind: 'pavilion', x: 380 * s, y: 260 * s, scale: 0.4 }]
+  if (mapId === 'kunlun') return [{ kind: 'archway', x: 1120 * s, y: 520 * s, scale: 0.38 }]
+  return []
 }
 
 export function propObstacles(props: OcclusionProp[]): Rect[] {
@@ -134,13 +198,25 @@ export function propObstacles(props: OcclusionProp[]): Rect[] {
 }
 
 export function obstaclesFor(mapId: MapId, dungeon: boolean): Rect[] {
-  const img =
-    dungeon || mapId === 'frost' || mapId === 'altar'
-      ? arenaObstaclesImg()
-      : mapId === 'desert'
-        ? desertObstaclesImg()
-        : cityObstaclesImg()
-  return [...scaleRects(img, dungeon), ...propObstacles(occlusionProps(mapId, dungeon))]
+  if (dungeon || mapId === 'frost' || mapId === 'altar') {
+    return [...scaleRects(arenaObstaclesImg(), dungeon), ...propObstacles(occlusionProps(mapId, dungeon))]
+  }
+  if (mapId === 'desert') {
+    return [...scaleRects(desertObstaclesImg(), dungeon), ...propObstacles(occlusionProps(mapId, dungeon))]
+  }
+  if (mapId === 'peach') {
+    return [...scaleRects(peachObstaclesImg(), dungeon, NEW_IMG_W, NEW_IMG_H), ...propObstacles(occlusionProps(mapId, dungeon))]
+  }
+  if (mapId === 'valley') {
+    return [...scaleRects(valleyObstaclesImg(), dungeon, NEW_IMG_W, NEW_IMG_H), ...propObstacles(occlusionProps(mapId, dungeon))]
+  }
+  if (mapId === 'kunlun') {
+    return [...scaleRects(kunlunObstaclesImg(), dungeon, NEW_IMG_W, NEW_IMG_H), ...propObstacles(occlusionProps(mapId, dungeon))]
+  }
+  if (mapId === 'grove') {
+    return [...scaleRects(groveObstaclesImg(), dungeon), ...propObstacles(occlusionProps(mapId, dungeon))]
+  }
+  return [...scaleRects(cityObstaclesImg(), dungeon), ...propObstacles(occlusionProps(mapId, dungeon))]
 }
 
 function hits(rects: Rect[], x: number, y: number, pad = 10, dungeon = false): boolean {

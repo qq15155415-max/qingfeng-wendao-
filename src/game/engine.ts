@@ -76,6 +76,7 @@ import {
 } from './skills'
 import {
   DAILY_QUEST,
+  MAIN_QUEST_END,
   activeQuestHud,
   autoQuestPlan,
   currentMain,
@@ -89,6 +90,13 @@ import {
   questViews,
   titleBadge,
 } from './quests'
+import {
+  ARTIFACTS,
+  HIDDENS,
+  artifactStarCost,
+  hiddenRankCost,
+  relicBonuses,
+} from './relics'
 import { makeRibbons, stepRibbon } from './animator'
 import { dustColors } from './gearLook'
 import {
@@ -125,6 +133,8 @@ import type {
   Item,
   JianghuActor,
   LootDrop,
+  ArtifactId,
+  HiddenId,
   MapId,
   MeridianId,
   MinimapFrame,
@@ -246,6 +256,11 @@ export class GameEngine {
   dungeon: DungeonRun | null = null
   escort: EscortRun | null = null
   bowHits = 0
+  artifactHits = 0
+  hiddenHits = 0
+  artifactProcCd = 0
+  hiddenProcCd = 0
+  levelUpFx = 0
   comboBanner = ''
   comboBannerLife = 0
 
@@ -604,7 +619,8 @@ export class GameEngine {
     this.save.mounted = !this.save.mounted
     this.note(this.save.mounted ? `翻身上馬：${MOUNTS[this.save.mountTier]!.name}` : '下馬步行')
     this.refreshStats()
-    this.audio.ui()
+    if (this.save.mounted) this.audio.mountAdvance()
+    else this.audio.ui()
   }
 
   setAutoMount(v: boolean): void {
@@ -672,7 +688,7 @@ export class GameEngine {
     const dlg = dialogueFor(this.save, npc)
     if (!dlg.canAccept) return false
     const step = this.save.mainQuest ?? 1
-    if (step > 10) {
+    if (step > MAIN_QUEST_END) {
       this.save.dailyDone = false
       this.save.dailyKills = 0
       this.note('接下日常除魔懸賞')
@@ -708,7 +724,7 @@ export class GameEngine {
       return false
     }
     const step = this.save.mainQuest ?? 1
-    if (step > 10) {
+    if (step > MAIN_QUEST_END) {
       if ((this.save.dailyKills ?? 0) < DAILY_QUEST.need) {
         this.note('懸賞尚未完成')
         return false
@@ -720,7 +736,7 @@ export class GameEngine {
       this.save.dailyDone = true
       this.note('日常懸賞已了')
       this.pushLog('完成日常除魔懸賞', 'quest')
-      this.audio.success()
+      this.audio.questComplete()
       this.persist()
       if (!silent) this.openDialogue(npc)
       else this.dialogueNpc = null
@@ -753,14 +769,14 @@ export class GameEngine {
     if (def.step === 1) this.grantSkillBook('earth-slash', true)
     if (def.step === 2) this.grantSkillBook('vajra-shield', true)
     this.save.mainQuest = def.step + 1
-    this.save.questAccepted = def.step + 1 > 10
+    this.save.questAccepted = def.step + 1 > MAIN_QUEST_END
     this.save.questKills = 0
     this.save.questLooted = false
     this.unlockMaps()
     this.autoEquipSilent()
     this.note(`完成任務：${def.title}`)
     this.pushLog(`完成主線：${def.title}`, 'quest')
-    this.audio.success()
+    this.audio.questComplete()
     this.persist()
     if (!silent) this.openDialogue(npc)
     else this.dialogueNpc = null
@@ -790,7 +806,7 @@ export class GameEngine {
     this.refreshStats()
     this.note(`裝備${item.name}`)
     this.persist()
-    this.audio.ui()
+    this.audio.equipGear()
   }
 
   unequip(slot: SlotId): void {
@@ -898,7 +914,7 @@ export class GameEngine {
     if (Math.random() <= enhanceChance(item.enhance)) {
       item.enhance += 1
       this.note(`${item.name} 強化成功 +${item.enhance}`)
-      this.audio.success()
+      this.audio.gearEnhance()
     } else {
       this.note(`${item.name} 強化失敗，材料已耗`)
       this.audio.fail()
@@ -931,7 +947,7 @@ export class GameEngine {
       this.save.meridians[id] = lv + 1
       this.refreshStats()
       this.note(`${MERIDIAN_NAMES[id]}穴位貫通${copper ? '（銅人護脈）' : ''}`)
-      this.audio.success()
+      this.audio.meridianBreakthrough()
     } else {
       this.note(`${MERIDIAN_NAMES[id]}沖穴未成，真氣已耗`)
       this.audio.fail()
@@ -1022,7 +1038,7 @@ export class GameEngine {
       this.save.mounted = true
       this.refreshStats()
       this.note(`坐騎進階成功：${MOUNTS[this.save.mountTier]!.name}`)
-      this.audio.success()
+      this.audio.mountAdvance()
     } else {
       this.save.mountBlessing = clamp(this.save.mountBlessing + 18, 0, MOUNT_BLESSING_MAX)
       this.note(`進階失敗，祝福值提升至${this.save.mountBlessing}`)
@@ -1068,7 +1084,7 @@ export class GameEngine {
     this.refreshStats()
     this.note(`${def.name} 突破至${rankLabel(rank + 1)}`)
     this.pushLog(`${def.name} 突破至${rankLabel(rank + 1)}`, 'quest')
-    this.audio.success()
+    this.audio.skillLearn()
     this.persist()
     return true
   }
@@ -1150,13 +1166,13 @@ export class GameEngine {
       this.note(`研習${def.bookName}，領悟${def.name}（第一重）`)
       this.pushLog(`學會武學：${def.name}`, 'quest')
       this.spawnFx(def.vfx === 'shield' ? 'seal' : def.vfx, this.px, this.py - 20, 140, 0.4, 0)
-      this.audio.success()
+      this.audio.skillLearn()
     } else if (rank < MAX_SKILL_RANK) {
       this.save.learnedSkills = { ...(this.save.learnedSkills ?? {}), [skillId]: rank + 1 }
       this.refreshStats()
       this.note(`${def.name} 以秘笈突破至${rankLabel(rank + 1)}`)
       this.pushLog(`${def.name} 突破至${rankLabel(rank + 1)}`, 'quest')
-      this.audio.success()
+      this.audio.skillLearn()
     } else {
       this.save.qi += 12
       this.note(`${def.bookName}已臻化境，化為真氣`)
@@ -1244,6 +1260,7 @@ export class GameEngine {
       def: this.stats.def,
       crit: this.stats.crit,
       dodge: this.stats.dodge,
+      spd: this.stats.spd,
       realmName: REALM_NAMES[this.save.realm],
       mapId: this.viewMapId(),
       mapName: this.dungeon ? DUNGEONS[this.dungeon.id].name : MAPS[this.save.mapId].name,
@@ -1348,6 +1365,15 @@ export class GameEngine {
       bowBlessingMax: BOW_BLESSING_MAX,
       bowStones: this.save.bowStones ?? 0,
       bowName: bow.name,
+      artifactId: this.save.artifactId ?? null,
+      artifacts: { ...(this.save.artifacts ?? {}) },
+      artifactEssence: this.save.artifactEssence ?? 0,
+      artifactName: this.save.artifactId ? ARTIFACTS[this.save.artifactId].name : '尚未覺醒',
+      hiddenId: this.save.hiddenId ?? null,
+      hiddenWeapons: { ...(this.save.hiddenWeapons ?? {}) },
+      hiddenOre: this.save.hiddenOre ?? 0,
+      hiddenName: this.save.hiddenId ? HIDDENS[this.save.hiddenId].name : '尚未鍛造',
+      upgradeDots: this.upgradeDots(),
       dungeon: this.dungeon
         ? {
             id: this.dungeon.id,
@@ -1429,8 +1455,8 @@ export class GameEngine {
     this.save.mounted = true
     this.save.mountUnlocked = true
     this.save.exp = Math.max(this.save.exp, 18)
-    this.px = 1120
-    this.py = 780
+    this.px = layoutOf(this.save.mapId).spawnX
+    this.py = layoutOf(this.save.mapId).spawnY
     this.faceRight = true
     this.pointerTarget = null
     this.pending = null
@@ -1607,8 +1633,10 @@ export class GameEngine {
     this.updateMeditate(dt)
     this.updateDungeon(dt)
     this.updateEscort(dt)
+    this.updateRelics(dt)
     this.updatePortals()
     this.unlockMaps()
+    if (this.levelUpFx > 0) this.levelUpFx = Math.max(0, this.levelUpFx - dt)
     if (this.comboBannerLife > 0) this.comboBannerLife = Math.max(0, this.comboBannerLife - dt)
 
     this.input.attack = false
@@ -1933,6 +1961,7 @@ export class GameEngine {
     if (locked && dist(locked.x, locked.y, this.px, this.py) <= reach + locked.radius + 10) {
       this.hurtEnemy(locked, mul, false)
       this.tryBowProc()
+      this.tryRelicProc()
       return
     }
     for (const e of this.enemies) {
@@ -1945,6 +1974,7 @@ export class GameEngine {
       }
     }
     this.tryBowProc()
+    this.tryRelicProc()
   }
 
   private trySkill(index: number): void {
@@ -2218,6 +2248,12 @@ export class GameEngine {
     if (e.boss || Math.random() < 0.1) {
       this.spawnLoot({ kind: 'pill', amount: 1, rarity: 'orange', label: '坐騎進階丹', x: e.x, y: e.y })
     }
+    if (e.boss || e.elite || Math.random() < 0.14) {
+      this.save.artifactEssence = (this.save.artifactEssence ?? 0) + (e.boss ? 2 : 1)
+    }
+    if (e.boss || e.elite || Math.random() < 0.14) {
+      this.save.hiddenOre = (this.save.hiddenOre ?? 0) + (e.boss ? 2 : 1)
+    }
     if (Math.random() < 0.16) {
       this.spawnLoot({ kind: 'qi', amount: 4, rarity: 'purple', label: '真氣丹', x: e.x, y: e.y })
     }
@@ -2382,6 +2418,10 @@ export class GameEngine {
       this.save.mp = this.stats.maxMp
       this.note(`境界提升，等級 ${this.save.level}`)
       this.audio.levelup()
+      this.levelUpFx = 1.35
+      this.spawnFx('lotus', this.px, this.py - 10, 220, 1.2, 0)
+      this.spawnFx('shock', this.px, this.py, 180, 0.7, 0)
+      this.ring(this.px, this.py, 90, '#ffe7a8')
     }
   }
 
@@ -3001,6 +3041,16 @@ export class GameEngine {
       e.attackAnim = Math.max(0, (e.attackAnim ?? 0) - dt)
       e.lean = (e.lean ?? 0) * Math.max(0, 1 - dt * 6)
       e.slow = Math.max(0, e.slow - dt)
+      if ((e.poison ?? 0) > 0) {
+        e.poison = Math.max(0, (e.poison ?? 0) - dt)
+        e.hp -= Math.max(1, this.stats.atk * 0.08) * dt
+        if (e.hp <= 0) this.killEnemy(e, true)
+      }
+      if ((e.bleed ?? 0) > 0) {
+        e.bleed = Math.max(0, (e.bleed ?? 0) - dt)
+        e.hp -= Math.max(1, this.stats.atk * 0.1) * dt
+        if (e.hp <= 0) this.killEnemy(e, true)
+      }
       e.attackCd = Math.max(0, e.attackCd - dt)
       e.skillCd = Math.max(0, e.skillCd - dt)
       e.idleTimer -= dt
@@ -3213,6 +3263,8 @@ export class GameEngine {
           const mul = p.damage / Math.max(1, this.stats.atk)
           this.hurtEnemy(e, mul, false)
           if (p.slow) e.slow = p.slow
+          if (p.poison) e.poison = Math.max(e.poison ?? 0, 3.2)
+          if (p.bleed) e.bleed = Math.max(e.bleed ?? 0, 3.4)
           p.life = 0
           break
         }
@@ -3487,7 +3539,13 @@ export class GameEngine {
     for (const id of MAP_ORDER) {
       const byLevel = this.save.level >= MAPS[id].unlockLevel
       const byQuest =
-        (id === 'desert' && step >= 7) || (id === 'frost' && step >= 9) || (id === 'altar' && step >= 10)
+        (id === 'desert' && step >= 7) ||
+        (id === 'frost' && step >= 9) ||
+        (id === 'altar' && step >= 10) ||
+        (id === 'grove' && step >= 6) ||
+        (id === 'peach' && step >= 11) ||
+        (id === 'valley' && step >= 13) ||
+        (id === 'kunlun' && step >= 15)
       if ((byLevel || byQuest || id === 'bamboo') && !this.save.unlockedMaps.includes(id)) {
         this.save.unlockedMaps.push(id)
         this.note(`新地圖開啟：${MAPS[id].name}`)
@@ -3728,7 +3786,17 @@ export class GameEngine {
       boss: opts.boss,
       elite: opts.elite,
       level: opts.level,
-      color: opts.boss ? '#c4452d' : map.id === 'frost' ? '#8eb8cc' : map.id === 'desert' ? '#c4924a' : map.id === 'altar' ? '#8a4a78' : '#4f8a5a',
+      color: opts.boss
+        ? '#c4452d'
+        : map.id === 'frost' || map.id === 'kunlun'
+          ? '#8eb8cc'
+          : map.id === 'desert'
+            ? '#c4924a'
+            : map.id === 'altar'
+              ? '#8a4a78'
+              : map.id === 'peach'
+                ? '#c46a7a'
+                : '#4f8a5a',
       accent: opts.boss ? '#ffd27a' : '#f0e2c4',
       attackCd: 0.8,
       skillCd: 3.2,
@@ -3811,21 +3879,23 @@ export class GameEngine {
     if (this.ambient.length < 36) {
       const map = this.viewMapId()
       const color =
-        map === 'bamboo'
-          ? 'rgba(170, 210, 120, 0.85)'
-          : map === 'desert'
-            ? 'rgba(230, 196, 130, 0.7)'
-            : map === 'frost'
-              ? 'rgba(210, 236, 255, 0.7)'
-              : 'rgba(255, 140, 60, 0.85)'
+        map === 'peach'
+          ? 'rgba(255, 176, 196, 0.9)'
+          : map === 'valley' || map === 'grove' || map === 'bamboo'
+            ? 'rgba(150, 214, 120, 0.85)'
+            : map === 'kunlun' || map === 'frost'
+              ? 'rgba(230, 244, 255, 0.88)'
+              : map === 'desert'
+                ? 'rgba(230, 196, 130, 0.7)'
+                : 'rgba(255, 140, 60, 0.85)'
       this.ambient.push({
         x: this.camX + rand(0, this.viewW),
         y: this.camY + rand(-20, this.viewH),
-        vx: map === 'desert' ? rand(18, 46) : rand(-16, 16),
-        vy: map === 'altar' ? rand(-28, -8) : rand(12, 36),
+        vx: map === 'desert' ? rand(18, 46) : map === 'peach' ? rand(-22, 10) : rand(-16, 16),
+        vy: map === 'altar' ? rand(-28, -8) : map === 'kunlun' ? rand(18, 42) : map === 'peach' ? rand(10, 28) : rand(12, 36),
         life: rand(2.4, 5.2),
         max: 5.2,
-        size: map === 'bamboo' ? rand(2.2, 4.4) : rand(1.2, 2.8),
+        size: map === 'bamboo' || map === 'valley' || map === 'peach' ? rand(2.4, 4.8) : rand(1.2, 2.8),
         color,
         rot: rand(0, Math.PI * 2),
         spin: rand(-1.4, 1.4),
@@ -4414,6 +4484,284 @@ export class GameEngine {
     this.camPunchX = this.camPunchVX
     this.camPunchY = this.camPunchVY
     this.shake = Math.max(this.shake, mag)
+  }
+
+  travelTo(id: MapId): void {
+    if (this.dungeon) {
+      this.note('身在副本，無法傳送')
+      return
+    }
+    if (!this.save.unlockedMaps.includes(id)) {
+      this.note(`${MAPS[id].name}尚未開啟`)
+      this.audio.fail()
+      return
+    }
+    this.switchMap(id)
+    this.audio.ui()
+  }
+
+  awakenArtifact(id: ArtifactId): void {
+    const def = ARTIFACTS[id]
+    if (this.save.level < def.unlockLevel) {
+      this.note(`需等級 ${def.unlockLevel} 方可覺醒${def.name}`)
+      this.audio.fail()
+      return
+    }
+    const cur = this.save.artifacts?.[id]
+    if (cur?.awakened) {
+      this.save.artifactId = id
+      this.refreshStats()
+      this.note(`已裝備神器：${def.name}`)
+      this.audio.equipGear()
+      this.persist()
+      return
+    }
+    const cost = def.awakenCost
+    if ((this.save.artifactEssence ?? 0) < cost.essence || this.save.gold < cost.gold || this.save.qi < cost.qi) {
+      this.note('神器精華、銅幣或真氣不足')
+      this.audio.fail()
+      return
+    }
+    this.save.artifactEssence = (this.save.artifactEssence ?? 0) - cost.essence
+    this.save.gold -= cost.gold
+    this.save.qi -= cost.qi
+    this.save.artifacts = { ...(this.save.artifacts ?? {}), [id]: { awakened: true, star: 1 } }
+    this.save.artifactId = id
+    this.refreshStats()
+    this.note(`神器覺醒：${def.name}`)
+    this.audio.gearEnhance()
+    this.spawnFx('lotus', this.px, this.py - 8, 180, 0.8, 0)
+    this.persist()
+  }
+
+  refineArtifact(id: ArtifactId): void {
+    const st = this.save.artifacts?.[id]
+    if (!st?.awakened) {
+      this.note('請先覺醒此神器')
+      return
+    }
+    if (st.star >= 5) {
+      this.note('神器已至五星')
+      return
+    }
+    const cost = artifactStarCost(st.star)
+    if ((this.save.artifactEssence ?? 0) < cost.essence || this.save.gold < cost.gold) {
+      this.note('神器精華或銅幣不足')
+      this.audio.fail()
+      return
+    }
+    this.save.artifactEssence = (this.save.artifactEssence ?? 0) - cost.essence
+    this.save.gold -= cost.gold
+    st.star += 1
+    this.save.artifacts = { ...(this.save.artifacts ?? {}), [id]: st }
+    this.refreshStats()
+    this.note(`${ARTIFACTS[id].name} 煉化至 ${st.star} 星`)
+    this.audio.gearEnhance()
+    this.persist()
+  }
+
+  forgeHidden(id: HiddenId): void {
+    const def = HIDDENS[id]
+    if (this.save.level < def.unlockLevel) {
+      this.note(`需等級 ${def.unlockLevel} 方可鍛造${def.name}`)
+      this.audio.fail()
+      return
+    }
+    const cur = this.save.hiddenWeapons?.[id]
+    if (cur?.forged) {
+      this.save.hiddenId = id
+      this.refreshStats()
+      this.note(`已裝備暗器：${def.name}`)
+      this.audio.equipGear()
+      this.persist()
+      return
+    }
+    if ((this.save.hiddenOre ?? 0) < def.forgeCost.ore || this.save.gold < def.forgeCost.gold) {
+      this.note('暗器礦砂或銅幣不足')
+      this.audio.fail()
+      return
+    }
+    this.save.hiddenOre = (this.save.hiddenOre ?? 0) - def.forgeCost.ore
+    this.save.gold -= def.forgeCost.gold
+    this.save.hiddenWeapons = { ...(this.save.hiddenWeapons ?? {}), [id]: { forged: true, rank: 1 } }
+    this.save.hiddenId = id
+    this.refreshStats()
+    this.note(`暗器鍛成：${def.name}`)
+    this.audio.gearEnhance()
+    this.persist()
+  }
+
+  refineHidden(id: HiddenId): void {
+    const st = this.save.hiddenWeapons?.[id]
+    if (!st?.forged) {
+      this.note('請先鍛造此暗器')
+      return
+    }
+    if (st.rank >= 8) {
+      this.note('暗器已至極致')
+      return
+    }
+    const cost = hiddenRankCost(st.rank)
+    if ((this.save.hiddenOre ?? 0) < cost.ore || this.save.gold < cost.gold) {
+      this.note('暗器礦砂或銅幣不足')
+      this.audio.fail()
+      return
+    }
+    this.save.hiddenOre = (this.save.hiddenOre ?? 0) - cost.ore
+    this.save.gold -= cost.gold
+    st.rank += 1
+    this.save.hiddenWeapons = { ...(this.save.hiddenWeapons ?? {}), [id]: st }
+    this.refreshStats()
+    this.note(`${HIDDENS[id].name} 精煉至 ${st.rank} 階`)
+    this.audio.gearEnhance()
+    this.persist()
+  }
+
+  debugShowcaseGear(): void {
+    this.save.stones = Math.max(this.save.stones, 20)
+    this.save.gold = Math.max(this.save.gold, 2000)
+    this.save.artifactEssence = Math.max(this.save.artifactEssence ?? 0, 30)
+    this.save.hiddenOre = Math.max(this.save.hiddenOre ?? 0, 30)
+    this.save.qi = Math.max(this.save.qi, 80)
+    this.save.level = Math.max(this.save.level, 18)
+    this.unlockMaps()
+    if (!this.save.artifacts?.xuanyuan?.awakened) this.awakenArtifact('xuanyuan')
+    if (!this.save.hiddenWeapons?.lihua?.forged) this.forgeHidden('lihua')
+    this.save.mounted = false
+    this.emitHud()
+  }
+
+  debugTravel(id: MapId): void {
+    if (!this.save.unlockedMaps.includes(id)) this.save.unlockedMaps.push(id)
+    this.switchMap(id)
+    this.debugCombatShot()
+    this.emitHud()
+  }
+
+  private upgradeDots(): HudSnapshot['upgradeDots'] {
+    const merReady = Object.entries(this.save.meridians).some(([, lv]) => {
+      if (lv >= MERIDIAN_NODES) return false
+      const cost = meridianCost(lv)
+      return this.save.qi >= cost.qi && this.save.xiuwei >= cost.xiuwei
+    })
+    const mountReady = this.save.mountUnlocked && this.save.mountTier < MOUNTS.length - 1 && this.save.pills >= 1
+    const enhanceReady = SLOT_ORDER.some((slot) => {
+      const item = this.save.equipment[slot]
+      if (!item || item.enhance >= 15) return false
+      const cost = enhanceCost(item.enhance)
+      return this.save.stones >= cost.stones && this.save.gold >= cost.gold
+    })
+    const bagReady = this.save.inventory.some((it) => strongerThanEquipped(it, this.save))
+    const artReady = (Object.keys(ARTIFACTS) as ArtifactId[]).some((id) => {
+      const def = ARTIFACTS[id]
+      const st = this.save.artifacts?.[id]
+      if (!st?.awakened) {
+        return (
+          this.save.level >= def.unlockLevel &&
+          (this.save.artifactEssence ?? 0) >= def.awakenCost.essence &&
+          this.save.gold >= def.awakenCost.gold &&
+          this.save.qi >= def.awakenCost.qi
+        )
+      }
+      if (st.star >= 5) return false
+      const cost = artifactStarCost(st.star)
+      return (this.save.artifactEssence ?? 0) >= cost.essence && this.save.gold >= cost.gold
+    })
+    const hidReady = (Object.keys(HIDDENS) as HiddenId[]).some((id) => {
+      const def = HIDDENS[id]
+      const st = this.save.hiddenWeapons?.[id]
+      if (!st?.forged) {
+        return this.save.level >= def.unlockLevel && (this.save.hiddenOre ?? 0) >= def.forgeCost.ore && this.save.gold >= def.forgeCost.gold
+      }
+      if (st.rank >= 8) return false
+      const cost = hiddenRankCost(st.rank)
+      return (this.save.hiddenOre ?? 0) >= cost.ore && this.save.gold >= cost.gold
+    })
+    const martialReady = this.save.inventory.some((i) => isSkillBook(i) && i.skillId && !isLearned(this.save, i.skillId))
+    return {
+      character: bagReady || enhanceReady,
+      bag: bagReady,
+      meridian: merReady,
+      mount: !!mountReady,
+      artifact: artReady,
+      hidden: hidReady,
+      martial: martialReady,
+      enhance: enhanceReady,
+    }
+  }
+
+  private updateRelics(dt: number): void {
+    this.artifactProcCd = Math.max(0, this.artifactProcCd - dt)
+    this.hiddenProcCd = Math.max(0, this.hiddenProcCd - dt)
+    if (this.artifactProcCd <= 0 && this.save.artifactId && this.save.artifacts?.[this.save.artifactId]?.awakened) {
+      const near = this.enemies.some((e) => e.alive && dist(e.x, e.y, this.px, this.py) < 260)
+      if (near) this.fireArtifactProc()
+    }
+    if (this.hiddenProcCd <= 0 && this.save.hiddenId && this.save.hiddenWeapons?.[this.save.hiddenId]?.forged) {
+      const near = this.enemies.some((e) => e.alive && dist(e.x, e.y, this.px, this.py) < 280)
+      if (near) this.fireHiddenProc()
+    }
+  }
+
+  private tryRelicProc(): void {
+    this.artifactHits += 1
+    this.hiddenHits += 1
+    if (this.artifactHits >= 5) {
+      this.artifactHits = 0
+      this.fireArtifactProc()
+    }
+    if (this.hiddenHits >= 4) {
+      this.hiddenHits = 0
+      this.fireHiddenProc()
+    }
+  }
+
+  private fireArtifactProc(): void {
+    const id = this.save.artifactId
+    if (!id) return
+    const st = this.save.artifacts?.[id]
+    if (!st?.awakened) return
+    const def = ARTIFACTS[id]
+    this.artifactProcCd = 6.4 - st.star * 0.35
+    this.popBrush(this.px, this.py - 86, `「${def.proc}」`, def.color)
+    this.spawnFx(id === 'pangu' || id === 'donghuang' ? 'shock' : 'swordrain', this.px, this.py - 12, 210, 0.55, this.facing)
+    this.ring(this.px, this.py, 70 + st.star * 8, def.color)
+    const targets = this.enemies.filter((e) => e.alive && dist(e.x, e.y, this.px, this.py) < 250)
+    for (const t of targets.slice(0, 6)) {
+      this.hurtEnemy(t, 0.72 + st.star * 0.08, false)
+      if (id === 'kunlun' || id === 'donghuang') t.slow = Math.max(t.slow, 1.6)
+    }
+    this.audio.skill(4, 'rain')
+  }
+
+  private fireHiddenProc(): void {
+    const id = this.save.hiddenId
+    if (!id) return
+    const st = this.save.hiddenWeapons?.[id]
+    if (!st?.forged) return
+    const def = HIDDENS[id]
+    this.hiddenProcCd = 4.8 - st.rank * 0.18
+    this.popBrush(this.px, this.py - 70, `「${def.name}」`, def.color)
+    this.spawnFx('needle', this.px, this.py - 16, 160, 0.4, this.facing)
+    const targets = this.enemies.filter((e) => e.alive && dist(e.x, e.y, this.px, this.py) < 280).slice(0, 7)
+    for (const t of targets) {
+      const ang = Math.atan2(t.y - this.py, t.x - this.px) + rand(-0.18, 0.18)
+      this.projectiles.push({
+        x: this.px,
+        y: this.py,
+        vx: Math.cos(ang) * 520,
+        vy: Math.sin(ang) * 520,
+        life: 0.5,
+        radius: 12,
+        damage: this.stats.atk * (0.42 + st.rank * 0.05 + relicBonuses(this.save).pierce),
+        color: def.color,
+        fromPlayer: true,
+        hidden: true,
+        poison: def.status === 'poison',
+        bleed: def.status === 'bleed',
+        slow: def.status === 'slow' ? 1.8 : undefined,
+      })
+    }
   }
 
   private playHitSfx(crit: boolean): void {

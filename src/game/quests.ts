@@ -1,4 +1,4 @@
-import { MAP_ORDER, MAPS } from './data'
+import { MAP_LINKS, MAP_ORDER, MAPS } from './data'
 import { layoutOf } from './world'
 import type { DialogueState, MapId, NpcActor, NpcDef, PersistState, QuestHud, QuestKind } from './types'
 
@@ -177,7 +177,105 @@ export const MAIN_QUESTS: MainQuestDef[] = [
     xiuwei: 24,
     exp: 280,
   },
+  {
+    step: 11,
+    id: 'mq-11',
+    title: '江南桃花渡',
+    desc: '穿過傳送陣前往江南桃花渡，擊殺六名太湖水賊。',
+    kind: 'kill',
+    need: 6,
+    giver: 'lore',
+    turnIn: 'peach-chief',
+    mapId: 'peach',
+    campId: 'bandit',
+    mobName: '太湖水賊',
+    gold: 280,
+    qi: 24,
+    xiuwei: 20,
+    exp: 260,
+  },
+  {
+    step: 12,
+    id: 'mq-12',
+    title: '血手浪人',
+    desc: '於桃花渡碼頭討伐血手浪人。',
+    kind: 'boss',
+    need: 1,
+    giver: 'peach-chief',
+    turnIn: 'peach-chief',
+    mapId: 'peach',
+    gold: 340,
+    qi: 28,
+    xiuwei: 22,
+    exp: 320,
+  },
+  {
+    step: 13,
+    id: 'mq-13',
+    title: '翠竹劍谷',
+    desc: '前往翠竹劍谷，擊殺六名劍谷叛徒。',
+    kind: 'kill',
+    need: 6,
+    giver: 'peach-chief',
+    turnIn: 'valley-chief',
+    mapId: 'valley',
+    campId: 'bandit',
+    mobName: '劍谷叛徒',
+    gold: 380,
+    qi: 30,
+    xiuwei: 24,
+    exp: 360,
+  },
+  {
+    step: 14,
+    id: 'mq-14',
+    title: '獨孤劍魔',
+    desc: '於太極劍坪挑戰獨孤劍魔。',
+    kind: 'boss',
+    need: 1,
+    giver: 'valley-chief',
+    turnIn: 'valley-chief',
+    mapId: 'valley',
+    gold: 460,
+    qi: 34,
+    xiuwei: 28,
+    exp: 420,
+  },
+  {
+    step: 15,
+    id: 'mq-15',
+    title: '昆侖雪嶺',
+    desc: '登上昆侖雪嶺，擊殺六頭雪域妖狼。',
+    kind: 'kill',
+    need: 6,
+    giver: 'valley-chief',
+    turnIn: 'kunlun-chief',
+    mapId: 'kunlun',
+    campId: 'bandit',
+    mobName: '雪域妖狼',
+    gold: 520,
+    qi: 38,
+    xiuwei: 32,
+    exp: 480,
+  },
+  {
+    step: 16,
+    id: 'mq-16',
+    title: '玄冰教主',
+    desc: '決戰昆侖雪嶺玄冰教主。其後可接日常除魔懸賞。',
+    kind: 'boss',
+    need: 1,
+    giver: 'kunlun-chief',
+    turnIn: 'kunlun-lore',
+    mapId: 'kunlun',
+    gold: 680,
+    qi: 46,
+    xiuwei: 40,
+    exp: 620,
+  },
 ]
+
+export const MAIN_QUEST_END = 16
 
 export const DAILY_QUEST = {
   id: 'daily-hunt',
@@ -249,7 +347,7 @@ export function questViews(save: PersistState): QuestHud[] {
       step: def.step,
     })
   }
-  if (step > 10) {
+  if (step > MAIN_QUEST_END) {
     const kills = save.dailyKills ?? 0
     views.push({
       id: DAILY_QUEST.id,
@@ -262,7 +360,7 @@ export function questViews(save: PersistState): QuestHud[] {
       accepted: true,
       reward: `經驗${DAILY_QUEST.exp} 銅幣${DAILY_QUEST.gold} 真氣${DAILY_QUEST.qi}`,
       kind: 'daily',
-      step: 11,
+      step: MAIN_QUEST_END + 1,
     })
   }
   return views
@@ -275,7 +373,7 @@ export function activeQuestHud(save: PersistState): QuestHud | null {
 export function npcMark(save: PersistState, npc: NpcActor): '' | '!' | '?' {
   const def = currentMain(save)
   const step = save.mainQuest ?? 1
-  if (step > 10) {
+  if (step > MAIN_QUEST_END) {
     if (npc.role === 'daily' || npc.role === 'lore') {
       if ((save.dailyKills ?? 0) >= DAILY_QUEST.need && !save.dailyDone) return '?'
       if (save.dailyDone) return '!'
@@ -325,7 +423,7 @@ export function dialogueFor(save: PersistState, npc: NpcActor): DialogueState {
     lines.push('江湖事，我略知一二。有懸賞、有傳聞，少俠但問無妨。')
   }
 
-  if (step > 10) {
+  if (step > MAIN_QUEST_END) {
     if (npc.role === 'daily' || npc.role === 'lore' || npc.role === 'chief') {
       questTitle = DAILY_QUEST.title
       questDesc = DAILY_QUEST.desc
@@ -397,7 +495,7 @@ export function grantQuestRewards(save: PersistState, def: MainQuestDef): void {
 }
 
 export function titleBadge(save: PersistState): string {
-  if ((save.mainQuest ?? 1) > 10 || save.level >= 15 || save.realm === 'dazongshi' || save.realm === 'zongshi') {
+  if ((save.mainQuest ?? 1) > MAIN_QUEST_END || save.level >= 15 || save.realm === 'dazongshi' || save.realm === 'zongshi') {
     return '【無雙戰神】'
   }
   if ((save.mainQuest ?? 1) >= 6 || save.level >= 5 || save.realm === 'xiantian') return '【青鋒劍客】'
@@ -428,10 +526,30 @@ export interface AutoQuestPlan {
 }
 
 export function nextMapHop(from: MapId, to: MapId): MapId {
+  if (from === to) return from
+  const queue: MapId[] = [from]
+  const prev = new Map<MapId, MapId | null>([[from, null]])
+  while (queue.length) {
+    const cur = queue.shift()!
+    for (const next of MAP_LINKS[cur] ?? []) {
+      if (prev.has(next)) continue
+      prev.set(next, cur)
+      if (next === to) {
+        let hop = to
+        let parent = prev.get(hop) ?? from
+        while (parent && parent !== from) {
+          hop = parent
+          parent = prev.get(hop) ?? from
+        }
+        return hop
+      }
+      queue.push(next)
+    }
+  }
   const a = MAP_ORDER.indexOf(from)
   const b = MAP_ORDER.indexOf(to)
   if (a < 0 || b < 0 || a === b) return from
-  return MAP_ORDER[a + Math.sign(b - a)]!
+  return MAP_ORDER[a + Math.sign(b - a)] ?? from
 }
 
 export function npcMatchesKey(npc: { id: string; role: NpcActor['role'] }, key: string): boolean {
@@ -448,6 +566,10 @@ export function requiredTurnInMap(def: MainQuestDef): MapId | null {
   if (def.turnIn.startsWith('desert')) return 'desert'
   if (def.turnIn.startsWith('frost')) return 'frost'
   if (def.turnIn.startsWith('altar')) return 'altar'
+  if (def.turnIn.startsWith('peach')) return 'peach'
+  if (def.turnIn.startsWith('valley')) return 'valley'
+  if (def.turnIn.startsWith('kunlun')) return 'kunlun'
+  if (def.turnIn.startsWith('grove')) return 'grove'
   if (def.turnIn === 'chief' || def.turnIn === 'smith' || def.turnIn === 'tamer') return 'bamboo'
   return def.mapId
 }
@@ -485,7 +607,7 @@ function campOnMap(mapId: MapId, campId?: string) {
 
 export function autoQuestPlan(save: PersistState): AutoQuestPlan | null {
   const step = save.mainQuest ?? 1
-  if (step > 10) {
+  if (step > MAIN_QUEST_END) {
     const kills = save.dailyKills ?? 0
     if (save.dailyDone) {
       const npc = resolveNpcTarget(save, 'daily')

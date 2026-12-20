@@ -73,6 +73,13 @@ export function GameScreen({ save, onReset }: Props) {
       }
       if (e.code === 'KeyJ') engine.pressAttack()
       if (e.code === 'KeyK') setPanel('martial')
+      if (e.code === 'KeyC') setPanel('character')
+      if (e.code === 'KeyB') setPanel('bag')
+      if (e.code === 'KeyN') setPanel('meridian')
+      if (e.code === 'KeyU') setPanel('enhance')
+      if (e.code === 'KeyG') setPanel('artifact')
+      if (e.code === 'KeyH') setPanel('hidden')
+      if (e.code === 'KeyT') setPanel('mount')
       if (e.code === 'Digit1') engine.pressSkill(0)
       if (e.code === 'Digit2') engine.pressSkill(1)
       if (e.code === 'Digit3') engine.pressSkill(2)
@@ -82,14 +89,14 @@ export function GameScreen({ save, onReset }: Props) {
       if (e.code === 'KeyE') engine.pressMpPotion()
       if (e.code === 'KeyR') engine.toggleMount()
       if (e.code === 'KeyZ') engine.toggleAuto()
-      if (e.code === 'KeyT') engine.toggleAutoQuest()
+      if (e.code === 'KeyY') engine.toggleAutoQuest()
       if (e.code === 'KeyX') engine.toggleMeditate()
       if (e.code === 'KeyF') engine.pressLoot()
       if (e.code === 'Tab') {
         e.preventDefault()
         engine.cycleTarget()
       }
-      if (e.code === 'KeyM') engine.toggleMount()
+      if (e.code === 'KeyM') setPanel('map')
       if (e.code === 'Escape') {
         engine.closeDialogue()
         setPanel('none')
@@ -194,7 +201,7 @@ export function GameScreen({ save, onReset }: Props) {
               onClick={() => engineRef.current?.toggleAutoQuest()}
             >
               {hud.autoQuest ? '自動任務中' : '自動任務'}
-              <small>T</small>
+              <small>Y</small>
             </button>
             {hud.autoQuest && hud.autoQuestStatus && <div className="auto-quest-banner ornate">{hud.autoQuestStatus}</div>}
             {hud.escort && (
@@ -239,20 +246,19 @@ export function GameScreen({ save, onReset }: Props) {
             <div className="sys-icons">
               {(
                 [
-                  ['system', '角色', V3_ICONS.meridian],
-                  ['martial', '武學', V3_ICONS.martial],
-                  ['bag', '背包', V3_ICONS.gem],
-                  ['enhance', '鍛造', V3_ICONS.bow],
-                  ['mount', '坐騎', V3_ICONS.mount],
-                  ['dungeon', '副本', V3_ICONS.dungeon],
-                  ['escort', '運鏢', V3_ICONS.escort],
-                  ['map', '地圖', V3_ICONS.auto],
+                  ['dungeon', '副本', V3_ICONS.dungeon, false],
+                  ['escort', '運鏢', V3_ICONS.escort, false],
+                  ['system', '系統', V3_ICONS.sit, false],
+                  ['map', '地圖', V3_ICONS.auto, false],
                 ] as const
               ).map(([id, label, icon]) => (
                 <button
                   key={id}
                   className={`sys-icon ${id === 'dungeon' && hud.dungeon ? 'on' : ''}`}
-                  onClick={() => setPanel(id)}
+                  onClick={() => {
+                    engineRef.current?.audio.ui()
+                    setPanel(id)
+                  }}
                 >
                   <img src={assetUrl(icon)} alt={label} />
                   <small>{label}</small>
@@ -414,9 +420,38 @@ export function GameScreen({ save, onReset }: Props) {
               </button>
               <button className={`aojian-slot ${hud.autoQuest ? 'on' : ''}`} onClick={() => engine?.toggleAutoQuest()} title="自動任務">
                 <img src={assetUrl(V3_ICONS.dungeon)} alt="" />
-                <i>T</i>
+                <i>Y</i>
               </button>
             </div>
+          </div>
+
+          <div className="aojian-sysdock">
+            {(
+              [
+                ['character', '角色', 'C', V3_ICONS.meridian, hud.upgradeDots.character],
+                ['bag', '背包', 'B', V3_ICONS.gem, hud.upgradeDots.bag],
+                ['meridian', '沖穴', 'N', V3_ICONS.meridian, hud.upgradeDots.meridian],
+                ['mount', '坐騎', 'T', V3_ICONS.mount, hud.upgradeDots.mount],
+                ['artifact', '神器', 'G', V3_ICONS.bow, hud.upgradeDots.artifact],
+                ['hidden', '暗器', 'H', V3_ICONS.skill3, hud.upgradeDots.hidden],
+                ['martial', '武學', 'K', V3_ICONS.martial, hud.upgradeDots.martial],
+                ['enhance', '強化', 'U', V3_ICONS.gem, hud.upgradeDots.enhance],
+              ] as const
+            ).map(([id, label, key, icon, dot]) => (
+              <button
+                key={id}
+                className={`aojian-sysbtn ${panel === id ? 'on' : ''}`}
+                onClick={() => {
+                  engineRef.current?.audio.ui()
+                  setPanel(id)
+                }}
+              >
+                <img src={assetUrl(icon)} alt="" />
+                <b>{label}</b>
+                <i>{key}</i>
+                {dot && <em className="red-dot" />}
+              </button>
+            ))}
           </div>
 
           <div className="exp-rail ten" title={`EXP ${Math.round(expPct)}%`}>
@@ -511,6 +546,7 @@ export function GameScreen({ save, onReset }: Props) {
               engine={engine}
               onClose={() => setPanel('none')}
               onReset={onReset}
+              onOpen={setPanel}
             />
           )}
         </>

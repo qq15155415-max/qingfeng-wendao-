@@ -1,4 +1,5 @@
-import { CART_ORDER, MAP_ORDER, MERIDIAN_ORDER, SAVE_KEY, SECTS } from './data'
+import { CART_ORDER, MAP_ORDER, MERIDIAN_ORDER, SAVE_KEY, SECTS, WORLD_H, WORLD_W } from './data'
+import { emptyArtifacts, emptyHiddens } from './relics'
 import { emptyEquipment, makeStarterArmor, makeStarterWeapon } from './formulas'
 import { emptyGemBag, emptySockets, ensureGems } from './gems'
 import { defaultHotbar, defaultLearnedSkills, ensureSkillSave } from './skills'
@@ -77,6 +78,13 @@ export function createNewSave(name: string, sect: SectId): PersistState {
     dungeonClears: emptyClears(),
     escortQuality: 'white',
     escortRuns: 0,
+    artifactId: null,
+    artifacts: emptyArtifacts(),
+    artifactEssence: 2,
+    hiddenId: null,
+    hiddenWeapons: emptyHiddens(),
+    hiddenOre: 2,
+    worldRev: 2,
   }
 }
 
@@ -87,17 +95,23 @@ function migrate(data: PersistState): PersistState {
   if (data.mpPotions == null) data.mpPotions = 3
   if (data.bestCombo == null) data.bestCombo = 0
   const spawn = layoutOf(data.mapId)
-  if (data.px == null || data.py == null || data.px > 2200 || data.py > 1220) {
+  if (data.px == null || data.py == null || data.px > WORLD_W - 20 || data.py > WORLD_H - 20) {
     data.px = spawn.spawnX
     data.py = spawn.spawnY
+  } else if ((data.worldRev ?? 1) < 2) {
+    data.px = Math.round(data.px * (WORLD_W / 2240))
+    data.py = Math.round(data.py * (WORLD_H / 1260))
   }
+  data.worldRev = 2
   if (data.mainQuest == null) {
-    if (data.level >= 15 && data.bosses >= 3) data.mainQuest = 11
+    if (data.level >= 15 && data.bosses >= 3) data.mainQuest = 17
     else if (data.level >= 10) data.mainQuest = 9
     else if (data.level >= 5) data.mainQuest = 7
     else if (data.kills >= 8) data.mainQuest = 3
     else data.mainQuest = 1
     data.questAccepted = data.mainQuest > 1
+  } else if (data.mainQuest === 11) {
+    data.mainQuest = 17
   }
   if (data.questKills == null) data.questKills = 0
   if (data.questLooted == null) data.questLooted = false
@@ -134,6 +148,12 @@ function migrate(data: PersistState): PersistState {
   data.dungeonClears = { ...emptyClears(), ...data.dungeonClears }
   if (!data.escortQuality || !CART_ORDER.includes(data.escortQuality as CartQuality)) data.escortQuality = 'white'
   if (data.escortRuns == null) data.escortRuns = 0
+  if (data.artifactId === undefined) data.artifactId = null
+  if (!data.artifacts) data.artifacts = emptyArtifacts()
+  if (data.artifactEssence == null) data.artifactEssence = 1
+  if (data.hiddenId === undefined) data.hiddenId = null
+  if (!data.hiddenWeapons) data.hiddenWeapons = emptyHiddens()
+  if (data.hiddenOre == null) data.hiddenOre = 1
   return data
 }
 

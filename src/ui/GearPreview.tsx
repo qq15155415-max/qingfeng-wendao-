@@ -1,10 +1,13 @@
 import { useEffect, useRef } from 'react'
 import { img } from '../game/assets'
 import { armorLook, armorRarity, tintedSprite, weaponLook, weaponRarity, accessoryRank } from '../game/gearLook'
+import { ARTIFACTS } from '../game/relics'
 import type { GameEngine } from '../game/engine'
 
-export function GearPreview({ engine }: { engine: GameEngine }) {
+export function GearPreview({ engine, ornate = false }: { engine: GameEngine; ornate?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null)
+  const w = ornate ? 220 : 156
+  const h = ornate ? 240 : 156
 
   useEffect(() => {
     const canvas = ref.current
@@ -16,28 +19,45 @@ export function GearPreview({ engine }: { engine: GameEngine }) {
       const save = engine.save
       const rarity = armorRarity(save)
       const look = armorLook(rarity)
-      const hero = tintedSprite(img('heroes/hero_qinglian.webp'), 'preview-idle', rarity)
+      const hero = tintedSprite(img(`heroes/hero_${save.sect}.webp`), `preview-${save.sect}`, rarity)
       ctx.clearRect(0, 0, canvas.width, canvas.height)
-      ctx.fillStyle = 'rgba(18, 12, 8, 0.35)'
-      ctx.fillRect(0, 0, canvas.width, canvas.height)
+      const cx = canvas.width / 2
       const t = engine.time
+      if (ornate) {
+        const grd = ctx.createRadialGradient(cx, 168, 10, cx, 188, 78)
+        grd.addColorStop(0, 'rgba(255, 214, 120, 0.28)')
+        grd.addColorStop(1, 'rgba(18, 10, 6, 0)')
+        ctx.fillStyle = grd
+        ctx.beginPath()
+        ctx.ellipse(cx, 196, 78, 22, 0, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.strokeStyle = '#d4b06a'
+        ctx.lineWidth = 2
+        ctx.beginPath()
+        ctx.ellipse(cx, 196, 70, 18, 0, 0, Math.PI * 2)
+        ctx.stroke()
+      } else {
+        ctx.fillStyle = 'rgba(18, 12, 8, 0.35)'
+        ctx.fillRect(0, 0, canvas.width, canvas.height)
+      }
+
       ctx.save()
       ctx.strokeStyle = look.sash
       ctx.lineWidth = look.goldEdge ? 4 : 3
       ctx.lineCap = 'round'
       ctx.beginPath()
-      ctx.moveTo(78, 58)
-      ctx.bezierCurveTo(58, 70 + Math.sin(t * 3) * 4, 42, 92, 36, 118 + Math.cos(t * 2.4) * 5)
+      ctx.moveTo(cx, ornate ? 78 : 58)
+      ctx.bezierCurveTo(cx - 22, 90 + Math.sin(t * 3) * 4, cx - 38, 118, cx - 44, (ornate ? 168 : 118) + Math.cos(t * 2.4) * 5)
       ctx.stroke()
       ctx.strokeStyle = look.sashEdge
       ctx.lineWidth = 1.4
       ctx.stroke()
       ctx.restore()
 
-      const h = 108
-      const scale = h / hero.height
-      const w = hero.width * scale
-      ctx.drawImage(hero, 78 - w / 2, 128 - h, w, h)
+      const heroH = ornate ? 148 : 108
+      const scale = heroH / hero.height
+      const hw = hero.width * scale
+      ctx.drawImage(hero, cx - hw / 2, (ornate ? 188 : 128) - heroH, hw, heroH)
 
       const weapon = weaponLook(weaponRarity(save))
       ctx.save()
@@ -45,8 +65,8 @@ export function GearPreview({ engine }: { engine: GameEngine }) {
       ctx.strokeStyle = weapon.core
       ctx.lineWidth = weapon.width
       ctx.beginPath()
-      ctx.moveTo(96, 78)
-      ctx.lineTo(118, 122)
+      ctx.moveTo(cx + 18, ornate ? 108 : 78)
+      ctx.lineTo(cx + 40, ornate ? 168 : 122)
       ctx.stroke()
       ctx.restore()
 
@@ -54,20 +74,37 @@ export function GearPreview({ engine }: { engine: GameEngine }) {
         ctx.strokeStyle = accessoryRank(save) >= 4 ? '#ffd978' : '#8fe0c0'
         ctx.globalAlpha = 0.7
         ctx.beginPath()
-        ctx.ellipse(78, 86, 28, 10, 0, 0, Math.PI * 2)
+        ctx.ellipse(cx, ornate ? 118 : 86, 32, 11, 0, 0, Math.PI * 2)
         ctx.stroke()
         ctx.globalAlpha = 1
       }
 
-      ctx.fillStyle = '#f0d9a0'
-      ctx.font = '600 11px "Noto Sans TC", sans-serif'
-      ctx.textAlign = 'center'
-      ctx.fillText(save.equipment.armor?.name ?? '青白劍衫', 78, 146)
+      const artId = save.artifactId
+      if (artId && save.artifacts?.[artId]?.awakened) {
+        const def = ARTIFACTS[artId]
+        const ang = t * 1.8
+        const ox = cx + Math.cos(ang) * 52
+        const oy = (ornate ? 128 : 86) + Math.sin(ang) * 16
+        ctx.save()
+        ctx.globalCompositeOperation = 'lighter'
+        ctx.fillStyle = def.color
+        ctx.beginPath()
+        ctx.arc(ox, oy, 8, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.restore()
+      }
+
+      if (!ornate) {
+        ctx.fillStyle = '#f0d9a0'
+        ctx.font = '600 11px "Noto Sans TC", sans-serif'
+        ctx.textAlign = 'center'
+        ctx.fillText(save.equipment.armor?.name ?? '青白劍衫', cx, 146)
+      }
       raf = requestAnimationFrame(draw)
     }
     raf = requestAnimationFrame(draw)
     return () => cancelAnimationFrame(raf)
-  }, [engine])
+  }, [engine, ornate])
 
-  return <canvas ref={ref} className="gear-preview" width={156} height={156} aria-label="裝備外觀" />
+  return <canvas ref={ref} className={`gear-preview ${ornate ? 'ornate-preview' : ''}`} width={w} height={h} aria-label="裝備外觀" />
 }
