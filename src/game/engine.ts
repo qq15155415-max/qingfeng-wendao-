@@ -91,7 +91,17 @@ import {
 } from './quests'
 import { makeRibbons, stepRibbon } from './animator'
 import { dustColors } from './gearLook'
-import { findPath, isBlocked, nearestWalkable, obstaclesFor, occlusionProps, resolveMove, type Rect } from './nav'
+import {
+  findPath,
+  isBlocked,
+  isWalkable,
+  nearestWalkable,
+  obstaclesFor,
+  occlusionProps,
+  resolveMove,
+  snapLootPosition,
+  type Rect,
+} from './nav'
 import { drawWorld } from './render'
 import { writeSave } from './save'
 import { JIANGHU_NAMES, layoutOf, portalLabel } from './world'
@@ -244,6 +254,10 @@ export class GameEngine {
   destRing: DestRing | null = null
   pathWaypoints: { x: number; y: number }[] = []
   obstacles: Rect[] = []
+  lootPickupId: number | null = null
+  lootStuckTime = 0
+  lootStuckDist = 0
+  lootRepathCd = 0
 
   targetId: number | null = null
   pending: PendingAction | null = null
@@ -406,12 +420,9 @@ export class GameEngine {
     this.meditating = false
     this.autoPathing = false
     this.pauseAutoQuest('自動任務已暫停')
-    const loot = this.loot.find((d) => d.settled && dist(d.x, d.y, x, y) < 34)
+    const loot = this.loot.find((d) => d.settled && dist(d.x, d.y, x, y) < 42)
     if (loot) {
-      this.pending = { kind: 'loot', id: loot.id, x: loot.x, y: loot.y }
-      this.setPath(loot.x, loot.y)
-      this.destRing = { x: loot.x, y: loot.y, life: 0.7 }
-      if (dist(loot.x, loot.y, this.px, this.py) < 40) this.pickup(loot)
+      this.beginLootPickup(loot)
       return
     }
     const npc = this.npcs.find((n) => dist(n.x, n.y, x, y) < 42)
@@ -559,12 +570,15 @@ export class GameEngine {
     this.save.py = this.py
     this.enemies = []
     this.loot = []
+    this.lootPickupId = null
+    this.lootStuckTime = 0
     this.telegraphs = []
     this.projectiles = []
     this.skillFx = []
     this.targetId = null
     this.pending = null
     this.pointerTarget = null
+    this.pathWaypoints = []
     this.dialogueNpc = null
     this.bossTimer = 0
     this.portalLock = 1.1
@@ -2177,13 +2191,14 @@ export class GameEngine {
   }
 
   private spawnLoot(partial: Omit<LootDrop, 'id' | 'z' | 'vx' | 'vy' | 'vz' | 'settled' | 'life'>): void {
+    const origin = snapLootPosition(this.obstacles, partial.x, partial.y, !!this.dungeon)
     const ang = rand(0, Math.PI * 2)
-    const spd = rand(40, 110)
+    const spd = rand(28, 78)
     this.loot.push({
       ...partial,
       id: this.nextId++,
-      x: partial.x,
-      y: partial.y,
+      x: origin.x,
+      y: origin.y,
       z: 8,
       vx: Math.cos(ang) * spd,
       vy: Math.sin(ang) * spd * 0.55,
@@ -2191,6 +2206,32 @@ export class GameEngine {
       settled: false,
       life: 36,
     })
+  }
+
+  private settleLoot(drop: LootDrop): void {
+    const snapped = snapLootPosition(this.obstacles, drop.x, drop.y, !!this.dungeon)
+    drop.x = snapped.x
+    drop.y = snapped.y
+    drop.z = 0
+    drop.settled = true
+    drop.vx = 0
+    drop.vy = 0
+  }
+
+  private beginLootPickup(drop: LootDrop): void {
+    const same = this.lootPickupId === drop.id
+    this.pending = { kind: 'loot', id: drop.id, x: drop.x, y: drop.y }
+    this.lootPickupId = drop.id
+    const needPath = !same || (!this.pointerTarget && dist(drop.x, drop.y, this.px, this.py) >= 58)
+    if (needPath) {
+      this.setPath(drop.x, drop.y)
+      this.destRing = { x: drop.x, y: drop.y, life: 0.7 }
+    }
+    if (!same) {
+      this.lootStuckTime = 0
+      this.lootStuckDist = dist(drop.x, drop.y, this.px, this.py)
+    }
+    if (dist(drop.x, drop.y, this.px, this.py) < 58) this.pickup(drop)
   }
 
   private pickup(drop: LootDrop): void {
@@ -2246,10 +2287,14 @@ export class GameEngine {
       this.note(`拾取精鐵 ×${drop.amount}`)
     }
     this.audio.pickup()
+    if (this.lootPickupId === drop.id) {
+      this.lootPickupId = null
+      this.lootStuckTime = 0
+    }
   }
 
   private lootNearby(): void {
-    const drop = this.loot.find((d) => d.settled && dist(d.x, d.y, this.px, this.py) < 78)
+    const drop = this.loot.find((d) => d.settled && dist(d.x, d.y, this.px, this.py) < 96)
     if (drop) this.pickup(drop)
     else this.note('附近沒有可拾取的戰利品')
   }
@@ -2305,12 +2350,14 @@ export class GameEngine {
       const drop = this.loot.find((d) => d.id === this.pending!.id)
       if (!drop) {
         this.pending = null
+        this.lootPickupId = null
         return
       }
-      if (dist(drop.x, drop.y, this.px, this.py) < 40) {
+      if (dist(drop.x, drop.y, this.px, this.py) < 58) {
         this.pickup(drop)
         this.pending = null
         this.pointerTarget = null
+        this.pathWaypoints = []
       }
     } else if (this.pending.kind === 'attack') {
       const e = this.enemies.find((x) => x.alive && x.id === this.pending!.id)
@@ -2353,9 +2400,9 @@ export class GameEngine {
     const nearbyLoot = this.nearestLoot(plan.phase === 'boss' ? 280 : 150)
     if (nearbyLoot?.settled) {
       this.autoBattle = false
-      this.pathTo(nearbyLoot.x, nearbyLoot.y)
-      if (dist(nearbyLoot.x, nearbyLoot.y, this.px, this.py) < 36) this.pickup(nearbyLoot)
-      if (plan.phase === 'boss' || dist(nearbyLoot.x, nearbyLoot.y, this.px, this.py) > 40) return
+      this.beginLootPickup(nearbyLoot)
+      if (dist(nearbyLoot.x, nearbyLoot.y, this.px, this.py) < 58) this.pickup(nearbyLoot)
+      if (plan.phase === 'boss' || dist(nearbyLoot.x, nearbyLoot.y, this.px, this.py) > 58) return
     }
 
     if (plan.mapId !== this.save.mapId) {
@@ -2495,8 +2542,8 @@ export class GameEngine {
       const loot = this.loot.find((d) => d.kind === 'item')
       if (loot) {
         this.autoBattle = false
-        this.pathTo(loot.x, loot.y)
-        if (loot.settled && dist(loot.x, loot.y, this.px, this.py) < 36) this.pickup(loot)
+        this.beginLootPickup(loot)
+        if (loot.settled && dist(loot.x, loot.y, this.px, this.py) < 58) this.pickup(loot)
         return
       }
     }
@@ -2570,8 +2617,8 @@ export class GameEngine {
 
     const loot = this.nearestLoot(240)
     if (loot && loot.settled) {
-      this.pointerTarget = { x: loot.x, y: loot.y }
-      if (dist(loot.x, loot.y, this.px, this.py) < 36) this.pickup(loot)
+      this.beginLootPickup(loot)
+      if (dist(loot.x, loot.y, this.px, this.py) < 58) this.pickup(loot)
       return
     }
 
@@ -2732,6 +2779,31 @@ export class GameEngine {
       e.x = clamp(e.x, 30, this.worldW() - 30)
       e.y = clamp(e.y, 30, this.worldH() - 30)
     }
+    this.separateMobs()
+  }
+
+  private separateMobs(): void {
+    const living = this.enemies.filter((e) => e.alive)
+    for (let i = 0; i < living.length; i++) {
+      const a = living[i]!
+      for (let j = i + 1; j < living.length; j++) {
+        const b = living[j]!
+        const dx = b.x - a.x
+        const dy = b.y - a.y
+        const d = Math.hypot(dx, dy) || 0.001
+        const min = (a.radius + b.radius) * 0.72
+        if (d >= min) continue
+        const push = (min - d) * 0.28
+        const nx = dx / d
+        const ny = dy / d
+        const aNext = resolveMove(this.obstacles, a.x, a.y, a.x - nx * push, a.y - ny * push, 8, !!this.dungeon)
+        const bNext = resolveMove(this.obstacles, b.x, b.y, b.x + nx * push, b.y + ny * push, 8, !!this.dungeon)
+        a.x = aNext.x
+        a.y = aNext.y
+        b.x = bNext.x
+        b.y = bNext.y
+      }
+    }
   }
 
   private stepToward(e: Enemy, tx: number, ty: number, spd: number, dt: number): void {
@@ -2791,7 +2863,7 @@ export class GameEngine {
     if (Math.abs(dx) > 0.05) p.faceRight = dx > 0
   }
 
-  private hurtPlayer(raw: number, sx: number, sy: number): void {
+  private hurtPlayer(raw: number, _sx: number, _sy: number): void {
     if (this.iframe > 0 || this.dead) return
     if (this.inSafeZone(this.px, this.py)) return
     if (Math.random() < this.stats.dodge) {
@@ -2810,9 +2882,6 @@ export class GameEngine {
       color: '#ff8a8a',
       size: 15,
     })
-    const ang = Math.atan2(this.py - sy, this.px - sx)
-    this.px += Math.cos(ang) * 8
-    this.py += Math.sin(ang) * 8
     this.audio.hit()
     if (this.save.hp <= 0) this.die()
   }
@@ -2888,26 +2957,84 @@ export class GameEngine {
   }
 
   private updateLoot(dt: number): void {
+    this.lootRepathCd = Math.max(0, this.lootRepathCd - dt)
     for (const d of this.loot) {
       d.life -= dt
       if (!d.settled) {
-        d.x += d.vx * dt
-        d.y += d.vy * dt
+        const nx = d.x + d.vx * dt
+        const ny = d.y + d.vy * dt
+        if (!isWalkable(this.obstacles, nx, ny, 8, !!this.dungeon)) {
+          d.vx *= -0.35
+          d.vy *= -0.35
+        } else {
+          d.x = nx
+          d.y = ny
+        }
         d.z += d.vz * dt
         d.vz -= 520 * dt
         d.vx *= 0.98
         d.vy *= 0.98
-        if (d.z <= 0) {
-          d.z = 0
-          d.settled = true
-          d.vx = 0
-          d.vy = 0
+        if (d.z <= 0) this.settleLoot(d)
+      } else {
+        const gap = dist(d.x, d.y, this.px, this.py)
+        if (gap < 92 && gap > 1) {
+          const pull = Math.min(1, dt * 7.5)
+          const tx = d.x + (this.px - d.x) * pull
+          const ty = d.y + (this.py - d.y) * pull
+          if (isWalkable(this.obstacles, tx, ty, 8, !!this.dungeon)) {
+            d.x = tx
+            d.y = ty
+          }
         }
-      } else if (dist(d.x, d.y, this.px, this.py) < 30) {
-        this.pickup(d)
+        if (dist(d.x, d.y, this.px, this.py) < 58) this.pickup(d)
       }
     }
     this.loot = this.loot.filter((d) => d.life > 0)
+    this.updateLootStuck(dt)
+  }
+
+  private updateLootStuck(dt: number): void {
+    const collecting =
+      this.pending?.kind === 'loot' || this.lootPickupId != null || ((this.autoBattle || this.autoQuest) && this.nearestLoot(240)?.settled)
+    if (!collecting) {
+      this.lootStuckTime = 0
+      return
+    }
+    const drop =
+      (this.pending?.kind === 'loot' ? this.loot.find((d) => d.id === this.pending!.id) : null) ??
+      (this.lootPickupId != null ? this.loot.find((d) => d.id === this.lootPickupId) : null) ??
+      this.nearestLoot(240)
+    if (!drop || !drop.settled) {
+      this.lootStuckTime = 0
+      return
+    }
+    const gap = dist(drop.x, drop.y, this.px, this.py)
+    if (gap < 58) {
+      this.pickup(drop)
+      this.pending = this.pending?.kind === 'loot' ? null : this.pending
+      this.lootStuckTime = 0
+      return
+    }
+    if (this.lootStuckDist - gap > 3.5) {
+      this.lootStuckTime = 0
+      this.lootStuckDist = gap
+      return
+    }
+    this.lootStuckTime += dt
+    this.lootStuckDist = Math.min(this.lootStuckDist || gap, gap)
+    if (this.lootStuckTime < 0.5) return
+    this.lootStuckTime = 0
+    if (gap < 128) {
+      this.pickup(drop)
+      this.pending = this.pending?.kind === 'loot' ? null : this.pending
+      this.pointerTarget = null
+      this.pathWaypoints = []
+      return
+    }
+    if (this.lootRepathCd <= 0) {
+      this.setPath(drop.x, drop.y)
+      this.lootRepathCd = 0.45
+    }
   }
 
   private updateFx(dt: number): void {
@@ -3256,13 +3383,19 @@ export class GameEngine {
       for (let i = 0; i < camp.count; i++) {
         const ang = (i / camp.count) * Math.PI * 2 + hash(i + camp.x)
         const rad = 36 + hash(i * 3.1 + camp.y) * (camp.radius * 0.55)
+        const spot = nearestWalkable(
+          this.obstacles,
+          camp.x + Math.cos(ang) * rad,
+          camp.y + Math.sin(ang) * rad,
+          !!this.dungeon,
+        )
         this.enemies.push(
           this.makeEnemy({
             name: camp.mobName,
             sprite: camp.sprite,
             campId: camp.id,
-            x: camp.x + Math.cos(ang) * rad,
-            y: camp.y + Math.sin(ang) * rad,
+            x: spot.x,
+            y: spot.y,
             boss: false,
             elite: !!camp.elite || i === 0,
             level: Math.max(1, this.save.level + mapIndex * 2),
@@ -3270,13 +3403,14 @@ export class GameEngine {
         )
       }
     }
+    const bossSpot = nearestWalkable(this.obstacles, layout.boss.x, layout.boss.y, !!this.dungeon)
     this.enemies.push(
       this.makeEnemy({
         name: layout.boss.name,
         sprite: 'boss',
         campId: 'boss',
-        x: layout.boss.x,
-        y: layout.boss.y,
+        x: bossSpot.x,
+        y: bossSpot.y,
         boss: true,
         elite: true,
         level: Math.max(3, this.save.level + mapIndex * 2 + 2),
@@ -3444,7 +3578,7 @@ export class GameEngine {
   }
 
   private pickCursor(x: number, y: number): CursorKind {
-    if (this.loot.some((d) => d.settled && dist(d.x, d.y, x, y) < 34)) return 'loot'
+    if (this.loot.some((d) => d.settled && dist(d.x, d.y, x, y) < 42)) return 'loot'
     if (this.npcs.some((n) => dist(n.x, n.y, x, y) < 42)) return 'talk'
     if (this.portals.some((p) => dist(p.x, p.y, x, y) < 56)) return 'portal'
     if (this.enemyAt(x, y)) return 'attack'
