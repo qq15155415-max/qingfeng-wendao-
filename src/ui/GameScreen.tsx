@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { assetUrl, V3_ICONS } from '../game/assets'
 import { GameEngine } from '../game/engine'
 import type { HudSnapshot, PanelId, PersistState } from '../game/types'
+import { Minimap } from './Minimap'
 import { OrnateVitals } from './OrnateVitals'
 import { Panels } from './Panels'
 
@@ -22,6 +23,11 @@ function hudUnchanged(a: HudSnapshot, b: HudSnapshot): boolean {
     a.toast === b.toast &&
     a.dead === b.dead &&
     a.autoQuestStatus === b.autoQuestStatus &&
+    a.autoQuest === b.autoQuest &&
+    a.autoBattle === b.autoBattle &&
+    a.muted === b.muted &&
+    a.mapId === b.mapId &&
+    a.facing === b.facing &&
     a.target?.hp === b.target?.hp &&
     a.target?.id === b.target?.id &&
     a.skillCds.join() === b.skillCds.join() &&
@@ -229,41 +235,7 @@ export function GameScreen({ save, onReset }: Props) {
           )}
 
           <div className="hud-tr">
-            <div className="minimap ornate gold-minimap">
-              <header>
-                <b>{hud.mapName}</b>
-                <span>
-                  ({Math.round(hud.px)}, {Math.round(hud.py)})
-                </span>
-              </header>
-              <div className="minimap-view">
-                {hud.minimap.map((d, i) => (
-                  <i
-                    key={`${d.kind}-${d.x}-${d.y}-${i}`}
-                    className={d.kind}
-                    title={d.label}
-                    style={{
-                      left: `${(d.x / hud.worldW) * 100}%`,
-                      top: `${(d.y / hud.worldH) * 100}%`,
-                    }}
-                  />
-                ))}
-                <i
-                  className="hero"
-                  style={{
-                    left: `${(hud.px / hud.worldW) * 100}%`,
-                    top: `${(hud.py / hud.worldH) * 100}%`,
-                  }}
-                />
-              </div>
-              <footer className="boss-timer">
-                {hud.dungeon
-                  ? `${hud.dungeon.stageLabel}`
-                  : hud.bossAlive
-                    ? `${hud.bossName} 現世`
-                    : `世界王重臨 ${Math.ceil(hud.bossTimer)}息`}
-              </footer>
-            </div>
+            {engine && <Minimap engine={engine} hud={hud} onOpenMap={() => setPanel('map')} />}
             <div className="sys-icons">
               {(
                 [
@@ -307,7 +279,7 @@ export function GameScreen({ save, onReset }: Props) {
                     <small>
                       {q.desc} ({Math.min(q.progress, q.need)}/{q.need})
                     </small>
-                    <em>{hud.autoQuest ? '自動任務進行中' : q.accepted ? (q.done ? '可覆命 · 點擊自動任務' : '點擊自動任務') : '點擊自動接取'}</em>
+                    <em>{hud.autoQuest ? hud.autoQuestStatus || '自動任務進行中' : q.accepted ? (q.done ? '可覆命 · 點擊自動任務' : '點擊自動任務') : '點擊自動接取'}</em>
                   </button>
                 ))}
               {!activeQuest && <p className="muted">江湖已無未竟之事。</p>}

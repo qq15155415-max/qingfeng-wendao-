@@ -135,7 +135,7 @@ export const MAP_LAYOUTS: Record<MapId, MapLayout> = {
       { id: 'golem', name: '石衛古陣', x: 1680, y: 460, radius: 128, count: 14, mobName: '青竹石衛', sprite: 'golem' },
     ],
     npcs: BAMBOO_NPCS,
-    portals: portals([{ id: 'to-desert', x: 2060, y: 700, dest: 'desert', recLevel: 5 }]),
+    portals: portals([{ id: 'to-desert', x: 1920, y: 700, dest: 'desert', recLevel: 5 }]),
     roads: [
       [
         { x: 640, y: 1088 },

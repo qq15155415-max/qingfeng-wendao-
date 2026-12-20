@@ -127,6 +127,7 @@ import type {
   LootDrop,
   MapId,
   MeridianId,
+  MinimapFrame,
   HoofFx,
   MountTrail,
   NpcActor,
@@ -232,6 +233,12 @@ export class GameEngine {
   autoPathing = false
   autoQuest = false
   autoQuestStatus = ''
+  autoQuestWatch = 0
+  autoQuestWatchX = 0
+  autoQuestWatchY = 0
+  autoQuestWatchKey = ''
+  autoQuestWatchDist = 0
+  autoQuestWatchHp = 0
   meditating = false
   nextId = 1
   bossTimer = 0
@@ -444,7 +451,7 @@ export class GameEngine {
       if (dist(npc.x, npc.y, this.px, this.py) < 70) this.openDialogue(npc)
       return
     }
-    const portal = this.portals.find((p) => dist(p.x, p.y, x, y) < 56)
+    const portal = this.portals.find((p) => dist(p.x, p.y, x, y) < 72)
     if (portal) {
       this.pending = { kind: 'portal', id: portal.id, x: portal.x, y: portal.y }
       this.setPath(portal.x, portal.y)
@@ -496,17 +503,19 @@ export class GameEngine {
   }
 
   startAutoQuest(): void {
+    if (this.dungeon) this.exitDungeon(false)
     this.autoQuest = true
     this.meditating = false
     this.dialogueNpc = null
     this.autoBattle = false
     this.autoPathing = true
+    this.resetAutoQuestWatch()
     if (this.save.mountUnlocked && this.save.autoMount) {
       this.save.mounted = true
       this.refreshStatsSoft()
     }
     const plan = autoQuestPlan(this.save)
-    this.autoQuestStatus = plan?.status ?? '自動任務中'
+    this.autoQuestStatus = plan?.status ?? '自動任務 · 追蹤中'
     this.note(this.autoQuestStatus)
     this.pushLog('開啟一鍵自動任務', 'quest')
     this.audio.ui()
@@ -518,8 +527,47 @@ export class GameEngine {
     this.autoBattle = false
     this.autoPathing = false
     this.autoQuestStatus = ''
+    this.resetAutoQuestWatch()
     this.pending = null
     this.note(reason)
+  }
+
+  clickMinimap(x: number, y: number): void {
+    this.meditating = false
+    this.autoPathing = false
+    this.pauseAutoQuest('自動任務已暫停')
+    const gx = clamp(x, 24, this.worldW() - 24)
+    const gy = clamp(y, 24, this.worldH() - 24)
+    this.pending = { kind: 'move', x: gx, y: gy }
+    this.setPath(gx, gy)
+    this.destRing = { x: gx, y: gy, life: 0.9 }
+  }
+
+  minimapFrame(): MinimapFrame {
+    const plan = autoQuestPlan(this.save)
+    let questTarget: { x: number; y: number } | null = null
+    if (plan) {
+      if (plan.mapId !== this.save.mapId && !this.dungeon) {
+        const hop = nextMapHop(this.save.mapId, plan.mapId)
+        const portal = this.portals.find((p) => p.dest === hop) ?? this.portals[0]
+        if (portal) questTarget = { x: portal.x, y: portal.y }
+      } else {
+        questTarget = { x: plan.x, y: plan.y }
+      }
+    }
+    return {
+      mapId: this.viewMapId(),
+      mapName: this.dungeon ? DUNGEONS[this.dungeon.id].name : MAPS[this.save.mapId].name,
+      mapArt: this.dungeon ? 'v3/map_dungeon_arena.webp' : MAPS[this.viewMapId()].art,
+      px: this.px,
+      py: this.py,
+      facing: this.facing,
+      worldW: this.worldW(),
+      worldH: this.worldH(),
+      dots: this.minimapDots(),
+      questTarget,
+      dungeon: !!this.dungeon,
+    }
   }
 
   toggleMeditate(): void {
@@ -1255,6 +1303,7 @@ export class GameEngine {
       savedAt: this.savedAt,
       px: this.px,
       py: this.py,
+      facing: this.facing,
       worldW: this.worldW(),
       worldH: this.worldH(),
       bossName: boss?.name ?? layout.boss.name,
@@ -2365,7 +2414,7 @@ export class GameEngine {
     if (!this.pending) return
     if (this.pending.kind === 'npc') {
       const npc = this.npcs.find((n) => n.id === this.pending!.id)
-      if (npc && dist(npc.x, npc.y, this.px, this.py) < 72) {
+      if (npc && dist(npc.x, npc.y, this.px, this.py) < 110) {
         this.openDialogue(npc)
         this.pending = null
         this.pointerTarget = null
@@ -2395,14 +2444,19 @@ export class GameEngine {
     }
   }
 
-  private updateAutoQuest(_dt: number): void {
-    if (this.dungeon) return
+  private updateAutoQuest(dt: number): void {
     if (this.escort?.auto) {
       this.updateAutoEscort()
       return
     }
     if (!this.autoQuest || this.dead) return
+    if (this.dungeon) {
+      this.autoQuestStatus = '自動任務 · 離開副本'
+      this.exitDungeon(false)
+      return
+    }
     this.autoLearnBooks()
+    this.autoUpgradeBooks()
     this.dialogueNpc = null
     if (this.save.mountUnlocked && !this.save.mounted) {
       this.save.mounted = true
@@ -2413,69 +2467,93 @@ export class GameEngine {
     const danger = this.telegraphs.find((t) => dist(t.x, t.y, this.px, this.py) < t.radius + 12)
     if (danger) this.tryQinggong(this.px - danger.x, this.py - danger.y)
 
+    if (this.save.inventory.length >= BAG_CAP - 2) {
+      this.autoEquipSilent()
+      this.sellWeakSilent()
+    }
+
     const plan = autoQuestPlan(this.save)
     if (!plan) {
-      this.autoQuestStatus = '自動任務中：暫無追蹤目標'
+      this.autoQuestStatus = '自動任務 · 暫無追蹤目標'
       this.autoBattle = false
+      this.tickAutoQuestWatchdog(dt, null)
       return
     }
     this.autoQuestStatus = plan.status
 
-    const nearbyLoot = this.nearestLoot(plan.phase === 'boss' ? 280 : 150)
+    const traveling = plan.mapId !== this.save.mapId
+    const bagHasRoom = this.save.inventory.length < BAG_CAP
+    const nearbyLoot = bagHasRoom ? this.nearestLoot(plan.phase === 'boss' ? 280 : 150) : null
     if (nearbyLoot?.settled) {
-      this.autoBattle = false
-      this.beginLootPickup(nearbyLoot)
-      if (dist(nearbyLoot.x, nearbyLoot.y, this.px, this.py) < 58) this.pickup(nearbyLoot)
-      if (plan.phase === 'boss' || dist(nearbyLoot.x, nearbyLoot.y, this.px, this.py) > 58) return
+      const lootDist = dist(nearbyLoot.x, nearbyLoot.y, this.px, this.py)
+      const questLoot = plan.phase === 'boss'
+      if (questLoot || (!traveling && lootDist < 150)) {
+        this.autoBattle = false
+        this.beginLootPickup(nearbyLoot)
+        if (lootDist < 58) this.pickup(nearbyLoot)
+        if (questLoot || lootDist > 58) {
+          this.tickAutoQuestWatchdog(dt, plan)
+          return
+        }
+      }
     }
 
-    if (plan.mapId !== this.save.mapId) {
-      this.autoBattle = !this.inSafeZone(this.px, this.py) && !!this.nearestEnemy(110)
+    if (traveling) {
+      this.autoBattle = false
       this.travelTowardMap(plan.mapId)
+      this.tickAutoQuestWatchdog(dt, plan)
       return
     }
 
     if (plan.phase === 'accept' || plan.phase === 'turnin' || plan.phase === 'daily-accept' || plan.phase === 'daily-turnin') {
       this.autoBattle = false
       this.handleAutoTalk(plan.npcKey ?? 'chief', plan.x, plan.y)
+      this.tickAutoQuestWatchdog(dt, plan)
       return
     }
 
     if (plan.phase === 'enhance') {
       this.handleAutoEnhance(plan.x, plan.y)
+      this.tickAutoQuestWatchdog(dt, plan)
       return
     }
 
     if (plan.phase === 'upgrade') {
       this.handleAutoUpgrade(plan.x, plan.y)
+      this.tickAutoQuestWatchdog(dt, plan)
       return
     }
 
     if (plan.phase === 'boss') {
       this.handleAutoBoss(plan.x, plan.y)
+      this.tickAutoQuestWatchdog(dt, plan)
       return
     }
 
     this.autoBattle = true
     this.autoPathing = true
+    const prey = this.huntTarget()
+    if (prey) this.lockTargetSilent(prey)
     const campDist = dist(plan.x, plan.y, this.px, this.py)
-    if (campDist > 70 && !this.huntTarget()) this.pathTo(plan.x, plan.y)
+    if (campDist > 70 && !prey) this.pathTo(plan.x, plan.y)
+    this.tickAutoQuestWatchdog(dt, plan)
   }
 
   private handleAutoTalk(npcKey: string, x: number, y: number): void {
     const npc =
       this.npcs.find((n) => npcMatchesKey(n, npcKey) || n.id === npcKey) ??
-      this.npcs.find((n) => dist(n.x, n.y, x, y) < 8)
+      this.npcs.find((n) => dist(n.x, n.y, x, y) < 18)
     if (!npc) {
       this.pathTo(x, y)
       return
     }
-    if (dist(npc.x, npc.y, this.px, this.py) > 68) {
-      this.pathTo(npc.x, npc.y)
+    if (dist(npc.x, npc.y, this.px, this.py) > 108) {
+      this.pathTo(npc.x, npc.y + 12)
       return
     }
     this.pointerTarget = null
     this.pending = null
+    this.pathWaypoints = []
     const dlg = dialogueFor(this.save, npc)
     if (dlg.canTurnIn) {
       this.turnInQuestFrom(npc, true)
@@ -2487,6 +2565,7 @@ export class GameEngine {
         const chained = dialogueFor(this.save, npc)
         if (chained.canAccept) this.acceptQuestFrom(npc, true)
       }
+      this.resetAutoQuestWatch()
       return
     }
     if (dlg.canAccept) {
@@ -2497,6 +2576,7 @@ export class GameEngine {
         const chained = dialogueFor(this.save, npc)
         if (chained.canAccept) this.acceptQuestFrom(npc, true)
       }
+      this.resetAutoQuestWatch()
     }
   }
 
@@ -2504,23 +2584,26 @@ export class GameEngine {
     this.autoEquipSilent()
     if (maxEnhance(this.save) >= 1) {
       this.autoBattle = false
+      const npc = this.npcs.find((n) => n.role === 'smith')
+      if (npc) this.handleAutoTalk('smith', npc.x, npc.y)
       return
     }
     const slot = SLOT_ORDER.find((s) => this.save.equipment[s])
     const item = slot ? this.save.equipment[slot] : null
     const cost = item ? enhanceCost(item.enhance) : { stones: 1, gold: 20 }
     if (!item || this.save.stones < cost.stones || this.save.gold < cost.gold) {
-      this.autoQuestStatus = '自動任務中：籌備強化石與銅幣'
+      this.autoQuestStatus = '自動任務 · 籌備強化石與銅幣'
       this.farmNearby()
       return
     }
-    if (dist(x, y, this.px, this.py) > 72) {
+    if (dist(x, y, this.px, this.py) > 108) {
       this.autoBattle = false
       this.pathTo(x, y)
       return
     }
     this.autoBattle = false
     this.pointerTarget = null
+    this.autoQuestStatus = '自動任務 · 開爐強化裝備'
     if (slot) this.enhanceSlot(slot)
   }
 
@@ -2529,6 +2612,8 @@ export class GameEngine {
     const merOk = (this.save.meridians.ren ?? 0) >= 1 && (this.save.meridians.du ?? 0) >= 1
     if (mountOk || merOk) {
       this.autoBattle = false
+      const npc = this.npcs.find((n) => n.role === 'mount')
+      if (npc) this.handleAutoTalk('tamer', npc.x, npc.y)
       return
     }
     const renCost = meridianCost(this.save.meridians.ren)
@@ -2541,11 +2626,11 @@ export class GameEngine {
       this.save.xiuwei >= duCost.xiuwei
     const canMount = !!this.save.mountUnlocked && this.save.pills >= 1
     if (!canRen && !canDu && !canMount) {
-      this.autoQuestStatus = '自動任務中：籌備經脈或坐騎材料'
+      this.autoQuestStatus = '自動任務 · 籌備經脈或坐騎材料'
       this.farmNearby()
       return
     }
-    if (dist(x, y, this.px, this.py) > 72) {
+    if (dist(x, y, this.px, this.py) > 108) {
       this.autoBattle = false
       this.pathTo(x, y)
       return
@@ -2553,6 +2638,7 @@ export class GameEngine {
     this.autoBattle = false
     this.pointerTarget = null
     if ((this.save.copperMen ?? 0) > 0) this.save.useCopperMan = true
+    this.autoQuestStatus = canMount && !canRen && !canDu ? '自動任務 · 進階坐騎' : '自動任務 · 打通經脈'
     if (canRen) this.upgradeMeridian('ren')
     else if (canDu) this.upgradeMeridian('du')
     else if (canMount) this.upgradeMount()
@@ -2567,9 +2653,10 @@ export class GameEngine {
       if (loot) {
         this.autoBattle = false
         this.beginLootPickup(loot)
-        if (loot.settled && dist(loot.x, loot.y, this.px, this.py) < 58) this.pickup(loot)
+        if (loot.settled && dist(loot.x, loot.y, this.px, this.py) < 72) this.pickup(loot)
         return
       }
+      this.save.questLooted = true
     }
     if (boss) {
       this.autoBattle = true
@@ -2579,19 +2666,24 @@ export class GameEngine {
     }
     if (dist(x, y, this.px, this.py) > 80) {
       this.autoBattle = false
-      this.autoQuestStatus = `自動任務中：前往${layoutBossName(this.save.mapId)}祭壇`
+      this.autoQuestStatus = `自動任務 · 前往${layoutBossName(this.save.mapId)}祭壇`
       this.pathTo(x, y)
       return
     }
-    this.autoQuestStatus = '自動任務中：等待魔頭重臨'
+    this.autoQuestStatus = '自動任務 · 等待魔頭重臨'
     this.farmNearby()
   }
 
   private farmNearby(): void {
     this.autoBattle = true
     this.autoPathing = true
+    const prey = this.huntTarget()
+    if (prey) {
+      this.lockTargetSilent(prey)
+      return
+    }
     const camp = this.preferredCamp()
-    if (camp && dist(camp.x, camp.y, this.px, this.py) > 70 && !this.huntTarget()) {
+    if (camp && dist(camp.x, camp.y, this.px, this.py) > 70) {
       this.pathTo(camp.x, camp.y)
     }
   }
@@ -2600,13 +2692,151 @@ export class GameEngine {
     const hop = nextMapHop(this.save.mapId, dest)
     const portal = this.portals.find((p) => p.dest === hop) ?? this.portals[0]
     if (!portal) return
-    if (!this.save.unlockedMaps.includes(portal.dest)) {
-      this.autoQuestStatus = `自動任務中：提升實力以開啟${MAPS[portal.dest].name}`
+    if (!this.save.unlockedMaps.includes(portal.dest) && !(this.escort && portal.dest === 'desert')) {
+      this.autoQuestStatus = `自動任務 · 提升實力以開啟${MAPS[portal.dest].name}`
       this.farmNearby()
       return
     }
+    this.autoQuestStatus = `自動任務 · 趕赴${MAPS[dest].name}`
+    const approach = nearestWalkable(this.obstacles, portal.x, portal.y, false)
+    if (dist(portal.x, portal.y, this.px, this.py) < 96 || dist(approach.x, approach.y, this.px, this.py) < 28) {
+      this.enterPortal(portal)
+      return
+    }
     this.autoPathing = true
-    this.pathTo(portal.x, portal.y)
+    this.pathTo(approach.x, approach.y)
+  }
+
+  private enterPortal(portal: PortalActor): void {
+    if (this.portalLock > 0 || this.dungeon) return
+    if (!this.save.unlockedMaps.includes(portal.dest) && !(this.escort && portal.dest === 'desert')) {
+      this.note(`${MAPS[portal.dest].name}尚未開啟`)
+      return
+    }
+    const destLayout = layoutOf(portal.dest)
+    const back = destLayout.portals.find((x) => x.dest === this.save.mapId)
+    const arrive = back
+      ? nearestWalkable(
+          obstaclesFor(portal.dest, false),
+          back.x + (back.x < 400 ? 70 : -70),
+          back.y,
+          false,
+        )
+      : undefined
+    this.switchMap(portal.dest, arrive)
+    this.resetAutoQuestWatch()
+  }
+
+  private resetAutoQuestWatch(): void {
+    this.autoQuestWatch = 0
+    this.autoQuestWatchX = this.px
+    this.autoQuestWatchY = this.py
+    this.autoQuestWatchKey = ''
+    this.autoQuestWatchDist = 0
+    this.autoQuestWatchHp = 0
+  }
+
+  private autoQuestProgressKey(): string {
+    const def = currentMain(this.save)
+    return [
+      this.save.mapId,
+      this.save.mainQuest ?? 1,
+      this.save.questAccepted ? 1 : 0,
+      this.save.questKills ?? 0,
+      this.save.questLooted ? 1 : 0,
+      this.save.dailyKills ?? 0,
+      this.save.dailyDone ? 1 : 0,
+      maxEnhance(this.save),
+      this.save.mountTier ?? 0,
+      this.save.meridians.ren ?? 0,
+      this.save.meridians.du ?? 0,
+      def?.step ?? 0,
+    ].join('|')
+  }
+
+  private tickAutoQuestWatchdog(dt: number, plan: ReturnType<typeof autoQuestPlan>): void {
+    if (!this.autoQuest) return
+    const key = this.autoQuestProgressKey()
+    const goal = plan
+      ? plan.mapId !== this.save.mapId
+        ? this.portals.find((p) => p.dest === nextMapHop(this.save.mapId, plan.mapId)) ?? { x: plan.x, y: plan.y }
+        : { x: plan.x, y: plan.y }
+      : { x: this.px, y: this.py }
+    const goalDist = dist(goal.x, goal.y, this.px, this.py)
+    const target = this.enemies.find((e) => e.alive && e.id === this.targetId)
+    const fighting = !!(this.autoBattle && target && dist(target.x, target.y, this.px, this.py) < 220)
+    const moved = dist(this.px, this.py, this.autoQuestWatchX, this.autoQuestWatchY)
+    const closed = this.autoQuestWatchDist - goalDist
+    const hurt = fighting && target ? this.autoQuestWatchHp - target.hp : 0
+
+    if (
+      key !== this.autoQuestWatchKey ||
+      moved > 10 ||
+      closed > 8 ||
+      hurt > 1 ||
+      (fighting && target && target.hp < this.autoQuestWatchHp)
+    ) {
+      this.autoQuestWatch = 0
+      this.autoQuestWatchX = this.px
+      this.autoQuestWatchY = this.py
+      this.autoQuestWatchKey = key
+      this.autoQuestWatchDist = goalDist
+      this.autoQuestWatchHp = target?.hp ?? 0
+      return
+    }
+
+    this.autoQuestWatch += dt
+    if (this.autoQuestWatch < 1.5) return
+    this.autoQuestWatch = 0
+    this.recoverAutoQuest(plan)
+  }
+
+  private recoverAutoQuest(plan: ReturnType<typeof autoQuestPlan>): void {
+    this.pending = this.pending?.kind === 'loot' && this.save.inventory.length >= BAG_CAP ? null : this.pending
+    this.pathWaypoints = []
+    this.pointerTarget = null
+    if (!plan) {
+      const camp = this.preferredCamp()
+      if (camp) this.pathTo(camp.x, camp.y)
+      return
+    }
+    if (plan.mapId !== this.save.mapId) {
+      this.travelTowardMap(plan.mapId)
+      const hop = nextMapHop(this.save.mapId, plan.mapId)
+      const portal = this.portals.find((p) => p.dest === hop)
+      if (portal && dist(portal.x, portal.y, this.px, this.py) < 160) this.enterPortal(portal)
+      return
+    }
+    if (plan.phase === 'accept' || plan.phase === 'turnin' || plan.phase === 'daily-accept' || plan.phase === 'daily-turnin') {
+      this.handleAutoTalk(plan.npcKey ?? 'chief', plan.x, plan.y)
+      if (dist(plan.x, plan.y, this.px, this.py) > 40) this.pathTo(plan.x, plan.y)
+      return
+    }
+    if (plan.phase === 'kill' || plan.phase === 'daily-hunt' || plan.phase === 'boss') {
+      const prey = this.huntTarget()
+      if (prey) {
+        this.lockTargetSilent(prey)
+        this.pathTo(prey.x, prey.y)
+        return
+      }
+    }
+    const approach = nearestWalkable(this.obstacles, plan.x, plan.y, !!this.dungeon)
+    const nudged = nearestWalkable(
+      this.obstacles,
+      this.px + Math.sign(approach.x - this.px) * 36,
+      this.py + Math.sign(approach.y - this.py) * 36,
+      !!this.dungeon,
+    )
+    if (dist(nudged.x, nudged.y, this.px, this.py) > 8) {
+      this.px = nudged.x
+      this.py = nudged.y
+    }
+    this.pathTo(approach.x, approach.y)
+  }
+
+  private autoUpgradeBooks(): void {
+    const books = this.save.inventory.filter((i) => isSkillBook(i) && i.skillId && isLearned(this.save, i.skillId))
+    for (const book of books) this.learnSkillBook(book.id)
   }
 
   private pathTo(x: number, y: number): void {
@@ -2647,9 +2877,15 @@ export class GameEngine {
 
     const loot = this.nearestLoot(240)
     if (loot && loot.settled) {
-      this.beginLootPickup(loot)
-      if (dist(loot.x, loot.y, this.px, this.py) < 58) this.pickup(loot)
-      return
+      if ((loot.kind === 'item' || loot.kind === 'skillbook') && this.save.inventory.length >= BAG_CAP) {
+        this.autoEquipSilent()
+        this.sellWeakSilent()
+      }
+      if (!((loot.kind === 'item' || loot.kind === 'skillbook') && this.save.inventory.length >= BAG_CAP)) {
+        this.beginLootPickup(loot)
+        if (dist(loot.x, loot.y, this.px, this.py) < 58) this.pickup(loot)
+        return
+      }
     }
 
     let enemy = this.enemies.find((e) => e.alive && e.id === this.targetId) ?? null
@@ -2702,6 +2938,20 @@ export class GameEngine {
         }
       }
       return best
+    }
+    const def = currentMain(this.save)
+    if (this.autoQuest && def?.kind === 'kill' && def.mobName && this.save.questAccepted && def.mapId === this.save.mapId) {
+      const named = this.enemies.filter((e) => e.alive && e.name === def.mobName)
+      let namedBest: Enemy | null = null
+      let namedD = 9999
+      for (const e of named) {
+        const d = dist(e.x, e.y, this.px, this.py)
+        if (d < namedD) {
+          namedD = d
+          namedBest = e
+        }
+      }
+      if (namedBest) return namedBest
     }
     const camp = this.preferredCamp()
     const pool = this.enemies.filter((e) => e.alive && (!camp || e.campId === camp.id || e.boss))
@@ -3220,15 +3470,13 @@ export class GameEngine {
   private updatePortals(): void {
     if (this.portalLock > 0 || this.dungeon) return
     for (const p of this.portals) {
-      if (dist(p.x, p.y, this.px, this.py) < 42) {
+      if (dist(p.x, p.y, this.px, this.py) < 72) {
         if (!this.save.unlockedMaps.includes(p.dest) && !(this.escort && p.dest === 'desert')) {
           this.note(`${MAPS[p.dest].name}尚未開啟`)
           this.px -= 36
           return
         }
-        const destLayout = layoutOf(p.dest)
-        const back = destLayout.portals.find((x) => x.dest === this.save.mapId)
-        this.switchMap(p.dest, back ? { x: back.x + (back.x < 400 ? 70 : -70), y: back.y } : undefined)
+        this.enterPortal(p)
         return
       }
     }
@@ -3614,7 +3862,7 @@ export class GameEngine {
   private pickCursor(x: number, y: number): CursorKind {
     if (this.loot.some((d) => d.settled && dist(d.x, d.y, x, y) < 42)) return 'loot'
     if (this.npcs.some((n) => dist(n.x, n.y, x, y) < 42)) return 'talk'
-    if (this.portals.some((p) => dist(p.x, p.y, x, y) < 56)) return 'portal'
+    if (this.portals.some((p) => dist(p.x, p.y, x, y) < 72)) return 'portal'
     if (this.enemyAt(x, y)) return 'attack'
     return 'default'
   }
@@ -3659,7 +3907,7 @@ export class GameEngine {
         dots.push({ x: z.x, y: z.y, kind: z.kind === 'safe' ? 'safe' : z.kind === 'boss' ? 'boss' : 'camp', label: z.name })
       }
     }
-    for (const n of this.npcs) dots.push({ x: n.x, y: n.y, kind: 'npc', label: n.name })
+    for (const n of this.npcs) dots.push({ x: n.x, y: n.y, kind: 'npc', label: n.name, mark: npcMark(this.save, n) })
     for (const p of this.portals) dots.push({ x: p.x, y: p.y, kind: 'portal', label: p.label })
     for (const e of this.enemies) {
       if (!e.alive) continue
