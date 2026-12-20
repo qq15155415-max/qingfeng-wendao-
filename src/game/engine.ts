@@ -2100,6 +2100,7 @@ export class GameEngine {
     this.save.qi += e.boss ? 10 : 1 + (Math.random() < 0.35 ? 1 : 0)
     this.save.xiuwei += e.boss ? 6 : Math.random() < 0.25 ? 1 : 0
     this.trackQuestKill(e)
+    this.audio.death()
     this.dropLoot(e)
     this.audio.loot()
     this.burst(e.x, e.y, e.accent, e.boss ? 18 : 8)
