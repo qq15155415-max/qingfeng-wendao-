@@ -10,6 +10,7 @@ import {
 import { socketBonuses } from './gems'
 import { relicBonuses } from './relics'
 import { passiveBonuses } from './skills'
+import { titleBonuses } from './titles'
 import type { DerivedStats, Item, PersistState, RarityId, SlotId } from './types'
 
 export function clamp(n: number, a: number, b: number): number {
@@ -146,6 +147,12 @@ export function computeStats(save: PersistState, combo: number): DerivedStats {
   def += relics.def
   crit += relics.crit
 
+  const titles = titleBonuses(save)
+  maxHp += titles.hp
+  atk += titles.atk
+  def += titles.def
+  crit += titles.crit
+
   const realmMul = 1 + realmIdx * 0.08
   atk *= realmMul
   def *= realmMul
@@ -169,6 +176,7 @@ export function computeStats(save: PersistState, combo: number): DerivedStats {
       save.qinggongTier * 28 +
       gems.power +
       relics.power +
+      titles.power +
       SLOT_ORDER.reduce((s, slot) => s + (save.equipment[slot]?.enhance ?? 0) * 10, 0),
   )
 

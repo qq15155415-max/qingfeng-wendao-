@@ -90,6 +90,8 @@ import {
   questViews,
   titleBadge,
 } from './quests'
+import { bestPlayerRank, buildLeaderboard } from './leaderboard'
+import { equippedTitle, TITLES, titleUnlocked, unlockedTitles } from './titles'
 import {
   ARTIFACTS,
   HIDDENS,
@@ -151,6 +153,7 @@ import type {
   SkillFxKind,
   SlotId,
   Telegraph,
+  TitleId,
   WorldProp,
 } from './types'
 
@@ -260,6 +263,8 @@ export class GameEngine {
   hiddenHits = 0
   artifactProcCd = 0
   hiddenProcCd = 0
+  hiddenFlash = 0
+  rankToastCd = 0
   levelUpFx = 0
   comboBanner = ''
   comboBannerLife = 0
@@ -333,6 +338,7 @@ export class GameEngine {
     this.stats = computeStats(save, 0)
     this.save.hp = clamp(this.save.hp, 1, this.stats.maxHp)
     this.save.mp = clamp(this.save.mp, 0, this.stats.maxMp)
+    this.syncTitlesAndRanks()
     this.stamina = QINGGONG[this.save.qinggongTier]!.stamina
     const layout = layoutOf(this.save.mapId)
     this.px = save.px ?? layout.spawnX
@@ -1241,6 +1247,17 @@ export class GameEngine {
       sectName: sect.name,
       sectColor: sect.color,
       titleBadge: titleBadge(this.save),
+      titleId: equippedTitle(this.save),
+      titleName: TITLES[equippedTitle(this.save)].name,
+      unlockedTitles: unlockedTitles(this.save),
+      bestRank: this.save.bestRank ?? 99,
+      boardRanks: {
+        power: buildLeaderboard(this.save, 'power', this.stats.power).playerRank,
+        level: buildLeaderboard(this.save, 'level', this.stats.power).playerRank,
+        combo: buildLeaderboard(this.save, 'combo', this.stats.power).playerRank,
+        mount: buildLeaderboard(this.save, 'mount', this.stats.power).playerRank,
+        meridian: buildLeaderboard(this.save, 'meridian', this.stats.power).playerRank,
+      },
       level: this.save.level,
       exp: this.save.exp,
       expNeed: expNeed(this.save.level),
@@ -1552,6 +1569,49 @@ export class GameEngine {
     this.stats = computeStats(this.save, this.combo)
     this.save.hp = clamp(Math.round(this.stats.maxHp * hpRatio), 1, this.stats.maxHp)
     this.save.mp = clamp(Math.round(this.stats.maxMp * mpRatio), 0, this.stats.maxMp)
+    this.syncTitlesAndRanks()
+  }
+
+  equipTitle(id: TitleId): void {
+    if (!titleUnlocked(this.save, id) && !(this.save.unlockedTitles ?? []).includes(id)) {
+      this.note('此稱號尚未解鎖')
+      this.audio.fail()
+      return
+    }
+    this.save.titleId = id
+    this.refreshStats()
+    this.note(`佩戴稱號：${TITLES[id].name}`)
+    this.audio.ui()
+    this.persist()
+    this.emitHud()
+  }
+
+  private syncTitlesAndRanks(): void {
+    const unlocked = new Set<TitleId>(this.save.unlockedTitles ?? ['churu'])
+    unlocked.add('churu')
+    for (const id of unlockedTitles(this.save)) unlocked.add(id)
+    const rank = bestPlayerRank(this.save, this.stats.power)
+    const prev = this.save.bestRank ?? 99
+    if (prev >= 99) {
+      this.save.bestRank = rank
+    } else if (rank < prev) {
+      this.save.bestRank = rank
+      if (this.rankToastCd <= 0) {
+        if (rank <= 1) this.note('恭喜登上江湖榜首！解鎖稱號【天下第一 · 武林至尊】')
+        else if (rank <= 10) this.note(`恭喜躋身江湖十傑！目前最佳第 ${rank} 名`)
+        else this.note(`江湖排名上升至第 ${rank} 名`)
+        this.rankToastCd = 4
+      }
+    }
+    if ((this.save.bestRank ?? 99) <= 10) unlocked.add('shijie')
+    if ((this.save.bestRank ?? 99) <= 1) unlocked.add('tianxia')
+    if (titleUnlocked(this.save, 'bairen')) unlocked.add('bairen')
+    if (titleUnlocked(this.save, 'lianzhan')) unlocked.add('lianzhan')
+    if (titleUnlocked(this.save, 'qijing')) unlocked.add('qijing')
+    if (titleUnlocked(this.save, 'jingmai')) unlocked.add('jingmai')
+    if (titleUnlocked(this.save, 'shenbing')) unlocked.add('shenbing')
+    this.save.unlockedTitles = [...unlocked] as TitleId[]
+    if (!this.save.titleId || !unlocked.has(this.save.titleId)) this.save.titleId = 'churu'
   }
 
   note(text: string): void {
@@ -1574,6 +1634,8 @@ export class GameEngine {
     this.gallopAnim += dt * 12.5
     this.save.playTime += dt
     this.toastLife = Math.max(0, this.toastLife - dt)
+    this.hiddenFlash = Math.max(0, this.hiddenFlash - dt)
+    this.rankToastCd = Math.max(0, this.rankToastCd - dt)
     this.portalLock = Math.max(0, this.portalLock - dt)
     this.saveTimer += dt
     if (this.saveTimer > 5) {
@@ -4631,6 +4693,22 @@ export class GameEngine {
     this.emitHud()
   }
 
+  debugAaaShot(): void {
+    this.debugShowcaseGear()
+    this.save.qi = Math.max(this.save.qi, 240)
+    this.save.xiuwei = Math.max(this.save.xiuwei, 80)
+    this.save.kills = Math.max(this.save.kills, 120)
+    this.save.bestCombo = Math.max(this.save.bestCombo ?? 0, 120)
+    this.save.meridians = { yangwei: 3, yinwei: 4, yangqiao: 2, yinqiao: 2, dai: 3, chong: 2, ren: 4, du: 3 }
+    this.save.copperMen = Math.max(this.save.copperMen ?? 0, 4)
+    this.save.mounted = false
+    this.px = layoutOf(this.save.mapId).spawnX
+    this.py = layoutOf(this.save.mapId).spawnY
+    this.refreshStats()
+    this.updateCamera(1)
+    this.emitHud()
+  }
+
   debugTravel(id: MapId): void {
     if (!this.save.unlockedMaps.includes(id)) this.save.unlockedMaps.push(id)
     this.switchMap(id)
@@ -4741,6 +4819,7 @@ export class GameEngine {
     if (!st?.forged) return
     const def = HIDDENS[id]
     this.hiddenProcCd = 4.8 - st.rank * 0.18
+    this.hiddenFlash = 0.28
     this.popBrush(this.px, this.py - 70, `「${def.name}」`, def.color)
     this.spawnFx('needle', this.px, this.py - 16, 160, 0.4, this.facing)
     const targets = this.enemies.filter((e) => e.alive && dist(e.x, e.y, this.px, this.py) < 280).slice(0, 7)
@@ -4757,6 +4836,7 @@ export class GameEngine {
         color: def.color,
         fromPlayer: true,
         hidden: true,
+        hiddenId: id,
         poison: def.status === 'poison',
         bleed: def.status === 'bleed',
         slow: def.status === 'slow' ? 1.8 : undefined,

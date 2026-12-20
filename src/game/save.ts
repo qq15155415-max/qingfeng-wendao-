@@ -84,7 +84,10 @@ export function createNewSave(name: string, sect: SectId): PersistState {
     hiddenId: null,
     hiddenWeapons: emptyHiddens(),
     hiddenOre: 2,
-    worldRev: 2,
+    worldRev: 3,
+    titleId: 'churu',
+    unlockedTitles: ['churu'],
+    bestRank: 99,
   }
 }
 
@@ -95,14 +98,19 @@ function migrate(data: PersistState): PersistState {
   if (data.mpPotions == null) data.mpPotions = 3
   if (data.bestCombo == null) data.bestCombo = 0
   const spawn = layoutOf(data.mapId)
+  if ((data.worldRev ?? 1) < 2 && data.px != null && data.py != null) {
+    data.px = Math.round(data.px * (3200 / 2240))
+    data.py = Math.round(data.py * (1800 / 1260))
+  }
+  if ((data.worldRev ?? 1) < 3 && data.px != null && data.py != null) {
+    data.px = Math.round(data.px * (WORLD_W / 3200))
+    data.py = Math.round(data.py * (WORLD_H / 1800))
+  }
   if (data.px == null || data.py == null || data.px > WORLD_W - 20 || data.py > WORLD_H - 20) {
     data.px = spawn.spawnX
     data.py = spawn.spawnY
-  } else if ((data.worldRev ?? 1) < 2) {
-    data.px = Math.round(data.px * (WORLD_W / 2240))
-    data.py = Math.round(data.py * (WORLD_H / 1260))
   }
-  data.worldRev = 2
+  data.worldRev = 3
   if (data.mainQuest == null) {
     if (data.level >= 15 && data.bosses >= 3) data.mainQuest = 17
     else if (data.level >= 10) data.mainQuest = 9
@@ -154,6 +162,9 @@ function migrate(data: PersistState): PersistState {
   if (data.hiddenId === undefined) data.hiddenId = null
   if (!data.hiddenWeapons) data.hiddenWeapons = emptyHiddens()
   if (data.hiddenOre == null) data.hiddenOre = 1
+  if (!data.titleId) data.titleId = 'churu'
+  if (!data.unlockedTitles?.length) data.unlockedTitles = ['churu']
+  if (data.bestRank == null) data.bestRank = 99
   return data
 }
 
