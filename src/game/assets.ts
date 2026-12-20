@@ -9,6 +9,16 @@ export const ASSET_PATHS = [
   'maps/map_city_hd.webp',
   'ui/meridian_body.webp',
   'ui/hero_showcase.webp',
+  'ui/relics/artifact_0.webp',
+  'ui/relics/artifact_1.webp',
+  'ui/relics/artifact_2.webp',
+  'ui/relics/artifact_3.webp',
+  'ui/relics/artifact_4.webp',
+  'ui/relics/hidden_0.webp',
+  'ui/relics/hidden_1.webp',
+  'ui/relics/hidden_2.webp',
+  'ui/relics/hidden_3.webp',
+  'ui/relics/hidden_4.webp',
   'artifacts/artifact_0.webp',
   'artifacts/artifact_1.webp',
   'artifacts/artifact_2.webp',
@@ -120,10 +130,12 @@ export interface AssetBank {
 let bank: AssetBank | null = null
 let loading: Promise<AssetBank> | null = null
 
+export const ASSET_CACHE = 'aojian-relics-vfx-20261220'
+
 export function assetUrl(path: string): string {
   const base = import.meta.env.BASE_URL || './'
   const prefix = base.endsWith('/') ? base : `${base}/`
-  return `${prefix}assets/${path}`
+  return `${prefix}assets/${path}?v=${ASSET_CACHE}`
 }
 
 export function getAssets(): AssetBank {
