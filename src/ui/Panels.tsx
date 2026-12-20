@@ -31,7 +31,7 @@ import {
   itemPower,
   mountChance,
 } from '../game/formulas'
-import { assetUrl } from '../game/assets'
+import { assetUrl, depthPathFromColor } from '../game/assets'
 import {
   MARTIAL_SKILLS,
   isSkillBook,
@@ -75,6 +75,7 @@ import {
   type ShowcaseVfxStyle,
 } from '../game/showcaseVfx'
 import { ShowcaseVfxCanvas } from './ShowcaseVfxCanvas'
+import { Depth25DCanvas } from './Depth25DCanvas'
 
 interface Props {
   panel: PanelId
@@ -199,6 +200,7 @@ function QinghuaClouds() {
 
 function RelicMedallionStage({
   src,
+  artPath,
   alt,
   palette,
   intensity,
@@ -207,6 +209,7 @@ function RelicMedallionStage({
   children,
 }: {
   src: string
+  artPath: string
   alt: string
   palette: RelicPalette
   intensity: number
@@ -228,7 +231,15 @@ function RelicMedallionStage({
       <div className="qinghua-medallion">
         <QinghuaClouds />
         <div className="qinghua-core">
-          <img className="relic-float" src={src} alt={alt} />
+          <Depth25DCanvas
+            className="relic-float"
+            colorUrl={src}
+            depthUrl={assetUrl(depthPathFromColor(artPath))}
+            alt={alt}
+            alphaMode
+            metallic
+            strength={1.15}
+          />
         </div>
       </div>
       <ShowcaseVfxCanvas
@@ -665,7 +676,12 @@ export function Panels({ panel, hud, engine, onClose, onReset, onOpen }: Props) 
                           ['--sig3' as string]: preview.accent,
                         }}
                       >
-                        <img src={assetUrl(preview.art)} alt={preview.name} />
+                        <Depth25DCanvas
+                          colorUrl={assetUrl(preview.art)}
+                          depthUrl={assetUrl(depthPathFromColor(preview.art))}
+                          alt={preview.name}
+                          strength={1}
+                        />
                         <span className="ladder-glow" />
                         <span className="showcase-sheen" />
                         <span className="ladder-rim" />
@@ -692,6 +708,41 @@ export function Panels({ panel, hud, engine, onClose, onReset, onOpen }: Props) 
                           {locked ? '未解鎖' : current ? '騎乘中' : '已擁有'}
                         </b>
                       </div>
+                      {(() => {
+                        const nextTier = Math.min(MOUNTS.length - 1, hud.mountTier + 1)
+                        const nowMount = MOUNTS[hud.mountTier] ?? MOUNTS[0]!
+                        const nextMount = MOUNTS[nextTier] ?? nowMount
+                        const peaked = hud.mountTier >= MOUNTS.length - 1
+                        return (
+                          <div className="mount-evo-bar" data-mount-compare="1">
+                            <button
+                              type="button"
+                              className={`mount-evo-col ${shownMount === hud.mountTier ? 'on' : ''}`}
+                              onClick={() => setMountPreview(hud.mountTier)}
+                            >
+                              <small>當前坐騎</small>
+                              <img src={assetUrl(nowMount.art)} alt={nowMount.name} />
+                              <b>{nowMount.name}</b>
+                              <span>
+                                {MOUNT_SPECIES[hud.mountTier]} · 攻+{nowMount.atk} 防+{nowMount.def}
+                              </span>
+                            </button>
+                            <div className="mount-evo-arrow">→</div>
+                            <button
+                              type="button"
+                              className={`mount-evo-col next ${shownMount === nextTier ? 'on' : ''}`}
+                              onClick={() => setMountPreview(nextTier)}
+                            >
+                              <small>{peaked ? '已至巔峰' : '下一階坐騎'}</small>
+                              <img src={assetUrl(nextMount.art)} alt={nextMount.name} />
+                              <b>{nextMount.name}</b>
+                              <span>
+                                {MOUNT_SPECIES[nextTier]} · 攻+{nextMount.atk} 防+{nextMount.def}
+                              </span>
+                            </button>
+                          </div>
+                        )
+                      })()}
                       <div className="ladder-stats">
                         <p>
                           <span>氣血</span>
@@ -785,7 +836,13 @@ export function Panels({ panel, hud, engine, onClose, onReset, onOpen }: Props) 
                           ['--sig3' as string]: preview.accent,
                         }}
                       >
-                        <img src={assetUrl(preview.art)} alt={preview.name} />
+                        <Depth25DCanvas
+                          colorUrl={assetUrl(preview.art)}
+                          depthUrl={assetUrl(depthPathFromColor(preview.art))}
+                          alt={preview.name}
+                          metallic
+                          strength={1.05}
+                        />
                         <span className="ladder-glow" />
                         <span className="showcase-sheen" />
                         <span className="ladder-rim" />
@@ -916,6 +973,7 @@ export function Panels({ panel, hud, engine, onClose, onReset, onOpen }: Props) 
                 <>
                   <RelicMedallionStage
                     src={assetUrl(ARTIFACT_ART[id])}
+                    artPath={ARTIFACT_ART[id]}
                     alt={def.name}
                     palette={pal}
                     intensity={intensity}
@@ -1003,6 +1061,7 @@ export function Panels({ panel, hud, engine, onClose, onReset, onOpen }: Props) 
                 <>
                   <RelicMedallionStage
                     src={assetUrl(HIDDEN_ART[id])}
+                    artPath={HIDDEN_ART[id]}
                     alt={def.name}
                     palette={pal}
                     intensity={intensity}

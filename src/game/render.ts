@@ -1,4 +1,4 @@
-import { drawBiped, drawMountBody, drawRibbon, drawSheet12Blend, drawSheetFrame, type SpriteSource } from './animator'
+import { drawBiped, drawMountBody, drawRibbon, drawSheetFrame, type SpriteSource } from './animator'
 import { img, type AssetPath } from './assets'
 import {
   accessoryRank,
@@ -38,14 +38,13 @@ const PROP_ART: Record<WorldProp['kind'], AssetPath> = {
   archway: 'v3/prop_archway_occlusion.webp',
 }
 
-const ATTACK_FOOT_X = [84, 46, 73, 72]
-const WALK12_ANCHOR = 77
-const BACK12_ANCHOR = 91
-const HERO_H = 88
-const MOUNT_H = 124
-const MOUNTED_MOUNT_H = Math.round(MOUNT_H * 0.89)
-const RIDER_H = 92
-const RIDER_HIP = 0.5
+const ATTACK_FOOT_X = [128, 128, 128, 128]
+const SHEET_FOOT = 236
+const WALK_FOOT = 252
+const ATTACK_SHEET_H = 128
+const WALK_SHEET_H = Math.round(ATTACK_SHEET_H * 1.35)
+const MOUNTED_SHEET_H = 156
+const GALLOP_SHEET_H = 122
 const NPC_H = 86
 const MOB_H = 74
 const BOSS_H = 176
@@ -84,24 +83,8 @@ export function mountShowcase(tier: number): AssetPath {
   return `mounts/mount_showcase_${i}.webp` as AssetPath
 }
 
-function mountHover(tier: number, time: number): number {
-  return tier >= 5 ? 6 + Math.sin(time * 3.1) * 1.6 : 0
-}
-
-function mountHoofSink(tier: number, mountH: number): number {
-  const contact =
-    tier === 4 ? 0.7 : tier === 2 || tier === 3 || tier === 6 ? 0.86 : tier >= 5 ? 0.8 : 0.66
-  return mountH * (1 - contact)
-}
-
 export function mountFacesLeft(_tier: number): boolean {
   return false
-}
-
-function tintedMountArt(tier: number): SpriteSource {
-  const look = mountLook(tier)
-  const pal = MOUNTS[Math.max(0, Math.min(MOUNTS.length - 1, tier))]!
-  return tintMountSprite(img(look.art), `world-mount-${tier}`, pal.color, look.mix)
 }
 
 function enemyArt(e: Enemy): AssetPath {
@@ -122,92 +105,58 @@ function shouldFlip(naturalLeft: boolean, faceRight: boolean): boolean {
   return naturalLeft ? faceRight : !faceRight
 }
 
-const MOUNT_SADDLE: { x: number; y: number }[] = [
-  { x: 0.36, y: 0.24 },
-  { x: 0.36, y: 0.24 },
-  { x: 0.38, y: 0.2 },
-  { x: 0.38, y: 0.2 },
-  { x: 0.48, y: 0.36 },
-  { x: 0.42, y: 0.24 },
-  { x: 0.38, y: 0.2 },
-  { x: 0.42, y: 0.24 },
-]
-
-function mountSaddle(tier: number): { x: number; y: number } {
-  return MOUNT_SADDLE[Math.max(0, Math.min(MOUNT_SADDLE.length - 1, tier))]!
+function sheetFps(base: number, speed: number, moving: boolean): number {
+  if (!moving) return Math.max(3.2, base * 0.42)
+  return base + clamp(speed / 55, 0, 2)
 }
 
-function drawSeatedRider(
+function drawMountedSheet(
   ctx: CanvasRenderingContext2D,
   image: SpriteSource,
-  x: number,
-  y: number,
-  height: number,
-  flip: boolean,
-  flash = false,
-): void {
-  const scale = height / image.height
-  const w = image.width * scale
-  const hipFromTop = height * RIDER_HIP
-  ctx.save()
-  ctx.translate(x, y)
-  if (flip) ctx.scale(-1, 1)
-  const src = maybeFlash(image, `rider:${image.width}x${image.height}`, flash)
-  ctx.drawImage(src, -w / 2, -hipFromTop, w, height)
-  ctx.restore()
-}
-
-function saddleContactShadow(ctx: CanvasRenderingContext2D, x: number, y: number): void {
-  ctx.fillStyle = 'rgba(16, 10, 6, 0.48)'
-  ctx.beginPath()
-  ctx.ellipse(x, y + 1.6, 13.5, 4.8, 0, 0, Math.PI * 2)
-  ctx.fill()
-}
-
-function saddleWorld(
-  image: SpriteSource,
-  tier: number,
-  x: number,
-  y: number,
-  mountH: number,
-  mountFlip: boolean,
-  bob: number,
-): { x: number; y: number } {
-  const saddle = mountSaddle(tier)
-  const scale = mountH / image.height
-  const w = image.width * scale
-  const localX = (saddle.x - 0.5) * w
-  return {
-    x: x + (mountFlip ? -localX : localX),
-    y: y - mountH * (1 - saddle.y) + bob,
-  }
-}
-
-function drawMountedPair(
-  ctx: CanvasRenderingContext2D,
-  mountImage: SpriteSource,
-  riderImage: SpriteSource,
   x: number,
   y: number,
   faceRight: boolean,
-  tier: number,
-  phase: number,
-  moveBlend: number,
+  frame: number,
   flash: boolean,
-): { saddleX: number; saddleY: number; riderFlip: boolean } {
-  const mountFlip = shouldFlip(mountFacesLeft(tier), faceRight)
-  const riderFlip = !faceRight
-  const moving = moveBlend > 0.22
-  const look = mountLook(tier)
-  const mountH = MOUNTED_MOUNT_H * look.scale
-  const plant = mountHoofSink(tier, mountH)
-  const bob = Math.sin(phase) * (moving ? 2.2 : 0.7) + mountHover(tier, phase * 0.28)
-  const mountY = y + bob + plant
-  drawMountBody(ctx, mountImage, x, mountY, mountH, mountFlip, look.anim, phase, Math.max(0.2, moveBlend), flash)
-  const seat = saddleWorld(mountImage, tier, x, y, mountH, mountFlip, bob + plant)
-  saddleContactShadow(ctx, seat.x, seat.y)
-  drawSeatedRider(ctx, riderImage, seat.x, seat.y, RIDER_H, riderFlip, flash)
-  return { saddleX: seat.x, saddleY: seat.y, riderFlip }
+  lunge = 0,
+): void {
+  const flip = !faceRight
+  const dir = faceRight ? 1 : -1
+  drawSheetFrame(ctx, image, frame, x + dir * lunge, y, MOUNTED_SHEET_H, flip, flash, 1, 128, SHEET_FOOT)
+}
+
+function drawMountedSwordQi(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  faceRight: boolean,
+  t: number,
+  g: GameEngine,
+): void {
+  const dir = faceRight ? 1 : -1
+  const reach = 28 + t * 54
+  ctx.save()
+  ctx.globalCompositeOperation = 'lighter'
+  ctx.lineCap = 'round'
+  ctx.strokeStyle = 'rgba(120, 230, 255, 0.92)'
+  ctx.lineWidth = 5.4 - t * 1.6
+  ctx.beginPath()
+  ctx.ellipse(x + dir * (18 + t * 10), y - 78, reach, 16 + t * 10, dir * (-0.55 + t * 0.9), dir > 0 ? -0.9 : Math.PI + 0.9, dir > 0 ? 0.85 : Math.PI - 0.85)
+  ctx.stroke()
+  ctx.strokeStyle = 'rgba(255, 248, 220, 0.88)'
+  ctx.lineWidth = 2.1
+  ctx.stroke()
+  ctx.restore()
+  const look = weaponLook(weaponRarity(g.save))
+  ctx.save()
+  ctx.globalCompositeOperation = 'lighter'
+  ctx.strokeStyle = look.core
+  ctx.lineWidth = look.width * 1.4
+  ctx.beginPath()
+  ctx.moveTo(x + dir * 8, y - 86)
+  ctx.lineTo(x + dir * (36 + t * 28), y - 62 - t * 18)
+  ctx.stroke()
+  ctx.restore()
 }
 
 function drawSprite(
@@ -1329,7 +1278,23 @@ function drawEnemy(ctx: CanvasRenderingContext2D, e: Enemy, g: GameEngine): void
   const fx = e.x + dir * lunge - dir * flinch
   shadow(ctx, e.x, e.y, e.boss ? 34 : 18, e.boss ? 12 : 7)
   if (e.boss && e.alive) auraRing(ctx, e.x, e.y, beast ? 50 : 40, e.aura ?? '#ffb347', time)
-  if (beast) {
+  if (beast && e.sprite === 'wolf') {
+    const fps = sheetFps(9.5, moving ? 90 : 0, moving)
+    const frame = Math.floor(time * fps + e.id * 0.73)
+    drawSheetFrame(
+      ctx,
+      maybeFlash(img('sprites/mount_gallop_sheet.webp'), 'wild-gallop', e.hitFlash > 0),
+      frame,
+      fx,
+      e.y + collapse,
+      Math.max(h, GALLOP_SHEET_H),
+      shouldFlip(false, e.faceRight),
+      e.hitFlash > 0,
+      dying > 0 ? dying / 0.45 : 1,
+      128,
+      SHEET_FOOT,
+    )
+  } else if (beast) {
     drawMountBody(ctx, maybeFlash(image, enemyArt(e), e.hitFlash > 0), fx, e.y + collapse, h, shouldFlip(enemyFacesLeft(e), e.faceRight), e.sprite === 'dragon' ? 5 : e.sprite === 'phoenix' ? 4 : 2, time * 10 + e.id, moving ? 1 : 0.25, e.hitFlash > 0)
   } else {
     drawBiped(ctx, maybeFlash(image, enemyArt(e), e.hitFlash > 0), fx, e.y + collapse, h * (dying > 0 ? 0.82 : 1), {
@@ -1388,62 +1353,25 @@ function drawNpc(ctx: CanvasRenderingContext2D, npc: NpcActor, g: GameEngine): v
 function drawJianghu(ctx: CanvasRenderingContext2D, p: JianghuActor, g: GameEngine): void {
   const time = g.time
   const mounted = p.mounted
-  const phase = time * 11 + p.id
   shadow(ctx, p.x, p.y, mounted ? 34 : 15, mounted ? 12 : 6)
   if (mounted) {
     auraRing(ctx, p.x, p.y, 26 + p.mountTier * 2, MOUNTS[p.mountTier]?.accent ?? '#f0d9a0', time)
     auraRing(ctx, p.x, p.y, 18 + p.mountTier, MOUNTS[p.mountTier]?.secondary ?? '#ffe08a', time + 0.5)
     const moving = Math.hypot(p.destX - p.x, p.destY - p.y) > 8
-    drawMountedPair(
-      ctx,
-      tintedMountArt(p.mountTier),
-      img(HERO_ART[p.sect]!),
-      p.x,
-      p.y,
-      p.faceRight,
-      p.mountTier,
-      phase,
-      moving ? 0.9 : 0.2,
-      false,
-    )
+    const pal = MOUNTS[Math.max(0, Math.min(MOUNTS.length - 1, p.mountTier))]!
+    const look = mountLook(p.mountTier)
+    const sheet = tintMountSprite(img('sprites/hero_mounted_sheet.webp'), `jianghu-mounted-${p.mountTier}`, pal.color, look.mix)
+    const fps = sheetFps(9.4, moving ? 100 : 0, moving)
+    const frame = Math.floor(time * fps + p.id * 0.61)
+    drawMountedSheet(ctx, sheet, p.x, p.y, p.faceRight, frame, false)
   } else {
-    drawBiped(ctx, img(HERO_ART[p.sect]!), p.x, p.y, HERO_H, {
-      phase,
-      moveBlend: 0.8,
-      faceRight: p.faceRight,
-    })
+    const fps = sheetFps(8.2, 70, true)
+    const frame = Math.floor(time * fps + p.id * 0.47)
+    drawSheetFrame(ctx, img('sprites/hero_walk_sheet.webp'), frame, p.x, p.y, WALK_SHEET_H, !p.faceRight, false, 1, 128, WALK_FOOT)
   }
   nameplate(ctx, p.x, p.y - (mounted ? 168 : 102), p.title.replace(/[【】]/g, ''), '#ffe08a', undefined, g)
 }
 
-const FRONT_SWORD: [number, number, number, number][] = [
-  [124, 110, 174, 158],
-  [126, 112, 168, 162],
-  [128, 116, 160, 168],
-  [128, 118, 156, 172],
-  [126, 116, 162, 168],
-  [124, 112, 170, 162],
-  [124, 110, 174, 158],
-  [126, 108, 180, 148],
-  [128, 104, 186, 140],
-  [130, 102, 188, 136],
-  [128, 106, 182, 144],
-  [126, 108, 176, 152],
-]
-const BACK_SWORD: [number, number, number, number][] = [
-  [108, 96, 148, 58],
-  [110, 98, 150, 62],
-  [112, 100, 146, 70],
-  [110, 102, 142, 78],
-  [108, 100, 146, 72],
-  [106, 98, 150, 64],
-  [108, 96, 148, 58],
-  [110, 94, 152, 54],
-  [112, 92, 154, 50],
-  [110, 94, 152, 54],
-  [108, 96, 150, 58],
-  [108, 98, 148, 62],
-]
 const ATTACK_SWORD: [number, number, number, number][] = [
   [118, 128, 176, 176],
   [132, 150, 196, 168],
@@ -1571,18 +1499,30 @@ function drawHero(
   const sect = SECTS[g.save.sect]
   const mounted = g.save.mounted && g.save.mountUnlocked && !ghost
   const yy = y - z
-  const sheetHero = g.save.sect === 'qinglian'
-  const lunge = g.attackAnim > 0 && !sheetHero ? (g.attackAnim / 0.34) * 16 : 0
-  const rot = g.attackAnim > 0 ? (faceRight ? 0.18 : -0.18) * (g.attackAnim / 0.28) : 0
+  const lunge = 0
   const dir = faceRight ? 1 : -1
   const hx = x + dir * lunge
   const hover = !ghost && g.meditating ? 12 + Math.sin(g.time * 2.6) * 2 : 0
-  const lean = (g.moveBlend * 0.12 + 0.02) * dir + (g.attackAnim > 0 ? 0.1 * dir : 0)
-  const phase = ghost ? g.time * 8 : g.stridePhase
   const blend = ghost ? 0.7 : g.moveBlend
 
   shadow(ctx, hx, y, mounted ? 38 : 18, mounted ? 13 : 7, z + hover)
   if (!ghost) drawJadeFootRing(ctx, hx, y, g.time)
+  if (!ghost && g.mountFlash > 0) {
+    const p = 1 - g.mountFlash / 0.48
+    ctx.save()
+    ctx.globalCompositeOperation = 'lighter'
+    ctx.strokeStyle = `rgba(255, 226, 140, ${0.85 * (1 - p)})`
+    ctx.lineWidth = 3.2 - p * 1.4
+    ctx.beginPath()
+    ctx.ellipse(hx, y + 2, 18 + p * 36, 7 + p * 12, 0, 0, Math.PI * 2)
+    ctx.stroke()
+    ctx.strokeStyle = `rgba(120, 230, 255, ${0.55 * (1 - p)})`
+    ctx.lineWidth = 1.6
+    ctx.beginPath()
+    ctx.ellipse(hx, y + 2, 12 + p * 28, 5 + p * 9, 0, 0, Math.PI * 2)
+    ctx.stroke()
+    ctx.restore()
+  }
   if (!ghost) drawHeroRibbons(ctx, g)
   if (!ghost && mounted) {
     const mountPal = MOUNTS[g.save.mountTier] ?? MOUNTS[0]!
@@ -1598,100 +1538,70 @@ function drawHero(
   let sword: { hilt: { x: number; y: number }; tip: { x: number; y: number } } | null = null
 
   if (mounted) {
-    const mart = maybeFlash(
-      tintedMountArt(g.save.mountTier),
-      `mount-body-${g.save.mountTier}-${rarity}`,
+    const pal = MOUNTS[g.save.mountTier] ?? MOUNTS[0]!
+    const look = mountLook(g.save.mountTier)
+    const sheet = maybeFlash(
+      tintMountSprite(img('sprites/hero_mounted_sheet.webp'), `mounted-sheet-${g.save.mountTier}`, pal.color, look.mix),
+      `mounted-sheet-${g.save.mountTier}`,
       g.hitFlash > 0 && !ghost,
     )
-    const rider = tintedSprite(img(HERO_ART[g.save.sect]!), `rider-${g.save.sect}`, rarity)
-    const seat = drawMountedPair(
-      ctx,
-      mart,
-      rider,
-      hx,
-      yy - hover,
-      faceRight,
-      g.save.mountTier,
-      phase,
-      Math.max(0.2, blend),
-      g.hitFlash > 0 && !ghost,
-    )
+    const moving = blend > 0.18 || speed > 8
+    const fps = sheetFps(9.2, speed, moving)
+    const frame = Math.floor((ghost ? g.time : g.gallopAnim / 12.5) * fps)
+    const attackT = g.attackAnim > 0 ? 1 - g.attackAnim / 0.34 : 0
+    const lunge = g.attackAnim > 0 ? attackT * 18 : 0
+    drawMountedSheet(ctx, sheet, hx, yy - hover, faceRight, frame, g.hitFlash > 0 && !ghost, lunge)
+    if (g.attackAnim > 0) drawMountedSwordQi(ctx, hx, yy - hover, faceRight, attackT, g)
     const reach = faceRight ? 1 : -1
     sword = {
-      hilt: { x: seat.saddleX - reach * 2, y: seat.saddleY - 20 },
-      tip: { x: seat.saddleX - reach * 16, y: seat.saddleY - 54 },
+      hilt: { x: hx + reach * (10 + lunge), y: yy - hover - 92 },
+      tip: { x: hx + reach * (38 + lunge), y: yy - hover - 70 },
     }
-  } else if (sheetHero) {
+  } else {
     const bounce = 0
     const pitch = g.qgTime > 0 ? 0.18 : speed > 5 ? 0.025 : 0
     if (g.attackAnim > 0 && g.qgTime <= 0) {
       const t = 1 - g.attackAnim / 0.34
       const frame = Math.min(3, Math.floor(t * 4))
       const attack = maybeFlash(
-        tintedSprite(img('anim/hero_qinglian_attack_sheet.webp'), 'attack', rarity),
-        `attack-${rarity}`,
+        tintedSprite(img('sprites/hero_attack_sheet.webp'), 'attack4', rarity),
+        `attack4-${rarity}`,
         g.hitFlash > 0,
       )
-      drawSheetFrame(ctx, attack, frame, hx, yy - hover, 124, flip, g.hitFlash > 0, 1, ATTACK_FOOT_X[frame])
+      drawSheetFrame(ctx, attack, frame, hx, yy - hover, ATTACK_SHEET_H, flip, g.hitFlash > 0, 1, ATTACK_FOOT_X[frame], SHEET_FOOT)
       const pose = ATTACK_SWORD[frame]!
       sword = {
-        hilt: sheetPoint(pose[0], pose[1], hx, yy - hover, 124, 256, ATTACK_FOOT_X[frame]!, 247, flip),
-        tip: sheetPoint(pose[2], pose[3], hx, yy - hover, 124, 256, ATTACK_FOOT_X[frame]!, 247, flip),
-      }
-    } else if (speed > 5 || g.qgTime > 0 || ghost) {
-      const back = g.moveVy < -15
-      const mirror = g.moveVx < 0
-      const path = back ? 'sprites/hero_qinglian_walk_back_12f.webp' : 'sprites/hero_qinglian_walk_12f.webp'
-      const sheet = maybeFlash(
-        tintedSprite(img(path), back ? 'walkBack' : 'walk', rarity),
-        `${back ? 'walkBack' : 'walk'}-${rarity}`,
-        g.hitFlash > 0 && !ghost,
-      )
-      const frame = Math.floor(((g.runAnim % 12) + 12) % 12)
-      drawSheet12Blend(
-        ctx,
-        sheet,
-        g.runAnim,
-        hx,
-        yy - bounce - hover,
-        122,
-        mirror,
-        g.hitFlash > 0 && !ghost,
-        ghost ? 0.7 : 1,
-        back ? BACK12_ANCHOR : WALK12_ANCHOR,
-        pitch,
-        0,
-        183,
-      )
-      const pose = (back ? BACK_SWORD : FRONT_SWORD)[frame]!
-      sword = {
-        hilt: sheetPoint(pose[0], pose[1], hx, yy - bounce - hover, 122, 192, back ? BACK12_ANCHOR : WALK12_ANCHOR, 183, mirror),
-        tip: sheetPoint(pose[2], pose[3], hx, yy - bounce - hover, 122, 192, back ? BACK12_ANCHOR : WALK12_ANCHOR, 183, mirror),
+        hilt: sheetPoint(pose[0], pose[1], hx, yy - hover, ATTACK_SHEET_H, 256, 128, SHEET_FOOT, flip),
+        tip: sheetPoint(pose[2], pose[3], hx, yy - hover, ATTACK_SHEET_H, 256, 128, SHEET_FOOT, flip),
       }
     } else {
-      const hero = tintedSprite(img(HERO_ART.qinglian!), 'idle', rarity)
-      const breath = (Math.sin((g.time * Math.PI * 2) / 2.4) + 1) / 2
-      const sway = Math.sin((g.time * Math.PI * 2) / 2.4) * (Math.PI / 180)
-      drawSprite(ctx, hero, hx, yy - bounce - hover, HERO_H, flip, sway, g.hitFlash > 0, 1, 0, 1 - breath * 0.008, 1 + breath * 0.022)
-      const idle = img(HERO_ART.qinglian!)
-      const scale = HERO_H / idle.height
-      const mapIdle = (lx: number, ly: number) => ({
-        x: hx + (flip ? -1 : 1) * (lx - idle.width / 2) * scale,
-        y: yy - bounce - hover - HERO_H + ly * scale,
-      })
-      sword = { hilt: mapIdle(128, 148), tip: mapIdle(168, 228) }
+      const moving = speed > 5 || g.qgTime > 0 || ghost
+      const walk = maybeFlash(
+        tintedSprite(img('sprites/hero_walk_sheet.webp'), 'walk4', rarity),
+        `walk4-${rarity}`,
+        g.hitFlash > 0 && !ghost,
+      )
+      const fps = sheetFps(8.4, speed, moving)
+      const frame = moving ? Math.floor((ghost ? g.time : g.runAnim / 14.5) * fps) : 0
+      drawSheetFrame(
+        ctx,
+        walk,
+        frame,
+        hx,
+        yy - bounce - hover,
+        WALK_SHEET_H,
+        flip,
+        g.hitFlash > 0 && !ghost,
+        ghost ? 0.7 : 1,
+        128,
+        WALK_FOOT,
+        pitch,
+      )
+      sword = {
+        hilt: sheetPoint(118, 150, hx, yy - bounce - hover, WALK_SHEET_H, 256, 128, WALK_FOOT, flip),
+        tip: sheetPoint(168, 214, hx, yy - bounce - hover, WALK_SHEET_H, 256, 128, WALK_FOOT, flip),
+      }
     }
-  } else {
-    const hero = tintedSprite(img(HERO_ART[g.save.sect]!), `sect-${g.save.sect}`, rarity)
-    drawBiped(ctx, hero, hx, yy - hover, HERO_H, {
-      phase,
-      moveBlend: blend,
-      faceRight,
-      flash: g.hitFlash > 0 && !ghost,
-      alpha: ghost ? 0.8 : 1,
-      rot,
-      shear: lean,
-    })
   }
 
   if (!ghost) {
@@ -1715,7 +1625,7 @@ function drawHero(
   }
 
   if (!ghost) {
-    const top = mounted ? yy - 164 : yy - 102 - hover
+    const top = mounted ? yy - 168 : yy - 118 - hover
     drawTitlePlaque(ctx, x, top - 16, g)
     nameplate(ctx, x, top, g.save.name, sect.accent, titleBadge(g.save), g)
     ctx.fillStyle = '#5a3a16'
