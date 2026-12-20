@@ -234,6 +234,7 @@ export class GameEngine {
   moveVy = 0
   runAnim = 0
   gallopAnim = 0
+  mountFlash = 0
   stridePhase = 0
   faceBlend = 1
   ribbons: { x: number; y: number; px: number; py: number }[][] = []
@@ -625,6 +626,7 @@ export class GameEngine {
       return
     }
     this.save.mounted = !this.save.mounted
+    this.mountFlash = 0.48
     this.note(this.save.mounted ? `翻身上馬：${MOUNTS[this.save.mountTier]!.name}` : '下馬步行')
     this.refreshStats()
     if (this.save.mounted) this.audio.mountAdvance()
@@ -1754,6 +1756,7 @@ export class GameEngine {
     this.tickMountWard()
     this.attackCd = Math.max(0, this.attackCd - dt)
     this.attackAnim = Math.max(0, this.attackAnim - dt)
+    this.mountFlash = Math.max(0, this.mountFlash - dt)
     if (this.ribbons.length < 3) this.ribbons = makeRibbons(this.px, this.py)
     const mounted = this.save.mounted && this.save.mountUnlocked
     const back = this.faceRight ? -1 : 1
@@ -1858,6 +1861,7 @@ export class GameEngine {
     this.faceBlend += ((this.faceRight ? 1 : -1) - this.faceBlend) * Math.min(1, dt * 10)
     if (this.save.mountUnlocked && this.save.autoMount && this.moving && !this.save.mounted) {
       this.save.mounted = true
+      this.mountFlash = 0.48
       this.refreshStatsSoft()
     }
     const ox = this.px

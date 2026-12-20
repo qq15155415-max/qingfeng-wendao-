@@ -84,6 +84,33 @@ export const ASSET_PATHS = [
   'sprites/hero_qinglian_mounted_wolf_12f.webp',
   'sprites/hero_qinglian_mounted_qilin_12f.webp',
   'sprites/hero_qinglian_mounted_dragon_12f.webp',
+  'sprites/hero_walk_sheet.webp',
+  'sprites/hero_attack_sheet.webp',
+  'sprites/mount_gallop_sheet.webp',
+  'sprites/hero_mounted_sheet.webp',
+  'ui/depth/mount_showcase_0_depth.webp',
+  'ui/depth/mount_showcase_1_depth.webp',
+  'ui/depth/mount_showcase_2_depth.webp',
+  'ui/depth/mount_showcase_3_depth.webp',
+  'ui/depth/mount_showcase_4_depth.webp',
+  'ui/depth/mount_showcase_5_depth.webp',
+  'ui/depth/mount_showcase_6_depth.webp',
+  'ui/depth/mount_showcase_7_depth.webp',
+  'ui/depth/bow_0_depth.webp',
+  'ui/depth/bow_1_depth.webp',
+  'ui/depth/bow_2_depth.webp',
+  'ui/depth/bow_3_depth.webp',
+  'ui/depth/bow_4_depth.webp',
+  'ui/depth/artifact_0_depth.webp',
+  'ui/depth/artifact_1_depth.webp',
+  'ui/depth/artifact_2_depth.webp',
+  'ui/depth/artifact_3_depth.webp',
+  'ui/depth/artifact_4_depth.webp',
+  'ui/depth/hidden_0_depth.webp',
+  'ui/depth/hidden_1_depth.webp',
+  'ui/depth/hidden_2_depth.webp',
+  'ui/depth/hidden_3_depth.webp',
+  'ui/depth/hidden_4_depth.webp',
   'heroes/hero_qinglian.webp',
   'heroes/hero_cangming.webp',
   'heroes/hero_xuanyang.webp',
@@ -130,7 +157,12 @@ export interface AssetBank {
 let bank: AssetBank | null = null
 let loading: Promise<AssetBank> | null = null
 
-export const ASSET_CACHE = 'aojian-relics-vfx-20261220'
+export const ASSET_CACHE = 'aojian-25d-anim-20261220'
+
+export function depthPathFromColor(colorPath: string): string {
+  const file = colorPath.split('/').pop() ?? colorPath
+  return `ui/depth/${file.replace(/\.webp$/i, '')}_depth.webp`
+}
 
 export function assetUrl(path: string): string {
   const base = import.meta.env.BASE_URL || './'

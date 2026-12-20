@@ -44,7 +44,8 @@ export function drawSheetFrame(
   flash = false,
   alpha = 1,
   footX = 128,
-  foot = 247,
+  foot = 236,
+  rot = 0,
 ): void {
   const cell = 256
   const index = ((Math.floor(frame) % 4) + 4) % 4
@@ -52,6 +53,7 @@ export function drawSheetFrame(
   ctx.save()
   ctx.translate(x, y)
   if (flip) ctx.scale(-1, 1)
+  if (rot) ctx.rotate(flip ? -rot : rot)
   ctx.globalAlpha *= alpha
   const dx = (-cell * scale) / 2 - (footX - cell / 2) * scale
   const dy = -foot * scale
