@@ -175,7 +175,7 @@ img { display: block; max-width: 100%; }
 .game-root { position: relative; width: 100%; height: 100%; background: #0b0907; }
 .game-canvas { width: 100%; height: 100%; display: block; touch-action: none; }
 
-.hud-portrait, .hud-tr, .quest-panel, .chat-panel, .hotbar, .joystick, .boss-bar, .combo-box, .toast, .panel, .sys-btn, .fold-btn, .auto-quest-btn, .quest-chip, .auto-quest-banner, .target-frame {
+.hud-portrait, .hud-portrait-v3, .hud-tr, .quest-panel, .chat-panel, .hotbar, .hotbar-v3, .joystick, .boss-bar, .combo-box, .toast, .panel, .sys-btn, .sys-icon, .fold-btn, .auto-quest-btn, .quest-chip, .auto-quest-banner, .target-frame {
   pointer-events: auto;
 }
 
@@ -392,6 +392,8 @@ img { display: block; max-width: 100%; }
   border-radius: 10px;
   text-align: center;
 }
+.target-frame { top: 10px; }
+.dungeon-hud { top: 78px; }
 .target-frame b, .boss-bar b { color: #ffd27a; font-family: "Noto Serif TC", serif; }
 .target-frame small { display: block; color: var(--muted); font-size: 11px; }
 .target-frame .bar, .boss-bar .bar { height: 16px; margin-top: 4px; }
@@ -432,7 +434,15 @@ img { display: block; max-width: 100%; }
   padding: 8px;
 }
 .quest-panel { top: 128px; }
-.chat-panel { bottom: 168px; max-height: 150px; }
+.quest-panel.quest-right {
+  position: relative;
+  left: auto;
+  top: auto;
+  width: 188px;
+  max-height: 118px;
+  overflow: hidden;
+}
+.chat-panel { bottom: 92px; max-height: 132px; left: 8px; }
 .quest-panel header, .chat-panel header {
   display: flex;
   justify-content: space-between;
@@ -546,6 +556,7 @@ img { display: block; max-width: 100%; }
 .mp-pot { background: linear-gradient(180deg, #1d4f78, #102838); }
 
 .exp-rail {
+  display: none;
   position: absolute;
   left: 0;
   right: 0;
@@ -623,7 +634,7 @@ img { display: block; max-width: 100%; }
 .meridian-chart.eight { grid-template-columns: repeat(4, 1fr); }
 .dungeon-hud {
   position: absolute;
-  top: 118px;
+  top: 78px;
   left: 50%;
   transform: translateX(-50%);
   display: flex;
@@ -790,8 +801,8 @@ img { display: block; max-width: 100%; }
   .minimap-view { height: 78px; }
   .sys-grid { grid-template-columns: repeat(5, 38px); gap: 4px; padding: 4px; }
   .sys-btn { height: 28px; font-size: 10px; }
-  .boss-bar, .target-frame { top: 86px; width: min(280px, 70vw); }
-  .dungeon-hud { top: 236px; flex-wrap: wrap; max-width: min(280px, 78vw); justify-content: center; }
+  .boss-bar, .target-frame { top: 8px; width: min(220px, 56vw); }
+  .dungeon-hud { top: 62px; flex-wrap: wrap; max-width: min(240px, 62vw); justify-content: center; }
   .auto-quest-dock {
     top: auto;
     bottom: 156px;
@@ -802,7 +813,6 @@ img { display: block; max-width: 100%; }
   .quest-fold { top: 168px; }
   .dialog { grid-template-columns: 1fr; }
   .inv-grid { grid-template-columns: repeat(6, 1fr) !important; }
-  .combo-box { top: 228px; }
   .joystick { width: 96px; height: 96px; }
   .meridian-chart, .meridian-chart.eight, .equip-grid, .bag-grid { grid-template-columns: 1fr 1fr; }
 }
@@ -819,4 +829,204 @@ img { display: block; max-width: 100%; }
   .combo-box { top: 118px; }
   .auto-quest-btn { height: 36px; min-width: 112px; font-size: 15px; }
   .auto-quest-btn small { display: none; }
+}
+
+.hud-portrait-v3 {
+  position: absolute;
+  top: max(6px, env(safe-area-inset-top));
+  left: 6px;
+  z-index: 4;
+  width: min(292px, calc(100% - 210px));
+}
+.portrait-v3-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1130 / 591;
+}
+.portrait-v3-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  pointer-events: none;
+}
+.portrait-v3-face {
+  position: absolute;
+  left: 12.9%;
+  top: 20.1%;
+  width: 27.4%;
+  height: 52.5%;
+  object-fit: cover;
+  border-radius: 50%;
+}
+.portrait-v3-frame .lv-badge {
+  left: 34%;
+  right: auto;
+  bottom: 8%;
+}
+.portrait-v3-bar {
+  position: absolute;
+  left: 50.7%;
+  height: 5.4%;
+  border-radius: 99px;
+  max-width: 42.4%;
+}
+.portrait-v3-bar.hp { top: 29.4%; background: linear-gradient(180deg, #ff8a78, #b43328); }
+.portrait-v3-bar.mp { top: 49.6%; background: linear-gradient(180deg, #8ad4ff, #2d78b0); }
+.portrait-v3-bar.exp { top: 69.4%; background: linear-gradient(180deg, #ffe08a, #c9a24a); }
+.portrait-v3-name, .portrait-v3-power {
+  position: absolute;
+  left: 51%;
+  color: #fff4d0;
+  font-size: 11px;
+  text-shadow: 0 1px 2px #000;
+}
+.portrait-v3-name { top: 18%; }
+.portrait-v3-power { top: 78%; }
+.combo-calligraphy {
+  position: relative;
+  z-index: 7;
+  margin-top: 2px;
+  opacity: 0.28;
+  color: #ffd36a;
+  text-shadow: 0 0 10px #ff8a2a, 0 2px 0 #6a2a08;
+  font-family: "Noto Serif TC", serif;
+}
+.combo-calligraphy.show { opacity: 1; }
+.combo-calligraphy b {
+  display: block;
+  font-size: 28px;
+  letter-spacing: 0.08em;
+}
+.combo-calligraphy i {
+  display: block;
+  height: 5px;
+  margin-top: 3px;
+  background: linear-gradient(90deg, #a33b1d, #ffd36a);
+  border-radius: 99px;
+}
+
+.sys-icons {
+  display: grid;
+  grid-template-columns: repeat(4, 42px);
+  gap: 4px;
+  justify-content: end;
+}
+.sys-icon {
+  width: 42px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #ffe7a8;
+}
+.sys-icon img {
+  width: 36px;
+  height: 36px;
+  margin: 0 auto;
+  border-radius: 6px;
+  border: 1px solid #c9a45a;
+}
+.sys-icon small { display: block; font-size: 10px; text-align: center; }
+.sys-icon.on img { box-shadow: 0 0 8px #7dcea0; }
+.gold-minimap {
+  border: 2px solid #d4b06a;
+  box-shadow: 0 0 0 1px #6a4314, inset 0 0 0 1px rgba(255, 220, 150, 0.25);
+}
+
+.hotbar-v3 {
+  position: absolute;
+  left: 50%;
+  bottom: max(2px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  width: min(620px, calc(100% - 16px));
+  height: 80px;
+  z-index: 5;
+}
+.hotbar-v3-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  pointer-events: none;
+}
+.hotbar-v3-slot {
+  position: absolute;
+  top: 38.3%;
+  width: 4.5%;
+  height: 34.1%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: hidden;
+}
+.hotbar-v3-slot img { width: 100%; height: 100%; object-fit: cover; }
+.hotbar-v3-slot i {
+  position: absolute;
+  right: 1px;
+  bottom: 0;
+  font-style: normal;
+  font-size: 9px;
+  color: #ffe7a8;
+  text-shadow: 0 1px 2px #000;
+}
+.hotbar-v3-slot .cd-sweep { border-radius: 2px; }
+.slot-0 { left: 10.7%; }
+.slot-1 { left: 16.8%; }
+.slot-2 { left: 23.1%; }
+.slot-3 { left: 29.3%; }
+.slot-4 { left: 35.6%; }
+.slot-5 { left: 59.5%; }
+.slot-6 { left: 65.8%; }
+.slot-7 { left: 72.0%; }
+.slot-8 { left: 78.3%; }
+.slot-9 { left: 84.5%; }
+.hotbar-v3-qi {
+  position: absolute;
+  left: 44.4%;
+  top: 23.4%;
+  width: 11.2%;
+  height: 65.4%;
+  border-radius: 50%;
+  overflow: hidden;
+  pointer-events: none;
+}
+.hotbar-v3-qi i {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  bottom: 8%;
+  background: rgba(196, 120, 255, 0.38);
+}
+.hotbar-v3-qi span {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #fff4d0;
+  font-size: 11px;
+  text-shadow: 0 1px 2px #000;
+}
+
+.auto-quest-dock {
+  top: 214px;
+  left: 8px;
+  transform: none;
+  width: min(240px, 42vw);
+  justify-items: start;
+}
+.joystick { display: none; }
+
+@media (max-width: 820px) {
+  .hud-portrait-v3 { width: min(210px, calc(100% - 168px)); }
+  .combo-calligraphy b { font-size: 20px; }
+  .hotbar-v3 { width: min(390px, calc(100% - 8px)); height: 68px; }
+  .sys-icons { grid-template-columns: repeat(4, 34px); }
+  .sys-icon { width: 34px; }
+  .sys-icon img { width: 30px; height: 30px; }
+  .quest-panel.quest-right { width: 148px; }
+  .joystick { display: block; bottom: 78px; }
+  .chat-panel { bottom: 78px; }
+  .auto-quest-dock { top: auto; bottom: 86px; left: 50%; transform: translateX(-50%); }
 }

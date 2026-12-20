@@ -67,7 +67,14 @@ export interface MapDef {
   fog: string
   enemies: string[]
   boss: string
-  art: 'maps/map_bamboo.webp' | 'maps/map_desert.webp' | 'maps/map_cliff.webp' | 'maps/map_altar.webp'
+  art:
+    | 'maps/map_bamboo.webp'
+    | 'maps/map_desert.webp'
+    | 'maps/map_cliff.webp'
+    | 'maps/map_altar.webp'
+    | 'v3/map_city_plaza.webp'
+    | 'v3/map_desert_camp.webp'
+    | 'v3/map_dungeon_arena.webp'
 }
 
 export interface Item {
@@ -400,6 +407,7 @@ export interface Enemy {
   aura?: string
   noRespawn?: boolean
   escortBandit?: boolean
+  dying?: number
 }
 
 export interface LootDrop {
@@ -493,7 +501,7 @@ export interface BrushPop {
 }
 
 export interface WorldProp {
-  kind: 'pillar' | 'tree' | 'lantern'
+  kind: 'pillar' | 'tree' | 'lantern' | 'pavilion' | 'archway'
   x: number
   y: number
   scale: number
