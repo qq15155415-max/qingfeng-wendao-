@@ -38,10 +38,8 @@ const PROP_ART: Record<WorldProp['kind'], AssetPath> = {
 }
 
 const ATTACK_FOOT_X = [84, 46, 73, 72]
-const MOUNTED_H = 140
 const WALK12_ANCHOR = 77
 const BACK12_ANCHOR = 91
-const GALLOP12_ANCHOR = 102
 const HERO_H = 88
 const MOUNT_H = 124
 const NPC_H = 86
@@ -65,10 +63,6 @@ const MOUNT_SHEETS: AssetPath[] = [
 
 export function mountSheet(tier: number): AssetPath {
   return MOUNT_SHEETS[Math.max(0, Math.min(4, tier))]!
-}
-
-function mountFoot(_tier: number): number {
-  return 180
 }
 
 function mountHover(tier: number, time: number): number {
@@ -97,6 +91,18 @@ function shouldFlip(naturalLeft: boolean, faceRight: boolean): boolean {
   return naturalLeft ? faceRight : !faceRight
 }
 
+const MOUNT_SADDLE: { x: number; y: number }[] = [
+  { x: 0.42, y: 0.24 },
+  { x: 0.42, y: 0.24 },
+  { x: 0.38, y: 0.18 },
+  { x: 0.5, y: 0.38 },
+  { x: 0.4, y: 0.22 },
+]
+
+function mountSaddle(tier: number): { x: number; y: number } {
+  return MOUNT_SADDLE[Math.max(0, Math.min(4, tier))]!
+}
+
 function drawSeatedRider(
   ctx: CanvasRenderingContext2D,
   image: SpriteSource,
@@ -108,14 +114,59 @@ function drawSeatedRider(
 ): void {
   const scale = height / image.height
   const w = image.width * scale
-  const srcH = image.height * 0.66
-  const destH = height * 0.66
+  const srcH = image.height * 0.46
+  const destH = height * 0.46
   ctx.save()
   ctx.translate(x, y)
   if (flip) ctx.scale(-1, 1)
   const src = maybeFlash(image, `rider:${image.width}x${image.height}`, flash)
+  ctx.beginPath()
+  ctx.rect(-w / 2, -destH, w, destH + 2)
+  ctx.clip()
   ctx.drawImage(src, 0, 0, src.width, srcH, -w / 2, -destH, w, destH)
   ctx.restore()
+}
+
+function saddleWorld(
+  image: SpriteSource,
+  tier: number,
+  x: number,
+  y: number,
+  mountH: number,
+  mountFlip: boolean,
+  bob: number,
+): { x: number; y: number } {
+  const saddle = mountSaddle(tier)
+  const scale = mountH / image.height
+  const w = image.width * scale
+  const localX = (saddle.x - 0.5) * w
+  return {
+    x: x + (mountFlip ? -localX : localX),
+    y: y - mountH * (1 - saddle.y) + bob - 8,
+  }
+}
+
+function drawMountedPair(
+  ctx: CanvasRenderingContext2D,
+  mountImage: SpriteSource,
+  riderImage: SpriteSource,
+  x: number,
+  y: number,
+  faceRight: boolean,
+  tier: number,
+  phase: number,
+  moveBlend: number,
+  flash: boolean,
+): { saddleX: number; saddleY: number; riderFlip: boolean } {
+  const mountFlip = shouldFlip(mountFacesLeft(tier), faceRight)
+  const riderFlip = !faceRight
+  const moving = moveBlend > 0.22
+  const bob = Math.sin(phase) * (moving ? 3.2 : 1.15) + mountHover(tier, phase * 0.28)
+  const mountY = y + bob
+  drawMountBody(ctx, mountImage, x, mountY, MOUNT_H, mountFlip, tier, phase, Math.max(0.2, moveBlend), flash)
+  const seat = saddleWorld(mountImage, tier, x, y, MOUNT_H, mountFlip, bob)
+  drawSeatedRider(ctx, riderImage, seat.x, seat.y, 80, riderFlip, flash)
+  return { saddleX: seat.x, saddleY: seat.y, riderFlip }
 }
 
 function drawSprite(
@@ -306,7 +357,7 @@ export function drawWorld(g: GameEngine): void {
   for (const e of g.enemies) {
     if (!e.alive && !(e.dying && e.dying > 0)) continue
     if (!inView(g, e.x, e.y, 150)) continue
-    list.push({ y: e.y, draw: () => drawEnemy(ctx, e, g.time) })
+    list.push({ y: e.y, draw: () => drawEnemy(ctx, e, g) })
   }
   for (const npc of g.npcs) {
     if (!inView(g, npc.x, npc.y, 150)) continue
@@ -507,19 +558,6 @@ export function drawWorld(g: GameEngine): void {
   for (const fx of g.skillFx) drawSkillFx(ctx, fx)
   if (g.levelUpFx > 0) drawLevelPillar(ctx, g)
 
-  if (g.autoQuest || g.autoPathing) {
-    ctx.save()
-    ctx.font = '700 14px "Noto Sans TC", sans-serif'
-    ctx.textAlign = 'center'
-    ctx.fillStyle = '#ffe7a8'
-    ctx.strokeStyle = 'rgba(0,0,0,0.7)'
-    ctx.lineWidth = 4
-    const label = g.autoQuest ? g.autoQuestStatus || '自動任務中' : '自動尋路中...'
-    ctx.strokeText(label, g.px, g.py - 128)
-    ctx.fillText(label, g.px, g.py - 128)
-    ctx.restore()
-  }
-
   ctx.restore()
 
   if (g.hitFlash > 0) {
@@ -574,16 +612,38 @@ function drawOrbitArtifact(ctx: CanvasRenderingContext2D, x: number, y: number, 
   if (!id || !g.save.artifacts?.[id]?.awakened) return
   const def = ARTIFACTS[id]
   const star = g.save.artifacts[id]?.star ?? 1
-  const ang = g.time * 1.55
-  const bob = Math.sin(g.time * 3.2) * 4
-  const ox = x + Math.cos(ang) * (38 + star * 2)
-  const oy = y - 52 + Math.sin(ang) * 11 + bob
+  const supreme = star >= 5
+  const spirit = star >= 3
+  const ang = g.time * (supreme ? 1.85 : 1.55)
+  const bob = Math.sin(g.time * 3.2) * (supreme ? 6 : 4)
+  const orbit = supreme ? 54 : spirit ? 46 : 38 + star * 2
+  const ox = x + Math.cos(ang) * orbit
+  const oy = y - (supreme ? 60 : 52) + Math.sin(ang) * (supreme ? 14 : 11) + bob
   const sprite = img(ARTIFACT_ART[id])
-  const size = 34 + star * 2
+  const size = supreme ? 54 : spirit ? 44 : 34 + star * 2
+  const glowR = supreme ? 42 : spirit ? 34 : 28
   ctx.save()
   ctx.globalCompositeOperation = 'lighter'
-  ctx.globalAlpha = 0.28 + Math.sin(g.time * 5) * 0.06
-  ctx.drawImage(glowSprite('#ffe7a8', 28), ox - 28, oy - 28, 56, 56)
+  ctx.globalAlpha = (supreme ? 0.5 : spirit ? 0.4 : 0.28) + Math.sin(g.time * 5) * 0.08
+  ctx.drawImage(glowSprite(supreme ? '#ffd36a' : '#ffe7a8', glowR), ox - glowR, oy - glowR, glowR * 2, glowR * 2)
+  if (supreme) {
+    ctx.globalAlpha = 0.32 + Math.sin(g.time * 4.2) * 0.08
+    ctx.drawImage(glowSprite('#ffb347', 56), ox - 56, oy - 56, 112, 112)
+  }
+  ctx.restore()
+  ctx.save()
+  ctx.strokeStyle = supreme ? '#ffe08a' : spirit ? '#e0b0ff' : '#f0d9a0'
+  ctx.lineWidth = supreme ? 2.4 : 1.6
+  ctx.globalAlpha = 0.7
+  ctx.beginPath()
+  ctx.ellipse(ox, oy, size * 0.62, size * 0.28, g.time * 1.4, 0, Math.PI * 2)
+  ctx.stroke()
+  if (spirit) {
+    ctx.strokeStyle = supreme ? '#ffb347' : '#ffd36a'
+    ctx.beginPath()
+    ctx.ellipse(ox, oy, size * 0.78, size * 0.34, -g.time * 1.8, 0, Math.PI * 2)
+    ctx.stroke()
+  }
   ctx.restore()
   ctx.save()
   ctx.imageSmoothingEnabled = true
@@ -592,15 +652,28 @@ function drawOrbitArtifact(ctx: CanvasRenderingContext2D, x: number, y: number, 
   ctx.restore()
   ctx.save()
   ctx.globalCompositeOperation = 'lighter'
-  for (let i = 0; i < 5; i++) {
+  const motes = supreme ? 10 : spirit ? 7 : 5
+  for (let i = 0; i < motes; i++) {
     const p = g.time * 2.4 + i * 1.3
     const px = ox + Math.cos(p) * (10 + i)
     const py = oy + Math.sin(p * 1.2) * 8 - ((g.time * 18 + i * 7) % 16)
     ctx.globalAlpha = 0.35 + (i % 2) * 0.15
-    ctx.fillStyle = i % 2 ? '#ffe7a8' : def.color
+    ctx.fillStyle = supreme ? (i % 2 ? '#ffe7a8' : '#ffb347') : i % 2 ? '#ffe7a8' : def.color
     ctx.beginPath()
-    ctx.arc(px, py, 1.4, 0, Math.PI * 2)
+    ctx.arc(px, py, supreme ? 1.9 : 1.4, 0, Math.PI * 2)
     ctx.fill()
+  }
+  if (supreme) {
+    for (let i = 0; i < 8; i++) {
+      const trail = ang - i * 0.18
+      const tx = x + Math.cos(trail) * orbit
+      const ty = y - 60 + Math.sin(trail) * 14 + Math.sin(g.time * 3.2 - i * 0.2) * 6
+      ctx.globalAlpha = 0.55 - i * 0.06
+      ctx.fillStyle = i % 2 ? '#ffe08a' : '#ffb347'
+      ctx.beginPath()
+      ctx.arc(tx, ty, 2.4 - i * 0.18, 0, Math.PI * 2)
+      ctx.fill()
+    }
   }
   ctx.restore()
 }
@@ -1165,7 +1238,8 @@ function drawSkillFx(ctx: CanvasRenderingContext2D, fx: SkillFx): void {
   ctx.restore()
 }
 
-function drawEnemy(ctx: CanvasRenderingContext2D, e: Enemy, time: number): void {
+function drawEnemy(ctx: CanvasRenderingContext2D, e: Enemy, g: GameEngine): void {
+  const time = g.time
   const image = img(enemyArt(e))
   const beast = !!e.beast
   const dying = e.dying ?? 0
@@ -1203,7 +1277,10 @@ function drawEnemy(ctx: CanvasRenderingContext2D, e: Enemy, time: number): void 
   }
   if (e.alive) {
     hpBar(ctx, e.x, e.y - h - 8, e.boss ? 68 : 36, e.hp / e.maxHp, e.boss)
-    nameplate(ctx, e.x, e.y - h - 14, `${e.name} Lv.${e.level}`, e.boss ? '#ffd27a' : '#f0e2c4')
+    const near = Math.hypot(e.x - g.px, e.y - g.py) < 150
+    if (e.boss || e.elite || e.id === g.targetId || near) {
+      nameplate(ctx, e.x, e.y - h - 14, `${e.name} Lv.${e.level}`, e.boss ? '#ffd27a' : '#f0e2c4')
+    }
   }
 }
 
@@ -1234,25 +1311,22 @@ function drawNpc(ctx: CanvasRenderingContext2D, npc: NpcActor, g: GameEngine): v
 function drawJianghu(ctx: CanvasRenderingContext2D, p: JianghuActor, time: number): void {
   const mounted = p.mounted
   const phase = time * 11 + p.id
-  shadow(ctx, p.x, p.y, mounted ? 24 : 15, mounted ? 9 : 6)
+  shadow(ctx, p.x, p.y, mounted ? 34 : 15, mounted ? 12 : 6)
   if (mounted) {
     auraRing(ctx, p.x, p.y, 28, '#f0d9a0', time)
-    const flip = !p.faceRight
-    if (p.sect === 'qinglian') {
-      const moving = Math.hypot(p.destX - p.x, p.destY - p.y) > 8
-      const lift = mountHover(p.mountTier, time)
-      if (moving) {
-        const gallop = time * 12.5 + p.id
-        drawSheet12Blend(ctx, img(mountSheet(p.mountTier)), gallop, p.x, p.y - lift, MOUNTED_H, flip, false, 1, GALLOP12_ANCHOR, 0, 0.65, mountFoot(p.mountTier))
-      } else {
-        drawSheet12Blend(ctx, img(mountSheet(p.mountTier)), 0, p.x, p.y - lift, MOUNTED_H, flip, false, 1, GALLOP12_ANCHOR, 0, 0, mountFoot(p.mountTier))
-      }
-    } else {
-      const mart = img(mountArt(p.mountTier))
-      drawMountBody(ctx, mart, p.x, p.y, MOUNT_H, shouldFlip(mountFacesLeft(p.mountTier), p.faceRight), p.mountTier, phase, 0.85)
-      const back = p.faceRight ? -10 : 10
-      drawSeatedRider(ctx, img(HERO_ART[p.sect]!), p.x + back, p.y - 58, 62, flip)
-    }
+    const moving = Math.hypot(p.destX - p.x, p.destY - p.y) > 8
+    drawMountedPair(
+      ctx,
+      img(mountArt(p.mountTier)),
+      img(HERO_ART[p.sect]!),
+      p.x,
+      p.y,
+      p.faceRight,
+      p.mountTier,
+      phase,
+      moving ? 0.9 : 0.2,
+      false,
+    )
   } else {
     drawBiped(ctx, img(HERO_ART[p.sect]!), p.x, p.y, HERO_H, {
       phase,
@@ -1260,7 +1334,7 @@ function drawJianghu(ctx: CanvasRenderingContext2D, p: JianghuActor, time: numbe
       faceRight: p.faceRight,
     })
   }
-  nameplate(ctx, p.x, p.y - (mounted ? 150 : 102), p.title.replace(/[【】]/g, ''), '#ffe08a')
+  nameplate(ctx, p.x, p.y - (mounted ? 156 : 102), p.title.replace(/[【】]/g, ''), '#ffe08a')
 }
 
 const FRONT_SWORD: [number, number, number, number][] = [
@@ -1297,21 +1371,6 @@ const ATTACK_SWORD: [number, number, number, number][] = [
   [120, 142, 188, 92],
   [128, 148, 198, 160],
 ]
-const HORSE_SWORD: [number, number, number, number][] = [
-  [78, 62, 52, 118],
-  [80, 64, 50, 122],
-  [76, 66, 48, 124],
-  [78, 62, 54, 116],
-  [74, 66, 46, 126],
-  [76, 64, 50, 120],
-  [80, 60, 54, 114],
-  [78, 64, 50, 120],
-  [82, 62, 52, 118],
-  [76, 66, 48, 124],
-  [78, 64, 50, 120],
-  [80, 62, 52, 116],
-]
-
 function sheetPoint(
   localX: number,
   localY: number,
@@ -1443,7 +1502,7 @@ function drawHero(
   const phase = ghost ? g.time * 8 : g.stridePhase
   const blend = ghost ? 0.7 : g.moveBlend
 
-  shadow(ctx, hx, y, mounted ? 36 : 18, mounted ? 12 : 7, z + hover + (mounted ? mountHover(g.save.mountTier, g.time) : 0))
+  shadow(ctx, hx, y, mounted ? 38 : 18, mounted ? 13 : 7, z + hover)
   if (!ghost) drawJadeFootRing(ctx, hx, y, g.time)
   if (!ghost) drawHeroRibbons(ctx, g)
   if (!ghost && mounted) {
@@ -1455,46 +1514,31 @@ function drawHero(
   const speed = ghost ? 40 : g.moveSpeed
   const flip = !faceRight
   const rarity = armorRarity(g.save)
-  const rideLift = mounted ? mountHover(g.save.mountTier, g.time) : 0
   let sword: { hilt: { x: number; y: number }; tip: { x: number; y: number } } | null = null
 
   if (mounted) {
-    if (g.save.sect === 'qinglian') {
-      const sheetPath = mountSheet(g.save.mountTier)
-      const horseArt = maybeFlash(
-        tintedSprite(img(sheetPath), `mount-${g.save.mountTier}`, rarity, 'rider'),
-        `mount-${g.save.mountTier}-${rarity}`,
-        g.hitFlash > 0 && !ghost,
-      )
-      const frame = Math.floor(((g.gallopAnim % 12) + 12) % 12)
-      const foot = mountFoot(g.save.mountTier)
-      drawSheet12Blend(
-        ctx,
-        horseArt,
-        speed > 5 ? g.gallopAnim : 0,
-        hx,
-        yy - hover - rideLift,
-        MOUNTED_H,
-        flip,
-        g.hitFlash > 0 && !ghost,
-        1,
-        GALLOP12_ANCHOR,
-        0,
-        speed > 5 ? 0.65 : 0,
-        foot,
-      )
-      const pose = HORSE_SWORD[speed > 5 ? frame : 0]!
-      sword = {
-        hilt: sheetPoint(pose[0], pose[1], hx, yy - hover - rideLift, MOUNTED_H, 192, GALLOP12_ANCHOR, foot, flip),
-        tip: sheetPoint(pose[2], pose[3], hx, yy - hover - rideLift, MOUNTED_H, 192, GALLOP12_ANCHOR, foot, flip),
-      }
-    } else {
-      const mart = img(mountArt(g.save.mountTier))
-      const mflip = shouldFlip(mountFacesLeft(g.save.mountTier), faceRight)
-      drawMountBody(ctx, mart, hx, yy, MOUNT_H, mflip, g.save.mountTier, phase, Math.max(0.2, blend), g.hitFlash > 0 && !ghost)
-      const back = faceRight ? -10 : 10
-      const rider = tintedSprite(img(HERO_ART[g.save.sect]!), `rider-${g.save.sect}`, rarity)
-      drawSeatedRider(ctx, rider, hx + back, yy - 56 - hover, 62, flip, g.hitFlash > 0)
+    const mart = maybeFlash(
+      tintedSprite(img(mountArt(g.save.mountTier)), `mount-body-${g.save.mountTier}`, rarity, 'rider'),
+      `mount-body-${g.save.mountTier}-${rarity}`,
+      g.hitFlash > 0 && !ghost,
+    )
+    const rider = tintedSprite(img(HERO_ART[g.save.sect]!), `rider-${g.save.sect}`, rarity)
+    const seat = drawMountedPair(
+      ctx,
+      mart,
+      rider,
+      hx,
+      yy - hover,
+      faceRight,
+      g.save.mountTier,
+      phase,
+      Math.max(0.2, blend),
+      g.hitFlash > 0 && !ghost,
+    )
+    const reach = faceRight ? 1 : -1
+    sword = {
+      hilt: { x: seat.saddleX + reach * 10, y: seat.saddleY - 26 },
+      tip: { x: seat.saddleX + reach * 42, y: seat.saddleY - 8 },
     }
   } else if (sheetHero) {
     const bounce = 0

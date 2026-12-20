@@ -62,6 +62,48 @@ interface Props {
   onOpen?: (panel: PanelId) => void
 }
 
+function relicTierClass(level: number, awakened: boolean): string {
+  if (!awakened || level <= 0) return 'tier-dormant'
+  if (level >= 5) return 'tier-supreme'
+  if (level >= 3) return 'tier-spirit'
+  return 'tier-awake'
+}
+
+function hiddenTierClass(rank: number, forged: boolean): string {
+  if (!forged || rank <= 0) return 'tier-dormant'
+  if (rank >= 7) return 'tier-supreme'
+  if (rank >= 4) return 'tier-spirit'
+  return 'tier-awake'
+}
+
+function relicTierLabel(star: number, awakened: boolean): string {
+  if (!awakened || star <= 0) return '未覺醒'
+  if (star >= 5) return '★5 至尊神兵'
+  if (star >= 3) return `★${star} 仙品靈寶`
+  return `★${star} 初醒靈器`
+}
+
+function RelicShowcase({
+  src,
+  alt,
+  hidden = false,
+}: {
+  src: string
+  alt: string
+  hidden?: boolean
+}) {
+  return (
+    <div className={`relic-frame ${hidden ? 'hidden' : ''}`}>
+      <i className="relic-rune" aria-hidden="true" />
+      <i className="relic-rune relic-rune-rev" aria-hidden="true" />
+      <i className="relic-halo" aria-hidden="true" />
+      <img src={src} alt={alt} />
+      <i className="relic-sheen" aria-hidden="true" />
+      <i className="relic-motes" aria-hidden="true" />
+    </div>
+  )
+}
+
 function ItemLine({ item }: { item: Item }) {
   if (isSkillBook(item)) {
     return (
@@ -514,14 +556,16 @@ export function Panels({ panel, hud, engine, onClose, onReset, onOpen }: Props) 
                 const star = st?.star ?? 0
                 const cost = artifactStarCost(Math.max(1, star))
                 return (
-                  <div key={id} className={`relic-pedestal ${hud.artifactId === id ? 'on' : ''} ${st?.awakened ? 'awake' : ''}`}>
-                    <div className="relic-frame">
-                      <img src={assetUrl(ARTIFACT_ART[id])} alt={def.name} />
-                    </div>
+                  <div
+                    key={id}
+                    className={`relic-pedestal ${hud.artifactId === id ? 'on' : ''} ${st?.awakened ? 'awake' : ''} ${relicTierClass(star, !!st?.awakened)}`}
+                  >
+                    <RelicShowcase src={assetUrl(ARTIFACT_ART[id])} alt={def.name} />
+                    {star >= 5 && st?.awakened ? <em className="relic-supreme-badge">至尊神兵</em> : null}
                     <strong>{def.name}</strong>
                     <small>{def.desc}</small>
                     <small>
-                      {st?.awakened ? `已覺醒 · ${'★'.repeat(Math.max(1, star))}` : `未覺醒 · 需 Lv.${def.unlockLevel}`}
+                      {st?.awakened ? `已覺醒 · ${relicTierLabel(star, true)}` : `未覺醒 · 需 Lv.${def.unlockLevel}`}
                     </small>
                     <small>
                       攻{def.atk} 防{def.def} 血{def.hp} · {def.proc}
@@ -556,10 +600,12 @@ export function Panels({ panel, hud, engine, onClose, onReset, onOpen }: Props) 
                 const rank = st?.rank ?? 0
                 const cost = hiddenRankCost(Math.max(1, rank))
                 return (
-                  <div key={id} className={`relic-pedestal ${hud.hiddenId === id ? 'on' : ''} ${st?.forged ? 'awake' : ''}`}>
-                    <div className="relic-frame hidden">
-                      <img src={assetUrl(HIDDEN_ART[id])} alt={def.name} />
-                    </div>
+                  <div
+                    key={id}
+                    className={`relic-pedestal ${hud.hiddenId === id ? 'on' : ''} ${st?.forged ? 'awake' : ''} ${hiddenTierClass(rank, !!st?.forged)}`}
+                  >
+                    <RelicShowcase src={assetUrl(HIDDEN_ART[id])} alt={def.name} hidden />
+                    {rank >= 7 && st?.forged ? <em className="relic-supreme-badge">至尊神兵</em> : null}
                     <strong>{def.name}</strong>
                     <small>{def.desc}</small>
                     <small>

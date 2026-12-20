@@ -1481,12 +1481,12 @@ export class GameEngine {
     this.targetId = null
     this.autoBattle = false
     const spots = [
-      { x: 900, y: 700 },
-      { x: 1320, y: 690 },
-      { x: 860, y: 860 },
-      { x: 1360, y: 880 },
-      { x: 1120, y: 620 },
-      { x: 1180, y: 940 },
+      { x: 620, y: 560 },
+      { x: 1380, y: 540 },
+      { x: 680, y: 860 },
+      { x: 1320, y: 900 },
+      { x: 1040, y: 380 },
+      { x: 1180, y: 980 },
     ]
     this.jianghu.forEach((p, i) => {
       const spot = nearestWalkable(this.obstacles, spots[i % spots.length]!.x, spots[i % spots.length]!.y, !!this.dungeon)
@@ -3236,7 +3236,7 @@ export class GameEngine {
       if (dist(p.x, p.y, p.destX, p.destY) < 16 || p.wait <= 0) {
         const layout = layoutOf(this.save.mapId)
         const town = layout.zones.find((z) => z.kind === 'safe') ?? layout.zones[0]!
-        const dest = nearestWalkable(this.obstacles, town.x + rand(-190, 190), town.y + rand(-130, 130), !!this.dungeon)
+        const dest = nearestWalkable(this.obstacles, town.x + rand(-340, 340), town.y + rand(-240, 240), !!this.dungeon)
         p.destX = dest.x
         p.destY = dest.y
         p.wait = rand(2.2, 4.5)
@@ -3761,7 +3761,11 @@ export class GameEngine {
     return
   }
     const layout = layoutOf(this.save.mapId)
-    this.npcs = layout.npcs.map((n) => ({ ...n, faceRight: n.x < layout.spawnX }))
+    this.obstacles = obstaclesFor(this.save.mapId, false)
+    this.npcs = layout.npcs.map((n) => {
+      const spot = nearestWalkable(this.obstacles, n.x, n.y, false)
+      return { ...n, x: spot.x, y: spot.y, faceRight: spot.x < layout.spawnX }
+    })
     this.portals = layout.portals.map((p) => ({
       id: p.id,
       x: p.x,
@@ -3770,7 +3774,6 @@ export class GameEngine {
       recLevel: p.recLevel,
       label: portalLabel(p.dest, p.recLevel),
     }))
-    this.obstacles = obstaclesFor(this.save.mapId, false)
     this.buildProps()
     this.spawnCamps()
     this.spawnJianghu()
@@ -3783,7 +3786,7 @@ export class GameEngine {
     for (const camp of layout.camps) {
       for (let i = 0; i < camp.count; i++) {
         const ang = (i / camp.count) * Math.PI * 2 + hash(i + camp.x)
-        const rad = 36 + hash(i * 3.1 + camp.y) * (camp.radius * 0.55)
+        const rad = 52 + hash(i * 3.1 + camp.y) * (camp.radius * 0.92)
         const spot = nearestWalkable(
           this.obstacles,
           camp.x + Math.cos(ang) * rad,
@@ -3899,12 +3902,12 @@ export class GameEngine {
     const layout = layoutOf(this.save.mapId)
     const town = layout.zones.find((z) => z.kind === 'safe') ?? layout.zones[0]!
     const spots = [
-      { x: town.x - 220, y: town.y - 70 },
-      { x: town.x + 230, y: town.y - 60 },
-      { x: town.x - 200, y: town.y + 110 },
-      { x: town.x + 210, y: town.y + 120 },
-      { x: town.x - 40, y: town.y - 150 },
-      { x: town.x + 50, y: town.y + 160 },
+      { x: town.x - 380, y: town.y - 40 },
+      { x: town.x + 280, y: town.y + 40 },
+      { x: town.x - 310, y: town.y + 190 },
+      { x: town.x + 330, y: town.y + 210 },
+      { x: town.x - 90, y: town.y - 250 },
+      { x: town.x + 140, y: town.y + 270 },
     ]
     this.jianghu = JIANGHU_NAMES.map((p, i) => {
       const spot = spots[i % spots.length]!
@@ -4690,6 +4693,27 @@ export class GameEngine {
     if (!this.save.artifacts?.xuanyuan?.awakened) this.awakenArtifact('xuanyuan')
     if (!this.save.hiddenWeapons?.lihua?.forged) this.forgeHidden('lihua')
     this.save.mounted = false
+    this.emitHud()
+  }
+
+  debugRelicTiers(): void {
+    this.debugShowcaseGear()
+    this.save.artifacts = {
+      xuanyuan: { awakened: true, star: 5 },
+      pangu: { awakened: true, star: 4 },
+      donghuang: { awakened: true, star: 2 },
+      lianyao: { awakened: true, star: 1 },
+      kunlun: { awakened: false, star: 0 },
+    }
+    this.save.artifactId = 'xuanyuan'
+    this.save.hiddenWeapons = {
+      lihua: { forged: true, rank: 8 },
+      kongque: { forged: true, rank: 5 },
+      xiaoli: { forged: true, rank: 2 },
+      bingpo: { forged: true, rank: 1 },
+      jinshe: { forged: false, rank: 0 },
+    }
+    this.save.hiddenId = 'lihua'
     this.emitHud()
   }
 

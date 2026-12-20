@@ -103,22 +103,102 @@ export const MERIDIAN_COMPLETE_BONUS: Record<MeridianId, string> = {
   du: '督脈貫通：攻擊再+10',
 }
 
-/** Overlay points on meridian_body.webp, in 0-1 image space. */
-export const BODY_ACUPOINTS: { x: number; y: number }[] = [
-  { x: 0.5, y: 0.12 },
-  { x: 0.5, y: 0.2 },
-  { x: 0.48, y: 0.28 },
-  { x: 0.5, y: 0.36 },
-  { x: 0.52, y: 0.44 },
-  { x: 0.5, y: 0.52 },
-  { x: 0.47, y: 0.6 },
-  { x: 0.5, y: 0.68 },
-  { x: 0.62, y: 0.34 },
-  { x: 0.7, y: 0.3 },
-  { x: 0.34, y: 0.32 },
-  { x: 0.28, y: 0.28 },
-  { x: 0.46, y: 0.76 },
-  { x: 0.58, y: 0.58 },
-  { x: 0.66, y: 0.5 },
-  { x: 0.5, y: 0.84 },
-]
+/** Verified anatomical landmarks on meridian_body.webp, in 0–100 image space. */
+export const BODY_LANDMARKS = {
+  crown: { x: 50, y: 9 },
+  neck: { x: 50, y: 16 },
+  rightElbow: { x: 26, y: 22 },
+  rightHand: { x: 33, y: 20 },
+  leftShoulder: { x: 58, y: 19 },
+  leftElbow: { x: 66, y: 20 },
+  leftHand: { x: 78, y: 17 },
+  chest: { x: 49, y: 24 },
+  midTorso: { x: 48, y: 31 },
+  dantian: { x: 47, y: 39 },
+  waistLeft: { x: 44, y: 43 },
+  waistRight: { x: 53, y: 43 },
+  thigh: { x: 43, y: 52 },
+  knee: { x: 43, y: 60 },
+  calf: { x: 43, y: 68 },
+  ankle: { x: 43, y: 76 },
+  raisedThigh: { x: 61, y: 38 },
+  raisedKnee: { x: 70, y: 40 },
+  raisedShin: { x: 66, y: 49 },
+  raisedFoot: { x: 60, y: 58 },
+} as const
+
+export type BodyPoint = { x: number; y: number }
+
+/** Each meridian's six acupoints plotted on the martial artist silhouette. */
+export const ACUPOINT_POS: Record<MeridianId, BodyPoint[]> = {
+  yangwei: [
+    BODY_LANDMARKS.ankle, // 金門
+    BODY_LANDMARKS.calf, // 陽交
+    BODY_LANDMARKS.leftElbow, // 臑俞
+    BODY_LANDMARKS.leftShoulder, // 天髎
+    BODY_LANDMARKS.rightElbow, // 肩井
+    BODY_LANDMARKS.neck, // 風池
+  ],
+  yinwei: [
+    BODY_LANDMARKS.calf, // 築賓
+    BODY_LANDMARKS.thigh, // 府舍
+    BODY_LANDMARKS.dantian, // 大橫
+    BODY_LANDMARKS.midTorso, // 腹哀
+    BODY_LANDMARKS.chest, // 期門
+    BODY_LANDMARKS.neck, // 廉泉
+  ],
+  yangqiao: [
+    BODY_LANDMARKS.ankle, // 申脈
+    BODY_LANDMARKS.calf, // 僕參
+    BODY_LANDMARKS.knee, // 跗陽
+    BODY_LANDMARKS.waistRight, // 居髎
+    BODY_LANDMARKS.leftShoulder, // 臑俞
+    BODY_LANDMARKS.neck, // 風池
+  ],
+  yinqiao: [
+    BODY_LANDMARKS.ankle, // 照海
+    BODY_LANDMARKS.calf, // 交信
+    BODY_LANDMARKS.knee, // 陰谷
+    BODY_LANDMARKS.dantian, // 橫骨
+    BODY_LANDMARKS.crown, // 睛明
+    BODY_LANDMARKS.midTorso, // 不容
+  ],
+  dai: [
+    BODY_LANDMARKS.waistLeft, // 帶脈
+    BODY_LANDMARKS.waistRight, // 五樞
+    BODY_LANDMARKS.raisedThigh, // 維道
+    BODY_LANDMARKS.midTorso, // 章門
+    BODY_LANDMARKS.raisedShin, // 京門
+    BODY_LANDMARKS.dantian, // 天樞
+  ],
+  chong: [
+    BODY_LANDMARKS.dantian, // 氣沖
+    BODY_LANDMARKS.waistLeft, // 橫骨
+    BODY_LANDMARKS.waistRight, // 大赫
+    BODY_LANDMARKS.midTorso, // 氣穴
+    BODY_LANDMARKS.chest, // 四滿
+    BODY_LANDMARKS.neck, // 幽門
+  ],
+  ren: [
+    BODY_LANDMARKS.dantian, // 關元
+    BODY_LANDMARKS.dantian, // 氣海
+    BODY_LANDMARKS.midTorso, // 中脘
+    BODY_LANDMARKS.chest, // 膻中
+    BODY_LANDMARKS.neck, // 天突
+    BODY_LANDMARKS.crown, // 承漿
+  ],
+  du: [
+    BODY_LANDMARKS.waistLeft, // 長強
+    BODY_LANDMARKS.dantian, // 命門
+    BODY_LANDMARKS.midTorso, // 至陽
+    BODY_LANDMARKS.neck, // 大椎
+    BODY_LANDMARKS.crown, // 百會
+    BODY_LANDMARKS.crown, // 神庭
+  ],
+}
+
+/** Unique silhouette points for the overview glow. */
+export const BODY_ACUPOINTS: { x: number; y: number }[] = Object.values(BODY_LANDMARKS).map((pt) => ({
+  x: pt.x / 100,
+  y: pt.y / 100,
+}))
