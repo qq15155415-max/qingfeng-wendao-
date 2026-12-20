@@ -145,6 +145,10 @@ function hexRgb(hex: string): [number, number, number] {
   return [parseInt(n.slice(0, 2), 16), parseInt(n.slice(2, 4), 16), parseInt(n.slice(4, 6), 16)]
 }
 
+export function tintHueSprite(image: HTMLImageElement, key: string, hex: string, mix = 0.42): SpriteSource {
+  return tintMountSprite(image, `hue:${key}`, hex, mix)
+}
+
 export function tintMountSprite(image: HTMLImageElement, key: string, hex: string, mix = 0.34): SpriteSource {
   const cacheKey = `${key}:${hex}:${mix}:${image.width}x${image.height}`
   const hit = mountTintCache.get(cacheKey)

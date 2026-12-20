@@ -33,6 +33,16 @@ function blit(
 
 export type SpriteSource = HTMLImageElement | HTMLCanvasElement
 
+export const GAIT_SPEED = 6
+
+export function gaitMoving(speed: number): boolean {
+  return speed >= GAIT_SPEED
+}
+
+export function idleBreath(time: number, seed = 0): number {
+  return Math.sin(time * 2.15 + seed) * 1.15
+}
+
 export function drawSheetFrame(
   ctx: CanvasRenderingContext2D,
   image: SpriteSource,
