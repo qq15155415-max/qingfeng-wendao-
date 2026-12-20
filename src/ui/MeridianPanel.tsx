@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { assetUrl } from '../game/assets'
 import { MERIDIAN_BONUS, MERIDIAN_NAMES, MERIDIAN_NODES, MERIDIAN_ORDER } from '../game/data'
-import { meridianChance, meridianCost, realmNeed, totalMeridian } from '../game/formulas'
+import { meridianChance, meridianCost, realmNeed } from '../game/formulas'
 import {
   ACUPOINT_POS,
   ACUPOINTS,
@@ -66,7 +66,6 @@ export function MeridianPanel({ hud, engine }: Props) {
   const selected = nodes[Math.min(picked, nodes.length - 1)]!
   const cost = meridianCost(lv)
   const chance = meridianChance(lv, hud.useCopperMan && hud.copperMen > 0)
-  const opened = totalMeridian(engine.save)
 
   const overviewRows = useMemo(
     () =>
@@ -82,13 +81,6 @@ export function MeridianPanel({ hud, engine }: Props) {
 
   return (
     <div className="meridian-aojian">
-      <div className="meridian-topmeta">
-        <span>境界 {hud.realmName}</span>
-        <span>真氣 {Math.floor(hud.qi)}</span>
-        <span>修為 {Math.floor(hud.xiuwei)}</span>
-        <span>經脈 {opened}/48</span>
-        <span>銅人 {hud.copperMen}</span>
-      </div>
       <div className="meridian-stage">
         <aside className="meridian-tabs">
           {MERIDIAN_TABS.map((item) => (

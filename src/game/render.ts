@@ -11,7 +11,7 @@ import {
   weaponRarity,
 } from './gearLook'
 import { CART_COLORS, CART_NAMES, MAPS, MOUNTS, REALM_NAMES, SECTS } from './data'
-import { ARTIFACT_ART, ARTIFACTS, HIDDEN_ART } from './relics'
+import { ARTIFACT_ART, ARTIFACT_PALETTE, ARTIFACTS, HIDDEN_ART } from './relics'
 import { equippedTitle, TITLES } from './titles'
 import { clamp } from './formulas'
 import { npcMark, titleBadge } from './quests'
@@ -463,7 +463,7 @@ export function drawWorld(g: GameEngine): void {
     const a = clamp(g.hiddenFlash / 0.28, 0, 1)
     ctx.save()
     ctx.globalAlpha = a
-    ctx.drawImage(flash, g.px - 22, g.py - 78, 44, 44)
+    drawClippedRelic(ctx, flash, g.px, g.py - 56, 44)
     ctx.restore()
   }
 
@@ -607,10 +607,29 @@ function drawMapAtmosphere(g: GameEngine): void {
   }
 }
 
+function drawClippedRelic(
+  ctx: CanvasRenderingContext2D,
+  sprite: CanvasImageSource,
+  x: number,
+  y: number,
+  size: number,
+): void {
+  const radius = Math.max(5, size * 0.18)
+  ctx.save()
+  ctx.beginPath()
+  ctx.roundRect(x - size / 2, y - size / 2, size, size, radius)
+  ctx.clip()
+  ctx.imageSmoothingEnabled = true
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(sprite, x - size / 2, y - size / 2, size, size)
+  ctx.restore()
+}
+
 function drawOrbitArtifact(ctx: CanvasRenderingContext2D, x: number, y: number, g: GameEngine): void {
   const id = g.save.artifactId
   if (!id || !g.save.artifacts?.[id]?.awakened) return
   const def = ARTIFACTS[id]
+  const pal = ARTIFACT_PALETTE[id]
   const star = g.save.artifacts[id]?.star ?? 1
   const supreme = star >= 5
   const spirit = star >= 3
@@ -625,31 +644,27 @@ function drawOrbitArtifact(ctx: CanvasRenderingContext2D, x: number, y: number, 
   ctx.save()
   ctx.globalCompositeOperation = 'lighter'
   ctx.globalAlpha = (supreme ? 0.5 : spirit ? 0.4 : 0.28) + Math.sin(g.time * 5) * 0.08
-  ctx.drawImage(glowSprite(supreme ? '#ffd36a' : '#ffe7a8', glowR), ox - glowR, oy - glowR, glowR * 2, glowR * 2)
+  ctx.drawImage(glowSprite(pal.glow, glowR), ox - glowR, oy - glowR, glowR * 2, glowR * 2)
   if (supreme) {
     ctx.globalAlpha = 0.32 + Math.sin(g.time * 4.2) * 0.08
-    ctx.drawImage(glowSprite('#ffb347', 56), ox - 56, oy - 56, 112, 112)
+    ctx.drawImage(glowSprite(pal.accent, 56), ox - 56, oy - 56, 112, 112)
   }
   ctx.restore()
   ctx.save()
-  ctx.strokeStyle = supreme ? '#ffe08a' : spirit ? '#e0b0ff' : '#f0d9a0'
+  ctx.strokeStyle = supreme ? pal.glow : spirit ? pal.accent : pal.border
   ctx.lineWidth = supreme ? 2.4 : 1.6
   ctx.globalAlpha = 0.7
   ctx.beginPath()
   ctx.ellipse(ox, oy, size * 0.62, size * 0.28, g.time * 1.4, 0, Math.PI * 2)
   ctx.stroke()
   if (spirit) {
-    ctx.strokeStyle = supreme ? '#ffb347' : '#ffd36a'
+    ctx.strokeStyle = pal.glow
     ctx.beginPath()
     ctx.ellipse(ox, oy, size * 0.78, size * 0.34, -g.time * 1.8, 0, Math.PI * 2)
     ctx.stroke()
   }
   ctx.restore()
-  ctx.save()
-  ctx.imageSmoothingEnabled = true
-  ctx.imageSmoothingQuality = 'high'
-  ctx.drawImage(sprite, ox - size / 2, oy - size / 2, size, size)
-  ctx.restore()
+  drawClippedRelic(ctx, sprite, ox, oy, size)
   ctx.save()
   ctx.globalCompositeOperation = 'lighter'
   const motes = supreme ? 10 : spirit ? 7 : 5
