@@ -1,19 +1,24 @@
 import { GameAudio } from './audio'
 import {
+  AGGRO_RADIUS,
   BAG_CAP,
+  BOSS_RESPAWN,
   COMBO_TIERS,
   COMBO_WINDOW,
+  LEASH_RADIUS,
   MAP_ORDER,
   MAPS,
+  MELEE_RANGE,
   MERIDIAN_NODES,
-  MOB_PACK_MAX,
-  MOB_PACK_MIN,
+  MOB_RESPAWN_MAX,
+  MOB_RESPAWN_MIN,
   MOUNT_BLESSING_MAX,
   MOUNTS,
   QINGGONG,
   REALM_NAMES,
   REALM_ORDER,
   SECTS,
+  SKILL_RANGE,
   WORLD_H,
   WORLD_W,
 } from './data'
@@ -27,32 +32,50 @@ import {
   expNeed,
   meridianCost,
   mountChance,
-  pick,
   rand,
   realmNeed,
   totalMeridian,
 } from './formulas'
 import { makeItem, rollRarity, sectWeaponName, strongerThanEquipped } from './loot'
-import { claimQuest, questViews, titleBadge } from './quests'
+import {
+  DAILY_QUEST,
+  activeQuestHud,
+  autoPathTarget,
+  currentMain,
+  dialogueFor,
+  grantQuestRewards,
+  isQuestDone,
+  npcMark,
+  questViews,
+  titleBadge,
+} from './quests'
 import { drawWorld } from './render'
 import { writeSave } from './save'
+import { JIANGHU_NAMES, layoutOf, portalLabel } from './world'
 import type {
   Afterimage,
   AmbientMote,
   BrushPop,
   CombatLog,
+  CursorKind,
   DerivedStats,
+  DestRing,
   Enemy,
   FloatText,
   HudSnapshot,
   Item,
+  JianghuActor,
   LootDrop,
   MapId,
   MeridianId,
   MountTrail,
+  NpcActor,
   Particle,
+  PendingAction,
   PersistState,
+  PortalActor,
   Projectile,
+  RarityId,
   SkillFx,
   SkillFxKind,
   SlotId,
@@ -68,6 +91,7 @@ interface InputState {
   qinggong: boolean
   potion: boolean
   mpPotion: boolean
+  loot: boolean
 }
 
 function hash(n: number): number {
@@ -75,11 +99,13 @@ function hash(n: number): number {
   return x - Math.floor(x)
 }
 
-function spriteForName(name: string, boss: boolean): Enemy['sprite'] {
-  if (boss) return 'boss'
-  if (/蛇|蠍|蛟|蝠/.test(name)) return 'serpent'
-  if (/傀|衛/.test(name)) return 'golem'
-  return 'bandit'
+const RARITY_MARK: Record<RarityId, string> = {
+  white: '白',
+  green: '綠',
+  blue: '藍',
+  purple: '紫',
+  orange: '金',
+  red: '金',
 }
 
 export class GameEngine {
@@ -100,12 +126,10 @@ export class GameEngine {
   time = 0
   hitStop = 0
 
-  px = WORLD_W / 2
-  py = WORLD_H / 2
+  px = 430
+  py = 1188
   facing = 0
   faceRight = true
-  vx = 0
-  vy = 0
   z = 0
   attackCd = 0
   comboStep = 0
@@ -124,13 +148,16 @@ export class GameEngine {
   combo = 0
   comboTimer = 0
   autoBattle = false
+  autoPathing = false
   meditating = false
-  wave = 1
-  spawnTimer = 0
-  bossTimer = 22
   nextId = 1
+  bossTimer = 0
+  portalLock = 0
 
   enemies: Enemy[] = []
+  npcs: NpcActor[] = []
+  portals: PortalActor[] = []
+  jianghu: JianghuActor[] = []
   loot: LootDrop[] = []
   particles: Particle[] = []
   floats: FloatText[] = []
@@ -143,6 +170,14 @@ export class GameEngine {
   ambient: AmbientMote[] = []
   mountTrails: MountTrail[] = []
   logs: CombatLog[] = []
+  destRing: DestRing | null = null
+
+  targetId: number | null = null
+  pending: PendingAction | null = null
+  dialogueNpc: NpcActor | null = null
+  hoverCursor: CursorKind = 'default'
+  mouseWorld = { x: 430, y: 1188 }
+  queuedSkill = -2
 
   input: InputState = {
     mx: 0,
@@ -152,6 +187,7 @@ export class GameEngine {
     qinggong: false,
     potion: false,
     mpPotion: false,
+    loot: false,
   }
   joyX = 0
   joyY = 0
@@ -176,9 +212,13 @@ export class GameEngine {
     this.save.hp = clamp(this.save.hp, 1, this.stats.maxHp)
     this.save.mp = clamp(this.save.mp, 0, this.stats.maxMp)
     this.stamina = QINGGONG[this.save.qinggongTier]!.stamina
-    this.buildProps()
-    this.spawnWave(true)
+    const layout = layoutOf(this.save.mapId)
+    this.px = save.px ?? layout.spawnX
+    this.py = save.py ?? layout.spawnY
+    this.mouseWorld = { x: this.px, y: this.py }
+    this.loadMapActors()
     this.pushLog(`踏入${MAPS[this.save.mapId].name}，江湖路遠。`, 'info')
+    this.exposeDebug()
   }
 
   start(): void {
@@ -218,17 +258,21 @@ export class GameEngine {
     this.joyY = my
     if (Math.hypot(mx, my) > 0.15) {
       this.pointerTarget = null
+      this.pending = null
+      this.autoPathing = false
       this.meditating = false
     }
   }
 
   pressAttack(): void {
     this.input.attack = true
+    this.queuedSkill = -1
     this.meditating = false
   }
 
   pressSkill(i: number): void {
     this.input.skill = i
+    this.queuedSkill = i
     this.meditating = false
   }
 
@@ -245,24 +289,87 @@ export class GameEngine {
     this.input.mpPotion = true
   }
 
-  setPointerWorld(x: number, y: number): void {
-    const loot = this.loot.find((d) => dist(d.x, d.y, x, y) < 36)
-    if (loot) {
-      this.pickup(loot)
+  pressLoot(): void {
+    this.input.loot = true
+  }
+
+  cycleTarget(): void {
+    const living = this.enemies
+      .filter((e) => e.alive)
+      .sort((a, b) => dist(a.x, a.y, this.px, this.py) - dist(b.x, b.y, this.px, this.py))
+    if (!living.length) {
+      this.targetId = null
       return
     }
-    this.pointerTarget = { x, y }
+    const idx = living.findIndex((e) => e.id === this.targetId)
+    const next = living[(idx + 1) % living.length]!
+    this.lockTarget(next)
+  }
+
+  hoverWorld(x: number, y: number): void {
+    this.mouseWorld = { x, y }
+    this.hoverCursor = this.pickCursor(x, y)
+    this.canvas.style.cursor = cursorCss(this.hoverCursor)
+  }
+
+  clickWorld(x: number, y: number): void {
+    this.mouseWorld = { x, y }
     this.meditating = false
+    this.autoPathing = false
+    const loot = this.loot.find((d) => d.settled && dist(d.x, d.y, x, y) < 34)
+    if (loot) {
+      this.pending = { kind: 'loot', id: loot.id, x: loot.x, y: loot.y }
+      this.pointerTarget = { x: loot.x, y: loot.y }
+      this.destRing = { x: loot.x, y: loot.y, life: 0.7 }
+      if (dist(loot.x, loot.y, this.px, this.py) < 40) this.pickup(loot)
+      return
+    }
+    const npc = this.npcs.find((n) => dist(n.x, n.y, x, y) < 42)
+    if (npc) {
+      this.pending = { kind: 'npc', id: npc.id, x: npc.x, y: npc.y }
+      this.pointerTarget = { x: npc.x, y: npc.y + 18 }
+      this.destRing = { x: npc.x, y: npc.y, life: 0.8 }
+      if (dist(npc.x, npc.y, this.px, this.py) < 70) this.openDialogue(npc)
+      return
+    }
+    const portal = this.portals.find((p) => dist(p.x, p.y, x, y) < 56)
+    if (portal) {
+      this.pending = { kind: 'portal', id: portal.id, x: portal.x, y: portal.y }
+      this.pointerTarget = { x: portal.x, y: portal.y }
+      this.destRing = { x: portal.x, y: portal.y, life: 0.8 }
+      return
+    }
+    const enemy = this.enemyAt(x, y)
+    if (enemy) {
+      if (this.targetId === enemy.id) {
+        this.pending = { kind: 'attack', id: enemy.id, x: enemy.x, y: enemy.y }
+        this.queuedSkill = -1
+        this.pointerTarget = { x: enemy.x, y: enemy.y }
+      } else {
+        this.lockTarget(enemy)
+      }
+      return
+    }
+    this.pending = { kind: 'move', x, y }
+    this.pointerTarget = { x, y }
+    this.destRing = { x, y, life: 0.9 }
   }
 
   screenToWorld(sx: number, sy: number): { x: number; y: number } {
     return { x: sx + this.camX, y: sy + this.camY }
   }
 
+  worldToScreen(x: number, y: number): { x: number; y: number } {
+    return { x: x - this.camX, y: y - this.camY }
+  }
+
   toggleAuto(): void {
     this.autoBattle = !this.autoBattle
-    if (this.autoBattle) this.meditating = false
-    this.note(this.autoBattle ? '掛機開啟：自動尋敵、施展武學、拾取戰利品' : '掛機關閉')
+    if (this.autoBattle) {
+      this.meditating = false
+      this.autoPathing = false
+    }
+    this.note(this.autoBattle ? '掛機開啟：鎖定營地妖邪、施展武學、拾取戰利品' : '掛機關閉')
     this.audio.ui()
   }
 
@@ -283,6 +390,10 @@ export class GameEngine {
   }
 
   toggleMount(): void {
+    if (!this.save.mountUnlocked) {
+      this.note('尚未獲得坐騎，先向村長覆命')
+      return
+    }
     this.save.mounted = !this.save.mounted
     this.note(this.save.mounted ? `翻身上馬：${MOUNTS[this.save.mountTier]!.name}` : '下馬步行')
     this.refreshStats()
@@ -294,38 +405,158 @@ export class GameEngine {
     this.persist()
   }
 
-  switchMap(id: MapId): void {
+  switchMap(id: MapId, arrive?: { x: number; y: number }): void {
     if (!this.save.unlockedMaps.includes(id)) {
-      this.note('此地尚未解鎖')
+      this.note('此地尚未解鎖，先完成主線或提升等級')
       return
     }
     this.save.mapId = id
-    this.px = WORLD_W / 2
-    this.py = WORLD_H / 2
+    const layout = layoutOf(id)
+    this.px = arrive?.x ?? layout.spawnX
+    this.py = arrive?.y ?? layout.spawnY
+    this.save.px = this.px
+    this.save.py = this.py
     this.enemies = []
     this.loot = []
     this.telegraphs = []
     this.projectiles = []
     this.skillFx = []
-    this.wave = 1
-    this.bossTimer = 28
-    this.buildProps()
-    this.spawnWave(true)
+    this.targetId = null
+    this.pending = null
+    this.pointerTarget = null
+    this.dialogueNpc = null
+    this.bossTimer = 0
+    this.portalLock = 1.1
+    this.loadMapActors()
     this.note(`抵達${MAPS[id].name}`)
+    this.pushLog(`穿過傳送陣，抵達${MAPS[id].name}`, 'info')
     this.persist()
     this.audio.ui()
   }
 
-  claimQuestReward(id: string): void {
-    const def = claimQuest(this.save, id, this.save.bestCombo ?? 0)
-    if (!def) {
-      this.note('任務尚未完成或已領取')
+  closeDialogue(): void {
+    this.dialogueNpc = null
+  }
+
+  acceptQuest(): void {
+    const npc = this.dialogueNpc
+    if (!npc) return
+    const step = this.save.mainQuest ?? 1
+    if (step > 10) {
+      this.save.dailyDone = false
+      this.save.dailyKills = 0
+      this.note('接下日常除魔懸賞')
+      this.pushLog('接下日常除魔懸賞', 'quest')
+      this.dialogueNpc = npc
+      this.audio.success()
+      this.persist()
       return
     }
-    this.note(`領取任務獎勵：${def.title}`)
-    this.pushLog(`任務完成：${def.title}，獲得${def.gold}銅幣`, 'quest')
+    const def = currentMain(this.save)
+    if (!def) return
+    this.save.questAccepted = true
+    this.save.questKills = 0
+    this.save.questLooted = false
+    if (def.kind === 'talk') {
+      this.note(`接下任務：${def.title}`)
+    } else {
+      this.note(`接受任務：${def.title}`)
+    }
+    this.pushLog(`接受任務：${def.title}`, 'quest')
+    this.audio.ui()
+    this.persist()
+    this.openDialogue(npc)
+  }
+
+  turnInQuest(): void {
+    const npc = this.dialogueNpc
+    if (!npc) return
+    const step = this.save.mainQuest ?? 1
+    if (step > 10) {
+      if ((this.save.dailyKills ?? 0) < DAILY_QUEST.need) {
+        this.note('懸賞尚未完成')
+        return
+      }
+      this.save.gold += DAILY_QUEST.gold
+      this.save.qi += DAILY_QUEST.qi
+      this.save.xiuwei += DAILY_QUEST.xiuwei
+      this.gainExp(DAILY_QUEST.exp)
+      this.save.dailyDone = true
+      this.note('日常懸賞已了')
+      this.pushLog('完成日常除魔懸賞', 'quest')
+      this.audio.success()
+      this.persist()
+      this.openDialogue(npc)
+      return
+    }
+    const def = currentMain(this.save)
+    if (!def || !isQuestDone(this.save, def)) {
+      this.note('任務尚未完成')
+      return
+    }
+    grantQuestRewards(this.save, def)
+    this.gainExp(0)
+    if (def.step === 1) {
+      const weapon = makeItem(2, 'green', SECTS[this.save.sect].weapon)
+      weapon.slot = 'weapon'
+      weapon.name = SECTS[this.save.sect].weapon
+      weapon.atk = Math.max(weapon.atk, 10)
+      if (this.save.inventory.length < BAG_CAP) this.save.inventory.push(weapon)
+      this.save.gold += 80
+      this.save.potions += 3
+    }
+    if (def.step === 3) {
+      this.save.mountUnlocked = true
+      this.save.mountTier = 0
+      this.save.mounted = true
+      this.refreshStats()
+      this.note('獲得坐騎：棗紅駿馬！')
+    }
+    if (def.step === 4) this.save.snakeGalls = 0
+    this.save.mainQuest = def.step + 1
+    this.save.questAccepted = def.step + 1 > 10
+    this.save.questKills = 0
+    this.save.questLooted = false
+    this.unlockMaps()
+    this.note(`完成任務：${def.title}`)
+    this.pushLog(`完成主線：${def.title}`, 'quest')
     this.audio.success()
     this.persist()
+    this.openDialogue(npc)
+  }
+
+  autoPathQuest(): void {
+    const dest = autoPathTarget(this.save)
+    if (!dest) {
+      this.note('暫無追蹤目標')
+      return
+    }
+    this.autoBattle = false
+    this.autoPathing = true
+    this.meditating = false
+    if (this.save.mountUnlocked && this.save.autoMount) {
+      this.save.mounted = true
+      this.refreshStatsSoft()
+    }
+    if (dest.mapId !== this.save.mapId) {
+      const portal = this.portals.find((p) => p.dest === dest.mapId) ?? this.portals[0]
+      if (portal) {
+        this.pointerTarget = { x: portal.x, y: portal.y }
+        this.pending = { kind: 'portal', id: portal.id, x: portal.x, y: portal.y }
+        this.destRing = { x: portal.x, y: portal.y, life: 1.2 }
+        this.note(`自動尋路中：先往傳送陣`)
+        return
+      }
+    }
+    this.pointerTarget = { x: dest.x, y: dest.y }
+    this.pending = { kind: 'move', x: dest.x, y: dest.y }
+    this.destRing = { x: dest.x, y: dest.y, life: 1.2 }
+    this.note(`自動尋路中：${dest.label}`)
+    this.audio.ui()
+  }
+
+  claimQuestReward(_id: string): void {
+    this.autoPathQuest()
   }
 
   equipItem(id: string): void {
@@ -377,19 +608,24 @@ export class GameEngine {
     return n
   }
 
-  salvageWeak(): void {
-    const gained = this.salvageWeakSilent()
-    this.note(gained.stones ? `分解完成，獲得強化石${gained.stones}、銅幣${gained.gold}` : '沒有可分解的裝備')
+  sellWeak(): void {
+    const gained = this.sellWeakSilent()
+    this.note(gained.gold ? `出售低階裝，獲得銅幣${gained.gold}、強化石${gained.stones}` : '沒有可出售的低階裝')
     this.persist()
     this.audio.ui()
   }
 
-  private salvageWeakSilent(): { stones: number; gold: number } {
+  salvageWeak(): void {
+    this.sellWeak()
+  }
+
+  private sellWeakSilent(): { stones: number; gold: number } {
     const keep: Item[] = []
     let stones = 0
     let gold = 0
     for (const item of this.save.inventory) {
-      if (!strongerThanEquipped(item, this.save) && item.rarity !== 'orange' && item.rarity !== 'red') {
+      const low = item.rarity === 'white' || item.rarity === 'green'
+      if (low && !strongerThanEquipped(item, this.save)) {
         stones += 1 + Math.floor(item.level / 4) + item.enhance
         gold += 8 + item.level * 3
       } else keep.push(item)
@@ -409,7 +645,7 @@ export class GameEngine {
     const gold = 8 + item.level * 3
     this.save.stones += stones
     this.save.gold += gold
-    this.note(`分解${item.name}，強化石+${stones}`)
+    this.note(`出售${item.name}，銅幣+${gold}`)
     this.persist()
   }
 
@@ -508,6 +744,10 @@ export class GameEngine {
   }
 
   upgradeMount(): void {
+    if (!this.save.mountUnlocked) {
+      this.note('尚未獲得坐騎')
+      return
+    }
     if (this.save.mountTier >= MOUNTS.length - 1) {
       this.note('坐騎已是九霄玄龍')
       return
@@ -535,6 +775,8 @@ export class GameEngine {
   }
 
   persist(): void {
+    this.save.px = this.px
+    this.save.py = this.py
     writeSave(this.save)
     this.savedAt = Date.now()
   }
@@ -545,6 +787,8 @@ export class GameEngine {
     const mount = MOUNTS[this.save.mountTier]!
     const tier = comboTier(this.combo)
     const boss = this.enemies.find((e) => e.alive && e.boss)
+    const target = this.enemies.find((e) => e.alive && e.id === this.targetId) ?? null
+    const layout = layoutOf(this.save.mapId)
     return {
       name: this.save.name,
       sect: this.save.sect,
@@ -572,6 +816,7 @@ export class GameEngine {
       realmName: REALM_NAMES[this.save.realm],
       mapId: this.save.mapId,
       mapName: MAPS[this.save.mapId].name,
+      zoneName: this.currentZoneName(),
       unlockedMaps: [...this.save.unlockedMaps],
       combo: this.combo,
       comboTimer: this.comboTimer,
@@ -579,11 +824,13 @@ export class GameEngine {
       comboTier: tier,
       comboLabel: COMBO_TIERS[tier]!.label,
       autoBattle: this.autoBattle,
+      autoPathing: this.autoPathing,
       meditating: this.meditating,
       muted: this.save.muted,
       mounted: this.save.mounted,
       autoMount: this.save.autoMount,
-      mountName: mount.name,
+      mountUnlocked: !!this.save.mountUnlocked,
+      mountName: this.save.mountUnlocked ? mount.name : '尚未獲得',
       mountTier: this.save.mountTier,
       mountBlessing: this.save.mountBlessing,
       mountBlessingMax: MOUNT_BLESSING_MAX,
@@ -607,8 +854,8 @@ export class GameEngine {
       realm: this.save.realm,
       kills: this.save.kills,
       bosses: this.save.bosses,
-      wave: this.wave,
       bossAlive: !!boss,
+      bossTimer: this.bossTimer,
       toast: this.toastLife > 0 ? this.toast : '',
       dead: this.dead,
       savedAt: this.savedAt,
@@ -616,13 +863,58 @@ export class GameEngine {
       py: this.py,
       worldW: WORLD_W,
       worldH: WORLD_H,
-      bossName: boss?.name ?? '',
+      bossName: boss?.name ?? layout.boss.name,
       bossHp: boss?.hp ?? 0,
       bossMaxHp: boss?.maxHp ?? 1,
       logs: this.logs.slice(-18),
-      quests: questViews(this.save, this.save.bestCombo ?? 0),
-      minimap: this.enemies.filter((e) => e.alive).map((e) => ({ x: e.x, y: e.y, boss: e.boss })),
+      quests: questViews(this.save),
+      minimap: this.minimapDots(),
+      target: target
+        ? {
+            id: target.id,
+            name: target.name,
+            level: target.level,
+            hp: target.hp,
+            maxHp: target.maxHp,
+            boss: target.boss,
+            elite: target.elite,
+          }
+        : null,
+      dialogue: this.dialogueNpc ? dialogueFor(this.save, this.dialogueNpc) : null,
+      cursor: this.hoverCursor,
+      snakeGalls: this.save.snakeGalls ?? 0,
     }
+  }
+
+  debugInfo(): Record<string, unknown> {
+    return {
+      mapId: this.save.mapId,
+      px: this.px,
+      py: this.py,
+      camX: this.camX,
+      camY: this.camY,
+      viewW: this.viewW,
+      viewH: this.viewH,
+      targetId: this.targetId,
+      autoPathing: this.autoPathing,
+      autoBattle: this.autoBattle,
+      mainQuest: this.save.mainQuest,
+      questAccepted: this.save.questAccepted,
+      questKills: this.save.questKills,
+      dialogue: this.dialogueNpc?.id ?? null,
+      npcs: this.npcs.map((n) => ({ id: n.id, name: n.name, x: n.x, y: n.y, sx: n.x - this.camX, sy: n.y - this.camY })),
+      portals: this.portals.map((p) => ({ id: p.id, dest: p.dest, x: p.x, y: p.y, sx: p.x - this.camX, sy: p.y - this.camY })),
+      enemies: this.enemies
+        .filter((e) => e.alive)
+        .map((e) => ({ id: e.id, name: e.name, x: e.x, y: e.y, sx: e.x - this.camX, sy: e.y - this.camY, boss: e.boss, campId: e.campId })),
+      loot: this.loot.map((d) => ({ id: d.id, label: d.label, x: d.x, y: d.y, sx: d.x - this.camX, sy: d.y - this.camY })),
+      camps: layoutOf(this.save.mapId).camps,
+    }
+  }
+
+  private exposeDebug(): void {
+    const w = window as Window & { __qfEngine?: GameEngine }
+    w.__qfEngine = this
   }
 
   private refreshStats(): void {
@@ -633,7 +925,7 @@ export class GameEngine {
     this.save.mp = clamp(Math.round(this.stats.maxMp * mpRatio), 0, this.stats.maxMp)
   }
 
-  private note(text: string): void {
+  note(text: string): void {
     this.toast = text
     this.toastLife = 2.4
   }
@@ -651,10 +943,15 @@ export class GameEngine {
     this.time += dt
     this.save.playTime += dt
     this.toastLife = Math.max(0, this.toastLife - dt)
+    this.portalLock = Math.max(0, this.portalLock - dt)
     this.saveTimer += dt
     if (this.saveTimer > 5) {
       this.saveTimer = 0
       this.persist()
+    }
+    if (this.destRing) {
+      this.destRing.life -= dt
+      if (this.destRing.life <= 0) this.destRing = null
     }
 
     this.updateAmbient(dt)
@@ -686,15 +983,18 @@ export class GameEngine {
     this.readKeys()
     this.refreshStatsSoft()
     this.updatePlayer(dt)
+    this.updatePending()
     this.updateAuto(dt)
     this.updateEnemies(dt)
+    this.updateJianghu(dt)
     this.updateProjectiles(dt)
     this.updateTelegraphs(dt)
     this.updateLoot(dt)
     this.updateFx(dt)
-    this.updateSpawn(dt)
+    this.updateRespawn(dt)
     this.updateCombo(dt)
     this.updateMeditate(dt)
+    this.updatePortals()
     this.unlockMaps()
 
     this.input.attack = false
@@ -702,6 +1002,7 @@ export class GameEngine {
     this.input.qinggong = false
     this.input.potion = false
     this.input.mpPotion = false
+    this.input.loot = false
 
     this.accHud += dt
     if (this.accHud > 0.08) {
@@ -732,6 +1033,8 @@ export class GameEngine {
     this.input.my = my
     if (len > 0.15) {
       this.pointerTarget = null
+      this.pending = null
+      this.autoPathing = false
       this.meditating = false
     }
   }
@@ -750,6 +1053,7 @@ export class GameEngine {
 
     if (this.input.potion) this.usePotion()
     if (this.input.mpPotion) this.useMpPotion()
+    if (this.input.loot) this.lootNearby()
 
     if (this.qgTime > 0) {
       this.qgTime -= dt
@@ -774,24 +1078,36 @@ export class GameEngine {
 
     this.z = 0
     if (this.input.qinggong) this.tryQinggong()
-    if (this.input.attack) this.tryAttack()
-    if (this.input.skill >= 0) this.trySkill(this.input.skill)
+    if (this.input.attack || this.input.skill >= 0) this.tryCombatAction()
 
     let mx = this.input.mx
     let my = this.input.my
-    if (this.pointerTarget && Math.hypot(mx, my) < 0.1) {
+    const chase = this.chasePoint()
+    if (chase && Math.hypot(mx, my) < 0.1) {
+      const dx = chase.x - this.px
+      const dy = chase.y - this.py
+      const d = Math.hypot(dx, dy)
+      if (d < chase.stop) {
+        this.pointerTarget = null
+      } else {
+        mx = dx / d
+        my = dy / d
+      }
+    } else if (this.pointerTarget && Math.hypot(mx, my) < 0.1) {
       const dx = this.pointerTarget.x - this.px
       const dy = this.pointerTarget.y - this.py
       const d = Math.hypot(dx, dy)
-      if (d < 8) this.pointerTarget = null
-      else {
+      if (d < 8) {
+        this.pointerTarget = null
+        if (this.autoPathing && !this.pending) this.autoPathing = false
+      } else {
         mx = dx / d
         my = dy / d
       }
     }
 
     this.moving = Math.hypot(mx, my) > 0.08 && !this.meditating
-    if (this.save.autoMount && this.moving && !this.save.mounted) {
+    if (this.save.mountUnlocked && this.save.autoMount && this.moving && !this.save.mounted) {
       this.save.mounted = true
       this.refreshStatsSoft()
     }
@@ -815,13 +1131,54 @@ export class GameEngine {
     this.updateCamera(dt)
   }
 
+  private chasePoint(): { x: number; y: number; stop: number } | null {
+    if (this.pending?.kind === 'attack') {
+      const e = this.enemies.find((x) => x.alive && x.id === this.pending!.id)
+      if (!e) {
+        this.pending = null
+        return null
+      }
+      return { x: e.x, y: e.y, stop: MELEE_RANGE }
+    }
+    if (this.queuedSkill >= -1 && this.targetId) {
+      const e = this.enemies.find((x) => x.alive && x.id === this.targetId)
+      if (e) {
+        const range = this.queuedSkill >= 0 ? SKILL_RANGE : MELEE_RANGE
+        if (dist(e.x, e.y, this.px, this.py) > range) return { x: e.x, y: e.y, stop: range - 6 }
+      }
+    }
+    return null
+  }
+
+  private tryCombatAction(): void {
+    const target = this.enemies.find((e) => e.alive && e.id === this.targetId)
+    if (target) {
+      const range = this.input.skill >= 0 ? SKILL_RANGE : MELEE_RANGE + 8
+      const d = dist(target.x, target.y, this.px, this.py)
+      this.facing = Math.atan2(target.y - this.py, target.x - this.px)
+      if (Math.abs(target.x - this.px) > 4) this.faceRight = target.x >= this.px
+      if (d > range) {
+        this.pending = { kind: 'attack', id: target.id, x: target.x, y: target.y }
+        this.pointerTarget = { x: target.x, y: target.y }
+        return
+      }
+    }
+    if (this.input.skill >= 0) this.trySkill(this.input.skill)
+    else this.tryAttack()
+    this.queuedSkill = -2
+  }
+
   private tryQinggong(dirX?: number, dirY?: number): void {
     const qg = QINGGONG[this.save.qinggongTier]!
     const cost = 34 - this.save.qinggongTier * 3
     if (this.stamina < cost || this.qgTime > 0) return
-    let dx = dirX ?? this.input.mx
-    let dy = dirY ?? this.input.my
-    if (Math.hypot(dx, dy) < 0.1) {
+    let dx = dirX ?? this.mouseWorld.x - this.px
+    let dy = dirY ?? this.mouseWorld.y - this.py
+    if (dirX == null && Math.hypot(this.input.mx, this.input.my) > 0.15) {
+      dx = this.input.mx
+      dy = this.input.my
+    }
+    if (Math.hypot(dx, dy) < 8) {
       dx = Math.cos(this.facing)
       dy = Math.sin(this.facing)
     }
@@ -853,6 +1210,11 @@ export class GameEngine {
     this.audio.slash()
     this.slashFx(reach, sect.color)
     this.spawnFx('blade', this.px + Math.cos(this.facing) * 36, this.py - 28 + Math.sin(this.facing) * 18, 200, 0.28, this.facing)
+    const locked = this.enemies.find((e) => e.alive && e.id === this.targetId)
+    if (locked && dist(locked.x, locked.y, this.px, this.py) <= reach + locked.radius + 10) {
+      this.hurtEnemy(locked, mul, false)
+      return
+    }
     for (const e of this.enemies) {
       if (!e.alive) continue
       if (dist(e.x, e.y, this.px, this.py) <= reach + e.radius) {
@@ -878,6 +1240,11 @@ export class GameEngine {
     this.attackAnim = 0.28
     const dmgMul = skill.mul
     this.popBrush(this.px, this.py - 70, '「攻」', '#ffe7a0')
+    const locked = this.enemies.find((e) => e.alive && e.id === this.targetId)
+    if (locked) {
+      this.facing = Math.atan2(locked.y - this.py, locked.x - this.px)
+      if (Math.abs(locked.x - this.px) > 4) this.faceRight = locked.x >= this.px
+    }
 
     if (skill.shape === 'dash') {
       this.tryQinggong(Math.cos(this.facing), Math.sin(this.facing))
@@ -899,7 +1266,7 @@ export class GameEngine {
       this.burst(this.px, this.py, skill.color, 12)
       this.spawnFx(this.save.sect === 'hanshuang' ? 'ice' : 'blade', this.px + Math.cos(this.facing) * 50, this.py - 20, 240, 0.4, this.facing)
     } else if (skill.shape === 'blink') {
-      const target = this.nearestEnemy(skill.radius + 40)
+      const target = locked ?? this.nearestEnemy(skill.radius + 40)
       if (target) {
         this.px = target.x - Math.cos(this.facing) * 28
         this.py = target.y - Math.sin(this.facing) * 28
@@ -945,14 +1312,17 @@ export class GameEngine {
   }
 
   private hurtEnemy(e: Enemy, mul: number, forceCrit: boolean): void {
+    e.tagged = true
+    e.aggro = true
+    e.ai = 'chase'
     const crit = forceCrit || Math.random() < this.stats.crit
     let dmg = Math.max(1, this.stats.atk * mul * rand(0.9, 1.12) - e.def * 0.45)
     if (crit) dmg *= 1.85
     e.hp -= dmg
     e.hitFlash = 0.14
     const ang = Math.atan2(e.y - this.py, e.x - this.px)
-    e.x += Math.cos(ang) * (e.boss ? 5 : 14)
-    e.y += Math.sin(ang) * (e.boss ? 5 : 14)
+    e.x += Math.cos(ang) * (e.boss ? 5 : 10)
+    e.y += Math.sin(ang) * (e.boss ? 5 : 10)
     this.floats.push({
       x: e.x,
       y: e.y - 36,
@@ -970,12 +1340,17 @@ export class GameEngine {
       this.hitStop = Math.max(this.hitStop, 0.05)
       this.shake = Math.max(this.shake, 6)
     } else this.audio.hit()
-    if (e.hp <= 0) this.killEnemy(e)
+    if (e.hp <= 0) this.killEnemy(e, true)
   }
 
-  private killEnemy(e: Enemy): void {
+  private killEnemy(e: Enemy, byPlayer: boolean): void {
     e.alive = false
     e.hp = 0
+    e.ai = 'dead'
+    e.respawn = e.boss ? BOSS_RESPAWN : rand(MOB_RESPAWN_MIN, MOB_RESPAWN_MAX)
+    if (e.boss) this.bossTimer = e.respawn
+    if (this.targetId === e.id) this.targetId = null
+    if (!byPlayer) return
     this.save.kills += 1
     this.combo += 1
     this.comboTimer = COMBO_WINDOW
@@ -994,6 +1369,7 @@ export class GameEngine {
     this.save.gold += e.boss ? 40 + this.save.level * 4 : 3 + Math.floor(this.save.level * 0.6)
     this.save.qi += e.boss ? 10 : 1 + (Math.random() < 0.35 ? 1 : 0)
     this.save.xiuwei += e.boss ? 6 : Math.random() < 0.25 ? 1 : 0
+    this.trackQuestKill(e)
     this.dropLoot(e)
     this.burst(e.x, e.y, e.accent, e.boss ? 28 : 10)
     this.popBrush(e.x, e.y - 40, '「破」', '#f0d9a0')
@@ -1002,60 +1378,89 @@ export class GameEngine {
       this.note(`${e.name} 伏誅！寶光沖天`)
       this.pushLog(`${e.name} 伏誅，寶光沖天`, 'combat')
       this.audio.loot()
-      this.bossTimer = 70
       this.spawnFx('fire', e.x, e.y - 20, 420, 0.7, 0)
     }
   }
 
+  private trackQuestKill(e: Enemy): void {
+    const def = currentMain(this.save)
+    if ((this.save.mainQuest ?? 1) > 10) {
+      this.save.dailyKills = (this.save.dailyKills ?? 0) + 1
+      return
+    }
+    if (!def || !this.save.questAccepted) return
+    if (def.kind === 'kill' && e.name === def.mobName) {
+      this.save.questKills = (this.save.questKills ?? 0) + 1
+    }
+    if (def.kind === 'boss' && e.boss && this.save.mapId === def.mapId) {
+      this.save.questKills = 1
+    }
+  }
+
   private dropLoot(e: Enemy): void {
-    const n = e.boss ? 7 : Math.random() < 0.55 ? 1 : 0
+    const n = e.boss ? 6 : Math.random() < 0.62 ? 1 : 0
     for (let i = 0; i < n; i++) {
       const rarity = rollRarity(e.boss, this.combo / 800)
       const item = makeItem(this.save.level + (e.boss ? 2 : 0), rarity, sectWeaponName(this.save))
-      this.loot.push({
-        id: this.nextId++,
-        x: e.x + rand(-28, 28),
-        y: e.y + rand(-20, 20),
+      this.spawnLoot({
         kind: 'item',
         item,
         amount: 1,
         rarity,
-        life: 28,
+        label: `【${RARITY_MARK[rarity]}】${item.name}`,
+        x: e.x,
+        y: e.y,
       })
     }
-    if (e.boss || Math.random() < 0.2) {
-      this.loot.push({
-        id: this.nextId++,
-        x: e.x + rand(-16, 16),
-        y: e.y + rand(-12, 12),
+    this.spawnLoot({
+      kind: 'gold',
+      amount: e.boss ? 80 + this.save.level * 6 : 8 + this.save.level * 2,
+      rarity: 'orange',
+      label: `銅錢 ×${e.boss ? 80 + this.save.level * 6 : 8 + this.save.level * 2}`,
+      x: e.x,
+      y: e.y,
+    })
+    if (e.boss || Math.random() < 0.28) {
+      this.spawnLoot({
         kind: 'stone',
         amount: e.boss ? 3 : 1,
         rarity: 'blue',
-        life: 24,
-      })
-    }
-    if (e.boss || Math.random() < 0.08) {
-      this.loot.push({
-        id: this.nextId++,
-        x: e.x + rand(-18, 18),
-        y: e.y + rand(-12, 12),
-        kind: 'pill',
-        amount: 1,
-        rarity: 'orange',
-        life: 26,
-      })
-    }
-    if (Math.random() < 0.18) {
-      this.loot.push({
-        id: this.nextId++,
+        label: '強化石',
         x: e.x,
         y: e.y,
-        kind: 'potion',
-        amount: 1,
-        rarity: 'green',
-        life: 20,
       })
     }
+    if (e.name === '碧鱗妖蛇' || Math.random() < 0.12) {
+      if (e.name === '碧鱗妖蛇') {
+        this.spawnLoot({ kind: 'gall', amount: 1, rarity: 'green', label: '蛇膽', x: e.x, y: e.y })
+      }
+    }
+    if (e.boss || Math.random() < 0.1) {
+      this.spawnLoot({ kind: 'pill', amount: 1, rarity: 'orange', label: '坐騎進階丹', x: e.x, y: e.y })
+    }
+    if (Math.random() < 0.16) {
+      this.spawnLoot({ kind: 'qi', amount: 4, rarity: 'purple', label: '真氣丹', x: e.x, y: e.y })
+    }
+    if (Math.random() < 0.18) {
+      this.spawnLoot({ kind: 'potion', amount: 1, rarity: 'green', label: '金創藥', x: e.x, y: e.y })
+    }
+  }
+
+  private spawnLoot(partial: Omit<LootDrop, 'id' | 'z' | 'vx' | 'vy' | 'vz' | 'settled' | 'life'>): void {
+    const ang = rand(0, Math.PI * 2)
+    const spd = rand(40, 110)
+    this.loot.push({
+      ...partial,
+      id: this.nextId++,
+      x: partial.x,
+      y: partial.y,
+      z: 8,
+      vx: Math.cos(ang) * spd,
+      vy: Math.sin(ang) * spd * 0.55,
+      vz: rand(160, 240),
+      settled: false,
+      life: 36,
+    })
   }
 
   private pickup(drop: LootDrop): void {
@@ -1064,16 +1469,18 @@ export class GameEngine {
     if (drop.kind === 'item' && drop.item) {
       if (this.save.inventory.length >= BAG_CAP && this.autoBattle) {
         this.autoEquipSilent()
-        this.salvageWeakSilent()
+        this.sellWeakSilent()
       }
       if (this.save.inventory.length >= BAG_CAP) {
         drop.life = 18
-        this.note('背包已滿，請先分解裝備')
+        this.note('背包已滿，請先出售低階裝')
         return
       }
       this.save.inventory.push(drop.item)
-      this.note(`拾取 ${drop.item.name}`)
-      this.pushLog(`拾取 ${drop.item.name}`, 'loot')
+      this.note(`拾取 ${drop.label}`)
+      this.pushLog(`拾取 ${drop.label}`, 'loot')
+      const def = currentMain(this.save)
+      if (def?.step === 6 && this.save.questAccepted) this.save.questLooted = true
     } else if (drop.kind === 'stone') {
       this.save.stones += drop.amount
       this.note(`拾取強化石 ×${drop.amount}`)
@@ -1083,12 +1490,25 @@ export class GameEngine {
     } else if (drop.kind === 'potion') {
       this.save.potions += drop.amount
       this.note('拾取金創藥')
+    } else if (drop.kind === 'mpPotion') {
+      this.save.mpPotions = (this.save.mpPotions ?? 0) + drop.amount
     } else if (drop.kind === 'gold') {
       this.save.gold += drop.amount
+      this.note(`拾取銅錢 ×${drop.amount}`)
     } else if (drop.kind === 'qi') {
       this.save.qi += drop.amount
+      this.note('拾取真氣丹')
+    } else if (drop.kind === 'gall') {
+      this.save.snakeGalls = (this.save.snakeGalls ?? 0) + drop.amount
+      this.note('拾取蛇膽')
     }
     this.audio.pickup()
+  }
+
+  private lootNearby(): void {
+    const drop = this.loot.find((d) => d.settled && dist(d.x, d.y, this.px, this.py) < 78)
+    if (drop) this.pickup(drop)
+    else this.note('附近沒有可拾取的戰利品')
   }
 
   private gainExp(amount: number): void {
@@ -1112,15 +1532,7 @@ export class GameEngine {
     if (this.save.hp >= this.stats.maxHp) return
     this.save.potions -= 1
     this.save.hp = clamp(this.save.hp + this.stats.maxHp * 0.4, 0, this.stats.maxHp)
-    this.floats.push({
-      x: this.px,
-      y: this.py - 30,
-      vy: -24,
-      life: 0.7,
-      text: '回春',
-      color: '#8dffb0',
-      size: 16,
-    })
+    this.floats.push({ x: this.px, y: this.py - 30, vy: -24, life: 0.7, text: '回春', color: '#8dffb0', size: 16 })
     this.audio.success()
   }
 
@@ -1133,37 +1545,62 @@ export class GameEngine {
     if (this.save.mp >= this.stats.maxMp) return
     this.save.mpPotions = n - 1
     this.save.mp = clamp(this.save.mp + this.stats.maxMp * 0.45, 0, this.stats.maxMp)
-    this.floats.push({
-      x: this.px,
-      y: this.py - 30,
-      vy: -24,
-      life: 0.7,
-      text: '凝神',
-      color: '#8fd4ff',
-      size: 16,
-    })
+    this.floats.push({ x: this.px, y: this.py - 30, vy: -24, life: 0.7, text: '凝神', color: '#8fd4ff', size: 16 })
     this.audio.success()
+  }
+
+  private updatePending(): void {
+    if (!this.pending) return
+    if (this.pending.kind === 'npc') {
+      const npc = this.npcs.find((n) => n.id === this.pending!.id)
+      if (npc && dist(npc.x, npc.y, this.px, this.py) < 72) {
+        this.openDialogue(npc)
+        this.pending = null
+        this.pointerTarget = null
+      }
+    } else if (this.pending.kind === 'loot') {
+      const drop = this.loot.find((d) => d.id === this.pending!.id)
+      if (!drop) {
+        this.pending = null
+        return
+      }
+      if (dist(drop.x, drop.y, this.px, this.py) < 40) {
+        this.pickup(drop)
+        this.pending = null
+        this.pointerTarget = null
+      }
+    } else if (this.pending.kind === 'attack') {
+      const e = this.enemies.find((x) => x.alive && x.id === this.pending!.id)
+      if (!e) {
+        this.pending = null
+        return
+      }
+      if (dist(e.x, e.y, this.px, this.py) <= MELEE_RANGE + 8) {
+        this.tryAttack()
+      }
+    }
   }
 
   private updateAuto(dt: number): void {
     if (!this.autoBattle || this.dead) return
     const danger = this.telegraphs.find((t) => dist(t.x, t.y, this.px, this.py) < t.radius + 10)
     if (danger) {
-      const dx = this.px - danger.x
-      const dy = this.py - danger.y
-      this.tryQinggong(dx, dy)
-    } else if (this.save.hp < this.stats.maxHp * 0.32) {
-      if (this.save.potions > 0) this.usePotion()
-      const threat = this.nearestEnemy(90)
-      if (threat) this.tryQinggong(this.px - threat.x, this.py - threat.y)
+      this.tryQinggong(this.px - danger.x, this.py - danger.y)
+    }
+    if (this.save.hp < this.stats.maxHp * 0.38 && this.save.potions > 0) this.usePotion()
+    if (this.save.mp < this.stats.maxMp * 0.28 && (this.save.mpPotions ?? 0) > 0) this.useMpPotion()
+
+    const loot = this.nearestLoot(240)
+    if (loot && loot.settled) {
+      this.pointerTarget = { x: loot.x, y: loot.y }
+      if (dist(loot.x, loot.y, this.px, this.py) < 36) this.pickup(loot)
+      return
     }
 
-    const loot = this.nearestLoot(220)
-    const enemy = this.nearestEnemy(520)
-    if (loot && (!enemy || dist(loot.x, loot.y, this.px, this.py) < 90 || this.enemies.filter((e) => e.alive).length < 2)) {
-      this.pointerTarget = { x: loot.x, y: loot.y }
-      if (dist(loot.x, loot.y, this.px, this.py) < 34) this.pickup(loot)
-    } else if (enemy) {
+    let enemy = this.enemies.find((e) => e.alive && e.id === this.targetId) ?? null
+    if (!enemy) enemy = this.huntTarget()
+    if (enemy) {
+      this.lockTarget(enemy)
       const d = dist(enemy.x, enemy.y, this.px, this.py)
       this.facing = Math.atan2(enemy.y - this.py, enemy.x - this.px)
       if (Math.abs(enemy.x - this.px) > 4) this.faceRight = enemy.x >= this.px
@@ -1179,52 +1616,172 @@ export class GameEngine {
         }
       }
     } else {
-      const wander = this.loot[0]
-      if (wander) this.pointerTarget = { x: wander.x, y: wander.y }
+      const camp = this.preferredCamp()
+      if (camp && dist(camp.x, camp.y, this.px, this.py) > 40) {
+        this.pointerTarget = { x: camp.x, y: camp.y }
+      }
     }
     void dt
   }
 
+  private huntTarget(): Enemy | null {
+    const camp = this.preferredCamp()
+    const pool = this.enemies.filter((e) => e.alive && (!camp || e.campId === camp.id || e.boss))
+    let best: Enemy | null = null
+    let bestD = 9999
+    for (const e of pool.length ? pool : this.enemies.filter((x) => x.alive)) {
+      const d = dist(e.x, e.y, this.px, this.py)
+      if (d < bestD) {
+        bestD = d
+        best = e
+      }
+    }
+    return best
+  }
+
+  private preferredCamp(): { id: string; x: number; y: number } | null {
+    const def = currentMain(this.save)
+    const layout = layoutOf(this.save.mapId)
+    if (def?.campId && def.mapId === this.save.mapId && this.save.questAccepted) {
+      const camp = layout.camps.find((c) => c.id === def.campId)
+      if (camp) return camp
+    }
+    if (def?.kind === 'boss' && def.mapId === this.save.mapId && this.save.questAccepted) {
+      return { id: 'boss', x: layout.boss.x, y: layout.boss.y }
+    }
+    let best = layout.camps[0] ?? null
+    let bestD = 99999
+    for (const c of layout.camps) {
+      const d = dist(c.x, c.y, this.px, this.py)
+      if (d < bestD) {
+        bestD = d
+        best = c
+      }
+    }
+    return best
+  }
+
   private updateEnemies(dt: number): void {
+    const inSafe = this.inSafeZone(this.px, this.py)
     for (const e of this.enemies) {
       if (!e.alive) continue
       e.hitFlash = Math.max(0, e.hitFlash - dt)
       e.slow = Math.max(0, e.slow - dt)
       e.attackCd = Math.max(0, e.attackCd - dt)
       e.skillCd = Math.max(0, e.skillCd - dt)
-      const d = dist(e.x, e.y, this.px, this.py)
-      const spd = e.spd * (e.slow > 0 ? 0.45 : 1)
-      if (d > e.radius + 28) {
-        const dx = (this.px - e.x) / d
-        const dy = (this.py - e.y) / d
-        e.x += dx * spd * dt
-        e.y += dy * spd * dt
-        e.facing = Math.atan2(dy, dx)
-        if (Math.abs(dx) > 0.05) e.faceRight = dx > 0
-      } else if (e.attackCd <= 0) {
-        e.attackCd = e.boss ? 1.15 : 1.35
-        this.hurtPlayer(e.atk, e.x, e.y)
+      e.idleTimer -= dt
+      const homeD = dist(e.x, e.y, e.homeX, e.homeY)
+      const playerD = dist(e.x, e.y, this.px, this.py)
+      if (e.aggro && (homeD > LEASH_RADIUS || inSafe)) {
+        e.ai = 'leash'
+        e.aggro = false
+      } else if (!e.aggro && !inSafe && (playerD < AGGRO_RADIUS || e.tagged)) {
+        e.aggro = true
+        e.ai = 'chase'
       }
-      if (e.boss && e.skillCd <= 0) {
-        e.skillCd = 4.6
-        this.telegraphs.push({
-          x: this.px + rand(-30, 30),
-          y: this.py + rand(-30, 30),
-          radius: 78,
-          life: 1.25,
-          max: 1.25,
-          damage: e.atk * 1.8,
-        })
-        this.note(`${e.name} 蓄力範圍殺招！`)
+
+      const spd = e.spd * (e.slow > 0 ? 0.45 : 1)
+      if (e.ai === 'leash') {
+        this.stepToward(e, e.homeX, e.homeY, spd * 1.15, dt)
+        e.hp = clamp(e.hp + e.maxHp * 0.12 * dt, 0, e.maxHp)
+        if (homeD < 18) {
+          e.ai = 'idle'
+          e.tagged = false
+        }
+      } else if (e.aggro) {
+        if (playerD > e.radius + 28) {
+          this.stepToward(e, this.px, this.py, spd, dt)
+          e.ai = 'chase'
+        } else if (e.attackCd <= 0) {
+          e.attackCd = e.boss ? 1.15 : 1.45
+          e.ai = 'attack'
+          this.hurtPlayer(e.atk, e.x, e.y)
+        }
+        if (e.boss && e.skillCd <= 0) {
+          e.skillCd = 4.6
+          this.telegraphs.push({
+            x: this.px + rand(-30, 30),
+            y: this.py + rand(-30, 30),
+            radius: 86,
+            life: 1.35,
+            max: 1.35,
+            damage: e.atk * 1.8,
+          })
+          this.note(`${e.name} 蓄力範圍殺招！`)
+        }
+      } else {
+        if (e.idleTimer <= 0) {
+          const ang = rand(0, Math.PI * 2)
+          const rad = rand(18, e.boss ? 70 : 88)
+          e.patrolX = e.homeX + Math.cos(ang) * rad
+          e.patrolY = e.homeY + Math.sin(ang) * rad
+          e.idleTimer = rand(1.6, 3.4)
+          e.ai = 'patrol'
+        }
+        if (e.ai === 'patrol') this.stepToward(e, e.patrolX, e.patrolY, spd * 0.38, dt)
       }
       e.x = clamp(e.x, 30, WORLD_W - 30)
       e.y = clamp(e.y, 30, WORLD_H - 30)
     }
-    this.enemies = this.enemies.filter((e) => e.alive)
+  }
+
+  private stepToward(e: Enemy, tx: number, ty: number, spd: number, dt: number): void {
+    const d = dist(e.x, e.y, tx, ty) || 1
+    const dx = (tx - e.x) / d
+    const dy = (ty - e.y) / d
+    e.x += dx * spd * dt
+    e.y += dy * spd * dt
+    e.facing = Math.atan2(dy, dx)
+    if (Math.abs(dx) > 0.05) e.faceRight = dx > 0
+  }
+
+  private updateJianghu(dt: number): void {
+    for (const p of this.jianghu) {
+      p.attackAnim = Math.max(0, p.attackAnim - dt)
+      p.wait -= dt
+      const target = this.enemies.find((e) => e.alive && e.id === p.targetId)
+      if (target && dist(target.x, target.y, p.x, p.y) < 220) {
+        const d = dist(target.x, target.y, p.x, p.y)
+        if (d > 50) this.stepActor(p, target.x, target.y, 92, dt)
+        else if (p.wait <= 0) {
+          p.attackAnim = 0.24
+          p.wait = 0.7
+          target.hp -= 4 + p.level
+          target.hitFlash = 0.1
+          target.aggro = true
+          if (target.hp <= 8) target.hp = 8
+        }
+        continue
+      }
+      const nearby = this.enemies.find((e) => e.alive && !e.boss && dist(e.x, e.y, p.x, p.y) < 160)
+      if (nearby) {
+        p.targetId = nearby.id
+        continue
+      }
+      if (dist(p.x, p.y, p.destX, p.destY) < 16 || p.wait <= 0) {
+        const layout = layoutOf(this.save.mapId)
+        const camp = layout.camps[Math.floor(Math.random() * layout.camps.length)]!
+        p.destX = camp.x + rand(-40, 40)
+        p.destY = camp.y + rand(-40, 40)
+        p.wait = rand(2.2, 4.5)
+        p.targetId = 0
+      }
+      this.stepActor(p, p.destX, p.destY, p.mounted ? 118 : 86, dt)
+    }
+  }
+
+  private stepActor(p: JianghuActor, tx: number, ty: number, spd: number, dt: number): void {
+    const d = dist(p.x, p.y, tx, ty) || 1
+    const dx = (tx - p.x) / d
+    const dy = (ty - p.y) / d
+    p.x += dx * spd * dt
+    p.y += dy * spd * dt
+    if (Math.abs(dx) > 0.05) p.faceRight = dx > 0
   }
 
   private hurtPlayer(raw: number, sx: number, sy: number): void {
     if (this.iframe > 0 || this.dead) return
+    if (this.inSafeZone(this.px, this.py)) return
     const dmg = Math.max(1, raw - this.stats.def * 0.5)
     this.save.hp -= dmg
     this.hitFlash = 0.15
@@ -1250,21 +1807,23 @@ export class GameEngine {
     this.combo = 0
     this.comboTimer = 0
     this.autoBattle = false
+    this.autoPathing = false
     this.reviveTimer = 3.2
     this.save.gold = Math.max(0, this.save.gold - 12)
-    this.note('力竭倒地，即將於營地醒來')
+    this.note('力竭倒地，即將於安全區醒來')
     this.persist()
   }
 
   private revive(): void {
     this.dead = false
-    this.px = WORLD_W / 2
-    this.py = WORLD_H / 2
+    const layout = layoutOf(this.save.mapId)
+    this.px = layout.spawnX
+    this.py = layout.spawnY
     this.refreshStats()
     this.save.hp = this.stats.maxHp
     this.save.mp = this.stats.maxMp
     this.iframe = 1.5
-    this.note('於營地調息完畢，再入江湖')
+    this.note('於安全區調息完畢，再入江湖')
   }
 
   private updateProjectiles(dt: number): void {
@@ -1306,7 +1865,22 @@ export class GameEngine {
   private updateLoot(dt: number): void {
     for (const d of this.loot) {
       d.life -= dt
-      if (dist(d.x, d.y, this.px, this.py) < 28) this.pickup(d)
+      if (!d.settled) {
+        d.x += d.vx * dt
+        d.y += d.vy * dt
+        d.z += d.vz * dt
+        d.vz -= 520 * dt
+        d.vx *= 0.98
+        d.vy *= 0.98
+        if (d.z <= 0) {
+          d.z = 0
+          d.settled = true
+          d.vx = 0
+          d.vy = 0
+        }
+      } else if (dist(d.x, d.y, this.px, this.py) < 30) {
+        this.pickup(d)
+      }
     }
     this.loot = this.loot.filter((d) => d.life > 0)
   }
@@ -1335,67 +1909,13 @@ export class GameEngine {
     this.mountTrails = this.mountTrails.filter((t) => t.life > 0).slice(-40)
   }
 
-  private packTarget(): number {
-    return clamp(MOB_PACK_MIN + Math.min(8, this.wave), MOB_PACK_MIN, MOB_PACK_MAX)
-  }
-
-  private updateSpawn(dt: number): void {
-    this.spawnTimer -= dt
-    this.bossTimer -= dt
-    const mobs = this.enemies.filter((e) => e.alive && !e.boss).length
-    if (mobs < this.packTarget() && this.spawnTimer <= 0) {
-      this.spawnEnemy(false)
-      this.spawnTimer = 0.28
+  private updateRespawn(dt: number): void {
+    if (this.bossTimer > 0) this.bossTimer = Math.max(0, this.bossTimer - dt)
+    for (const e of this.enemies) {
+      if (e.alive) continue
+      e.respawn -= dt
+      if (e.respawn <= 0) this.reviveEnemy(e)
     }
-    if (mobs === 0) {
-      this.wave += 1
-      this.spawnWave(false)
-    }
-    if (this.bossTimer <= 0 && !this.enemies.some((e) => e.boss && e.alive)) {
-      this.spawnEnemy(true)
-      this.bossTimer = 80
-      this.audio.boss()
-      this.note(`${MAPS[this.save.mapId].boss} 現身！`)
-    }
-  }
-
-  private spawnWave(initial: boolean): void {
-    const n = initial ? this.packTarget() : Math.max(8, this.packTarget() - 4)
-    for (let i = 0; i < n; i++) this.spawnEnemy(false)
-  }
-
-  private spawnEnemy(boss: boolean): void {
-    const map = MAPS[this.save.mapId]
-    const ang = rand(0, Math.PI * 2)
-    const rad = boss ? 280 : rand(140, 380)
-    const x = clamp(this.px + Math.cos(ang) * rad, 40, WORLD_W - 40)
-    const y = clamp(this.py + Math.sin(ang) * rad, 40, WORLD_H - 40)
-    const lv = this.save.level + MAP_ORDER.indexOf(this.save.mapId) * 2
-    const hp = (boss ? 220 : 36) + lv * (boss ? 38 : 10)
-    const name = boss ? map.boss : pick(map.enemies)
-    this.enemies.push({
-      id: this.nextId++,
-      name,
-      x,
-      y,
-      hp,
-      maxHp: hp,
-      atk: (boss ? 16 : 7) + lv * (boss ? 1.6 : 0.9),
-      def: (boss ? 6 : 2) + lv * 0.4,
-      spd: boss ? 70 : rand(62, 92),
-      radius: boss ? 28 : 16,
-      boss,
-      color: boss ? '#c4452d' : map.id === 'frost' ? '#8eb8cc' : map.id === 'desert' ? '#c4924a' : map.id === 'altar' ? '#8a4a78' : '#4f8a5a',
-      accent: boss ? '#ffd27a' : '#f0e2c4',
-      attackCd: 0.8,
-      skillCd: 3.2,
-      hitFlash: 0,
-      slow: 0,
-      alive: true,
-      facing: Math.PI,
-      faceRight: false,
-      sprite: spriteForName(name, boss),
-    })
   }
 
   private updateCombo(dt: number): void {
@@ -1414,9 +1934,30 @@ export class GameEngine {
     this.save.mp = clamp(this.save.mp + dt * 8, 0, this.stats.maxMp)
   }
 
+  private updatePortals(): void {
+    if (this.portalLock > 0) return
+    for (const p of this.portals) {
+      if (dist(p.x, p.y, this.px, this.py) < 42) {
+        if (!this.save.unlockedMaps.includes(p.dest)) {
+          this.note(`${MAPS[p.dest].name}尚未開啟`)
+          this.px -= 36
+          return
+        }
+        const destLayout = layoutOf(p.dest)
+        const back = destLayout.portals.find((x) => x.dest === this.save.mapId)
+        this.switchMap(p.dest, back ? { x: back.x + (back.x < 400 ? 70 : -70), y: back.y } : undefined)
+        return
+      }
+    }
+  }
+
   private unlockMaps(): void {
+    const step = this.save.mainQuest ?? 1
     for (const id of MAP_ORDER) {
-      if (this.save.level >= MAPS[id].unlockLevel && !this.save.unlockedMaps.includes(id)) {
+      const byLevel = this.save.level >= MAPS[id].unlockLevel
+      const byQuest =
+        (id === 'desert' && step >= 7) || (id === 'frost' && step >= 9) || (id === 'altar' && step >= 10)
+      if ((byLevel || byQuest || id === 'bamboo') && !this.save.unlockedMaps.includes(id)) {
         this.save.unlockedMaps.push(id)
         this.note(`新地圖開啟：${MAPS[id].name}`)
       }
@@ -1536,15 +2077,166 @@ export class GameEngine {
     this.brushPops.push({ x, y, text, life: 0.7, max: 0.7, color })
   }
 
+  private loadMapActors(): void {
+    const layout = layoutOf(this.save.mapId)
+    this.npcs = layout.npcs.map((n) => ({ ...n, faceRight: n.x < layout.spawnX }))
+    this.portals = layout.portals.map((p) => ({
+      id: p.id,
+      x: p.x,
+      y: p.y,
+      dest: p.dest,
+      recLevel: p.recLevel,
+      label: portalLabel(p.dest, p.recLevel),
+    }))
+    this.buildProps()
+    this.spawnCamps()
+    this.spawnJianghu()
+    this.updateCamera(1)
+  }
+
+  private spawnCamps(): void {
+    const layout = layoutOf(this.save.mapId)
+    const mapIndex = MAP_ORDER.indexOf(this.save.mapId)
+    for (const camp of layout.camps) {
+      for (let i = 0; i < camp.count; i++) {
+        const ang = (i / camp.count) * Math.PI * 2 + hash(i + camp.x)
+        const rad = 36 + hash(i * 3.1 + camp.y) * (camp.radius * 0.55)
+        this.enemies.push(
+          this.makeEnemy({
+            name: camp.mobName,
+            sprite: camp.sprite,
+            campId: camp.id,
+            x: camp.x + Math.cos(ang) * rad,
+            y: camp.y + Math.sin(ang) * rad,
+            boss: false,
+            elite: !!camp.elite,
+            level: Math.max(1, this.save.level + mapIndex * 2),
+          }),
+        )
+      }
+    }
+    this.enemies.push(
+      this.makeEnemy({
+        name: layout.boss.name,
+        sprite: 'boss',
+        campId: 'boss',
+        x: layout.boss.x,
+        y: layout.boss.y,
+        boss: true,
+        elite: true,
+        level: Math.max(3, this.save.level + mapIndex * 2 + 2),
+      }),
+    )
+  }
+
+  private makeEnemy(opts: {
+    name: string
+    sprite: Enemy['sprite']
+    campId: string
+    x: number
+    y: number
+    boss: boolean
+    elite: boolean
+    level: number
+  }): Enemy {
+    const hp = (opts.boss ? 260 : 42) + opts.level * (opts.boss ? 42 : 11)
+    const map = MAPS[this.save.mapId]
+    return {
+      id: this.nextId++,
+      name: opts.name,
+      x: opts.x,
+      y: opts.y,
+      homeX: opts.x,
+      homeY: opts.y,
+      campId: opts.campId,
+      hp,
+      maxHp: hp,
+      atk: (opts.boss ? 16 : 7) + opts.level * (opts.boss ? 1.6 : 0.85),
+      def: (opts.boss ? 6 : 2) + opts.level * 0.4,
+      spd: opts.boss ? 68 : rand(48, 70),
+      radius: opts.boss ? 28 : 16,
+      boss: opts.boss,
+      elite: opts.elite,
+      level: opts.level,
+      color: opts.boss ? '#c4452d' : map.id === 'frost' ? '#8eb8cc' : map.id === 'desert' ? '#c4924a' : map.id === 'altar' ? '#8a4a78' : '#4f8a5a',
+      accent: opts.boss ? '#ffd27a' : '#f0e2c4',
+      attackCd: 0.8,
+      skillCd: 3.2,
+      hitFlash: 0,
+      slow: 0,
+      alive: true,
+      facing: Math.PI,
+      faceRight: false,
+      sprite: opts.sprite,
+      aggro: false,
+      ai: 'idle',
+      patrolX: opts.x,
+      patrolY: opts.y,
+      idleTimer: rand(0.4, 2.2),
+      respawn: 0,
+      tagged: false,
+    }
+  }
+
+  private reviveEnemy(e: Enemy): void {
+    e.alive = true
+    e.hp = e.maxHp
+    e.x = e.homeX
+    e.y = e.homeY
+    e.aggro = false
+    e.tagged = false
+    e.ai = 'idle'
+    e.respawn = 0
+    if (e.boss) {
+      this.bossTimer = 0
+      this.note(`${e.name} 再度現身！`)
+      this.audio.boss()
+    }
+  }
+
+  private spawnJianghu(): void {
+    const layout = layoutOf(this.save.mapId)
+    this.jianghu = JIANGHU_NAMES.slice(0, 5).map((p, i) => {
+      const camp = layout.camps[i % layout.camps.length]!
+      return {
+        id: this.nextId++,
+        name: p.name,
+        title: p.title,
+        sect: p.sect,
+        x: camp.x + rand(-50, 50),
+        y: camp.y + rand(-40, 40),
+        destX: camp.x,
+        destY: camp.y,
+        faceRight: true,
+        mounted: true,
+        mountTier: p.mountTier,
+        attackAnim: 0,
+        targetId: 0,
+        wait: rand(0.4, 2),
+        level: 4 + i * 2 + MAP_ORDER.indexOf(this.save.mapId) * 2,
+      }
+    })
+  }
+
   private buildProps(): void {
     const map = this.save.mapId
+    const layout = layoutOf(map)
     const props: WorldProp[] = []
-    const count = 18
-    for (let i = 0; i < count; i++) {
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2
+      props.push({
+        kind: i % 2 === 0 ? 'lantern' : 'pillar',
+        x: layout.zones[0]!.x + Math.cos(a) * 150,
+        y: layout.zones[0]!.y + Math.sin(a) * 110,
+        scale: 0.78,
+      })
+    }
+    for (let i = 0; i < 22; i++) {
       const hx = hash(i * 17.3 + map.length * 9)
       const hy = hash(i * 11.1 + 4.7 + map.charCodeAt(0))
-      const x = 120 + hx * (WORLD_W - 240)
-      const y = 140 + hy * (WORLD_H - 260)
+      const x = 140 + hx * (WORLD_W - 280)
+      const y = 160 + hy * (WORLD_H - 280)
+      if (this.inSafeZone(x, y)) continue
       let kind: WorldProp['kind'] = 'pillar'
       if (map === 'bamboo') kind = i % 3 === 0 ? 'lantern' : i % 2 === 0 ? 'tree' : 'pillar'
       else if (map === 'desert') kind = i % 3 === 0 ? 'tree' : 'pillar'
@@ -1588,7 +2280,90 @@ export class GameEngine {
     this.ambient = this.ambient.filter((m) => m.life > 0)
   }
 
+  private lockTarget(e: Enemy): void {
+    this.targetId = e.id
+    this.note(`鎖定 ${e.name}`)
+  }
+
+  private enemyAt(x: number, y: number): Enemy | null {
+    let best: Enemy | null = null
+    let bestD = 46
+    for (const e of this.enemies) {
+      if (!e.alive) continue
+      const d = dist(e.x, e.y - 28, x, y)
+      if (d < bestD) {
+        bestD = d
+        best = e
+      }
+    }
+    return best
+  }
+
+  private pickCursor(x: number, y: number): CursorKind {
+    if (this.loot.some((d) => d.settled && dist(d.x, d.y, x, y) < 34)) return 'loot'
+    if (this.npcs.some((n) => dist(n.x, n.y, x, y) < 42)) return 'talk'
+    if (this.portals.some((p) => dist(p.x, p.y, x, y) < 56)) return 'portal'
+    if (this.enemyAt(x, y)) return 'attack'
+    return 'default'
+  }
+
+  private openDialogue(npc: NpcActor): void {
+    this.dialogueNpc = npc
+    this.pointerTarget = null
+    this.audio.ui()
+  }
+
+  private inSafeZone(x: number, y: number): boolean {
+    const safe = layoutOf(this.save.mapId).zones.find((z) => z.kind === 'safe')
+    if (!safe) return false
+    return dist(x, y, safe.x, safe.y) < safe.radius
+  }
+
+  currentZoneName(): string {
+    const layout = layoutOf(this.save.mapId)
+    let best = layout.safeName
+    let bestD = 99999
+    for (const z of layout.zones) {
+      const d = dist(this.px, this.py, z.x, z.y)
+      if (d < z.radius + 40 && d < bestD) {
+        bestD = d
+        best = z.name
+      }
+    }
+    return best
+  }
+
+  npcMarks(): { id: string; mark: '' | '!' | '?' }[] {
+    return this.npcs.map((n) => ({ id: n.id, mark: npcMark(this.save, n) }))
+  }
+
+  private minimapDots() {
+    const dots: HudSnapshot['minimap'] = []
+    const layout = layoutOf(this.save.mapId)
+    for (const z of layout.zones) {
+      dots.push({ x: z.x, y: z.y, kind: z.kind === 'safe' ? 'safe' : z.kind === 'boss' ? 'boss' : 'camp', label: z.name })
+    }
+    for (const n of this.npcs) dots.push({ x: n.x, y: n.y, kind: 'npc', label: n.name })
+    for (const p of this.portals) dots.push({ x: p.x, y: p.y, kind: 'portal', label: p.label })
+    for (const e of this.enemies) {
+      if (!e.alive) continue
+      dots.push({ x: e.x, y: e.y, kind: e.boss ? 'boss' : 'mob' })
+    }
+    for (const j of this.jianghu) dots.push({ x: j.x, y: j.y, kind: 'player', label: j.name })
+    return dots
+  }
+
   draw(): void {
     drawWorld(this)
   }
+}
+
+function cursorCss(kind: CursorKind): string {
+  if (kind === 'attack') return 'crosshair'
+  if (kind === 'talk' || kind === 'loot' || kind === 'portal') return 'pointer'
+  return 'default'
+}
+
+export function activeQuestTitle(save: PersistState): string {
+  return activeQuestHud(save)?.title ?? ''
 }

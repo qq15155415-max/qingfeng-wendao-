@@ -10,12 +10,18 @@ import type {
 } from './types'
 
 export const SAVE_KEY = 'qingfeng-wendao-save-v1'
-export const WORLD_W = 2560
-export const WORLD_H = 1440
-export const MOB_PACK_MIN = 14
-export const MOB_PACK_MAX = 22
+export const WORLD_W = 2400
+export const WORLD_H = 1500
 export const COMBO_WINDOW = 4.2
 export const BAG_CAP = 48
+export const BAG_COLS = 8
+export const MOB_RESPAWN_MIN = 6
+export const MOB_RESPAWN_MAX = 10
+export const BOSS_RESPAWN = 45
+export const AGGRO_RADIUS = 132
+export const LEASH_RADIUS = 280
+export const MELEE_RANGE = 62
+export const SKILL_RANGE = 168
 
 export const SECTS: Record<SectId, SectDef> = {
   qinglian: {
@@ -234,7 +240,7 @@ export const MAPS: Record<MapId, MapDef> = {
     ground: ['#1d3b2c', '#14281e'],
     fog: 'rgba(140, 200, 160, 0.08)',
     enemies: ['竹葉盜', '青竹蛇', '迷途刀客'],
-    boss: '竹影刀魁',
+    boss: '竹林鎮守',
     art: 'maps/map_bamboo.webp',
   },
   desert: {
@@ -245,7 +251,7 @@ export const MAPS: Record<MapId, MapDef> = {
     sky: ['#4a3018', '#1c120c'],
     ground: ['#8a6232', '#5c3d1c'],
     fog: 'rgba(255, 210, 140, 0.08)',
-    enemies: ['沙蠍', '荒原馬賊', '黃沙傀'],
+    enemies: ['沙蠍', '荒原馬賊', '荒漠石衛'],
     boss: '赤沙蠍王',
     art: 'maps/map_desert.webp',
   },
@@ -258,7 +264,7 @@ export const MAPS: Record<MapId, MapDef> = {
     ground: ['#6f93a8', '#3d5d72'],
     fog: 'rgba(190, 230, 255, 0.1)',
     enemies: ['冰魄蝠', '霜甲衛', '寒潭蛟奴'],
-    boss: '寒潭玄蛟',
+    boss: '寒潭妖將',
     art: 'maps/map_cliff.webp',
   },
   altar: {
@@ -270,7 +276,7 @@ export const MAPS: Record<MapId, MapDef> = {
     ground: ['#3a2438', '#22141f'],
     fog: 'rgba(180, 90, 160, 0.1)',
     enemies: ['祭壇傀儡', '玄冥祭司', '血符衛'],
-    boss: '玄冥祭主',
+    boss: '鎮殿魔王',
     art: 'maps/map_altar.webp',
   },
 }

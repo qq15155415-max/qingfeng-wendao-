@@ -1,9 +1,10 @@
 import { img, type AssetPath } from './assets'
 import { MAPS, MOUNTS, REALM_NAMES, SECTS, WORLD_H, WORLD_W } from './data'
 import { clamp } from './formulas'
-import { titleBadge } from './quests'
+import { npcMark, titleBadge } from './quests'
+import { layoutOf } from './world'
 import type { GameEngine } from './engine'
-import type { Enemy, LootDrop, SkillFx, WorldProp } from './types'
+import type { Enemy, JianghuActor, LootDrop, NpcActor, SkillFx, WorldProp } from './types'
 
 const HERO_ART: Record<string, AssetPath> = {
   qinglian: 'heroes/hero_qinglian.webp',
@@ -160,6 +161,7 @@ function hpBar(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, r
 export function drawWorld(g: GameEngine): void {
   const ctx = g.ctx
   const map = MAPS[g.save.mapId]
+  const layout = layoutOf(g.save.mapId)
   ctx.save()
   const shakeX = g.shake ? (Math.random() * 2 - 1) * g.shake : 0
   const shakeY = g.shake ? (Math.random() * 2 - 1) * g.shake : 0
@@ -174,7 +176,10 @@ export function drawWorld(g: GameEngine): void {
   ctx.fillStyle = veil
   ctx.fillRect(0, 0, WORLD_W, WORLD_H)
 
+  drawRoads(ctx, layout.roads)
+  drawZones(ctx, g)
   drawAmbient(g)
+  drawPerimeterMist(ctx, g)
 
   for (const t of g.telegraphs) {
     const p = 1 - t.life / t.max
@@ -193,7 +198,13 @@ export function drawWorld(g: GameEngine): void {
     ctx.stroke()
   }
 
+  if (g.destRing) drawDestRing(ctx, g.destRing.x, g.destRing.y, g.time, g.destRing.life)
+
+  const locked = g.enemies.find((e) => e.alive && e.id === g.targetId)
+  if (locked) drawTargetRing(ctx, locked.x, locked.y, g.time)
+
   for (const d of g.loot) drawLoot(ctx, d, g.time)
+  for (const p of g.portals) drawPortal(ctx, p.x, p.y, p.label, g.time)
 
   type DrawItem = { y: number; draw: () => void }
   const list: DrawItem[] = []
@@ -203,6 +214,12 @@ export function drawWorld(g: GameEngine): void {
   for (const e of g.enemies) {
     if (!e.alive) continue
     list.push({ y: e.y, draw: () => drawEnemy(ctx, e, g.time) })
+  }
+  for (const npc of g.npcs) {
+    list.push({ y: npc.y, draw: () => drawNpc(ctx, npc, g) })
+  }
+  for (const actor of g.jianghu) {
+    list.push({ y: actor.y, draw: () => drawJianghu(ctx, actor, g.time) })
   }
   for (const a of g.afterimages) {
     list.push({
@@ -294,6 +311,19 @@ export function drawWorld(g: GameEngine): void {
     ctx.restore()
   }
 
+  if (g.autoPathing) {
+    ctx.save()
+    ctx.font = '700 14px "Noto Sans TC", sans-serif'
+    ctx.textAlign = 'center'
+    ctx.fillStyle = '#ffe7a8'
+    ctx.strokeStyle = 'rgba(0,0,0,0.7)'
+    ctx.lineWidth = 4
+    const label = '自動尋路中...'
+    ctx.strokeText(label, g.px, g.py - 148)
+    ctx.fillText(label, g.px, g.py - 148)
+    ctx.restore()
+  }
+
   ctx.restore()
 
   const fog = ctx.createRadialGradient(
@@ -323,6 +353,121 @@ export function drawWorld(g: GameEngine): void {
     ctx.textAlign = 'center'
     ctx.fillText('力竭倒地', g.viewW / 2, g.viewH / 2)
   }
+}
+
+function drawRoads(ctx: CanvasRenderingContext2D, roads: { x: number; y: number }[][]): void {
+  ctx.save()
+  ctx.lineCap = 'round'
+  ctx.lineJoin = 'round'
+  for (const road of roads) {
+    ctx.beginPath()
+    ctx.moveTo(road[0]!.x, road[0]!.y)
+    for (let i = 1; i < road.length; i++) ctx.lineTo(road[i]!.x, road[i]!.y)
+    ctx.strokeStyle = 'rgba(92, 74, 48, 0.38)'
+    ctx.lineWidth = 28
+    ctx.stroke()
+    ctx.strokeStyle = 'rgba(168, 146, 104, 0.28)'
+    ctx.lineWidth = 16
+    ctx.stroke()
+  }
+  ctx.restore()
+}
+
+function drawZones(ctx: CanvasRenderingContext2D, g: GameEngine): void {
+  const layout = layoutOf(g.save.mapId)
+  for (const z of layout.zones) {
+    ctx.save()
+    ctx.beginPath()
+    ctx.ellipse(z.x, z.y, z.radius, z.radius * 0.62, 0, 0, Math.PI * 2)
+    if (z.kind === 'safe') {
+      ctx.fillStyle = 'rgba(120, 190, 140, 0.08)'
+      ctx.strokeStyle = 'rgba(180, 230, 180, 0.28)'
+    } else if (z.kind === 'boss') {
+      ctx.fillStyle = 'rgba(180, 60, 40, 0.08)'
+      ctx.strokeStyle = 'rgba(255, 160, 80, 0.32)'
+    } else {
+      ctx.fillStyle = 'rgba(180, 80, 50, 0.05)'
+      ctx.strokeStyle = 'rgba(220, 160, 90, 0.22)'
+    }
+    ctx.lineWidth = 2
+    ctx.fill()
+    ctx.stroke()
+    ctx.font = '700 13px "Noto Serif TC", serif'
+    ctx.fillStyle = 'rgba(255, 232, 180, 0.72)'
+    ctx.textAlign = 'center'
+    ctx.fillText(z.name, z.x, z.y - z.radius * 0.62 - 8)
+    ctx.restore()
+  }
+}
+
+function drawPerimeterMist(ctx: CanvasRenderingContext2D, g: GameEngine): void {
+  const mist = ctx.createRadialGradient(WORLD_W / 2, WORLD_H / 2, WORLD_H * 0.28, WORLD_W / 2, WORLD_H / 2, WORLD_W * 0.62)
+  mist.addColorStop(0, 'rgba(255,255,255,0)')
+  mist.addColorStop(1, MAPS[g.save.mapId].fog.replace('0.08', '0.22').replace('0.1', '0.24'))
+  ctx.fillStyle = mist
+  ctx.fillRect(0, 0, WORLD_W, WORLD_H)
+}
+
+function drawDestRing(ctx: CanvasRenderingContext2D, x: number, y: number, time: number, life: number): void {
+  ctx.save()
+  ctx.globalCompositeOperation = 'lighter'
+  ctx.strokeStyle = '#f0d9a0'
+  ctx.globalAlpha = clamp(life * 1.4, 0.2, 0.95)
+  ctx.lineWidth = 2.4
+  const r = 16 + Math.sin(time * 8) * 3
+  ctx.beginPath()
+  ctx.ellipse(x, y, r, r * 0.42, 0, 0, Math.PI * 2)
+  ctx.stroke()
+  ctx.strokeStyle = '#7dcea0'
+  ctx.beginPath()
+  ctx.ellipse(x, y, r * 0.55, r * 0.24, 0, 0, Math.PI * 2)
+  ctx.stroke()
+  ctx.restore()
+}
+
+function drawTargetRing(ctx: CanvasRenderingContext2D, x: number, y: number, time: number): void {
+  ctx.save()
+  ctx.translate(x, y + 4)
+  ctx.rotate(time * 2.4)
+  ctx.strokeStyle = '#ff5a4a'
+  ctx.lineWidth = 2.6
+  ctx.globalAlpha = 0.9
+  ctx.beginPath()
+  ctx.ellipse(0, 0, 26, 11, 0, 0, Math.PI * 1.4)
+  ctx.stroke()
+  ctx.beginPath()
+  ctx.ellipse(0, 0, 26, 11, 0, Math.PI, Math.PI * 2.4)
+  ctx.stroke()
+  ctx.restore()
+}
+
+function drawPortal(ctx: CanvasRenderingContext2D, x: number, y: number, label: string, time: number): void {
+  ctx.save()
+  ctx.globalCompositeOperation = 'lighter'
+  const pulse = 0.55 + Math.sin(time * 3.2) * 0.18
+  const grd = ctx.createRadialGradient(x, y, 8, x, y, 54)
+  grd.addColorStop(0, `rgba(160, 240, 255, ${0.55 * pulse})`)
+  grd.addColorStop(0.55, `rgba(120, 180, 255, ${0.22 * pulse})`)
+  grd.addColorStop(1, 'rgba(80, 120, 255, 0)')
+  ctx.fillStyle = grd
+  ctx.beginPath()
+  ctx.ellipse(x, y, 50, 22, 0, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.restore()
+  ctx.save()
+  ctx.strokeStyle = '#9be7ff'
+  ctx.lineWidth = 2
+  ctx.beginPath()
+  ctx.ellipse(x, y, 34, 14, time * 0.8, 0, Math.PI * 2)
+  ctx.stroke()
+  ctx.font = '700 12px "Noto Sans TC", sans-serif'
+  ctx.textAlign = 'center'
+  ctx.fillStyle = '#d8f6ff'
+  ctx.strokeStyle = 'rgba(0,0,0,0.65)'
+  ctx.lineWidth = 3
+  ctx.strokeText(label, x, y - 36)
+  ctx.fillText(label, x, y - 36)
+  ctx.restore()
 }
 
 function drawAmbient(g: GameEngine): void {
@@ -382,34 +527,28 @@ function drawLoot(ctx: CanvasRenderingContext2D, d: LootDrop, time: number): voi
   }
   const c = colors[d.rarity] ?? '#fff'
   const tall = d.rarity === 'orange' || d.rarity === 'red' ? 150 : d.rarity === 'purple' ? 128 : 108
+  const yy = d.y - d.z
   ctx.save()
   ctx.globalCompositeOperation = 'lighter'
-  const beam = ctx.createLinearGradient(d.x, d.y - tall, d.x, d.y)
+  const beam = ctx.createLinearGradient(d.x, yy - tall, d.x, yy)
   beam.addColorStop(0, 'rgba(255,255,255,0)')
   beam.addColorStop(0.35, c)
   beam.addColorStop(1, 'rgba(255,255,255,0.15)')
   ctx.globalAlpha = 0.55 + Math.sin(time * 5 + d.x) * 0.12
   ctx.fillStyle = beam
-  ctx.fillRect(d.x - 7, d.y - tall, 14, tall)
+  ctx.fillRect(d.x - 7, yy - tall, 14, tall)
   ctx.restore()
   ctx.fillStyle = c
   ctx.beginPath()
   ctx.ellipse(d.x, d.y, 10, 5, 0, 0, Math.PI * 2)
   ctx.fill()
   ctx.fillStyle = '#fff8e8'
-  ctx.font = '600 11px "Noto Sans TC", sans-serif'
+  ctx.font = '700 12px "Noto Sans TC", sans-serif'
   ctx.textAlign = 'center'
-  const label =
-    d.kind === 'item' && d.item
-      ? d.item.name
-      : d.kind === 'stone'
-        ? '強化石'
-        : d.kind === 'pill'
-          ? '進階丹'
-          : d.kind === 'potion'
-            ? '金創藥'
-            : '戰利品'
-  ctx.fillText(label, d.x, d.y - 16)
+  ctx.strokeStyle = 'rgba(0,0,0,0.7)'
+  ctx.lineWidth = 3
+  ctx.strokeText(d.label, d.x, yy - 16)
+  ctx.fillText(d.label, d.x, yy - 16)
 }
 
 function drawSkillFx(ctx: CanvasRenderingContext2D, fx: SkillFx): void {
@@ -433,14 +572,48 @@ function drawSkillFx(ctx: CanvasRenderingContext2D, fx: SkillFx): void {
 
 function drawEnemy(ctx: CanvasRenderingContext2D, e: Enemy, time: number): void {
   const image = img(enemyArt(e))
-  const h = e.boss ? 156 : 86
+  const h = e.boss ? 168 : 86
   const bob = Math.sin(time * (e.boss ? 5 : 8) + e.id) * (e.boss ? 3 : 2.2)
   shadow(ctx, e.x, e.y, e.boss ? 34 : 18, e.boss ? 12 : 7)
   if (e.boss) auraRing(ctx, e.x, e.y, 42, '#ffb347', time)
   const flip = shouldFlip(enemyFacesLeft(e), e.faceRight)
   drawSprite(ctx, image, e.x, e.y + bob, h, flip, 0, e.hitFlash > 0)
   hpBar(ctx, e.x, e.y - h - 8, e.boss ? 72 : 40, e.hp / e.maxHp, e.boss)
-  nameplate(ctx, e.x, e.y - h - 14, e.name, e.boss ? '#ffd27a' : '#f0e2c4')
+  nameplate(ctx, e.x, e.y - h - 14, `${e.name} Lv.${e.level}`, e.boss ? '#ffd27a' : '#f0e2c4')
+}
+
+function drawNpc(ctx: CanvasRenderingContext2D, npc: NpcActor, g: GameEngine): void {
+  const image = img(HERO_ART[npc.sect]!)
+  shadow(ctx, npc.x, npc.y, 16, 7)
+  auraRing(ctx, npc.x, npc.y, 22, '#f0d9a0', g.time)
+  drawSprite(ctx, image, npc.x, npc.y, 108, shouldFlip(false, npc.faceRight))
+  nameplate(ctx, npc.x, npc.y - 122, npc.name, '#ffe7a8', npc.title)
+  const mark = npcMark(g.save, npc)
+  if (mark) {
+    ctx.save()
+    ctx.font = '900 28px "Noto Serif TC", serif'
+    ctx.textAlign = 'center'
+    ctx.fillStyle = '#ffd24a'
+    ctx.shadowColor = '#ffb347'
+    ctx.shadowBlur = 12
+    ctx.fillText(`「${mark}」`, npc.x, npc.y - 148 + Math.sin(g.time * 4) * 3)
+    ctx.restore()
+  }
+}
+
+function drawJianghu(ctx: CanvasRenderingContext2D, p: JianghuActor, time: number): void {
+  const mounted = p.mounted
+  const bob = Math.sin(time * 10 + p.id) * 3
+  shadow(ctx, p.x, p.y, mounted ? 26 : 16, mounted ? 10 : 7)
+  if (mounted) {
+    const mart = img(mountArt(p.mountTier))
+    drawSprite(ctx, mart, p.x, p.y + 10 + bob * 0.4, 128, shouldFlip(mountFacesLeft(p.mountTier), p.faceRight))
+    const hero = img(HERO_ART[p.sect]!)
+    drawSprite(ctx, hero, p.x + (p.faceRight ? 4 : -4), p.y - 70 + bob, 60, shouldFlip(false, p.faceRight))
+  } else {
+    drawSprite(ctx, img(HERO_ART[p.sect]!), p.x, p.y + bob, 104, shouldFlip(false, p.faceRight))
+  }
+  nameplate(ctx, p.x, p.y - (mounted ? 148 : 118), p.name, '#9ad0ff', p.title)
 }
 
 function drawHero(
@@ -454,7 +627,7 @@ function drawHero(
   ghostColor?: string,
 ): void {
   const sect = SECTS[g.save.sect]
-  const mounted = g.save.mounted && !ghost
+  const mounted = g.save.mounted && g.save.mountUnlocked && !ghost
   const yy = y - z
   const stride = g.moving ? Math.sin(g.time * (mounted ? 10 : 12)) : Math.sin(g.time * 2.2) * 0.35
   const bob = stride * (mounted ? 4.5 : 3.2)
@@ -474,16 +647,7 @@ function drawHero(
     const hero = img(HERO_ART[g.save.sect]!)
     const hh = 64
     const saddle = g.save.mountTier >= 4 ? 62 : g.save.mountTier >= 3 ? 68 : 78
-    drawSprite(
-      ctx,
-      hero,
-      hx + dir * 4,
-      yy - saddle + bob,
-      hh,
-      shouldFlip(false, faceRight),
-      rot,
-      g.hitFlash > 0,
-    )
+    drawSprite(ctx, hero, hx + dir * 4, yy - saddle + bob, hh, shouldFlip(false, faceRight), rot, g.hitFlash > 0)
   } else {
     const hero = img(HERO_ART[g.save.sect]!)
     drawSprite(ctx, hero, hx, yy + bob, 112, shouldFlip(false, faceRight), rot, g.hitFlash > 0 && !ghost, ghost ? 0.85 : 1)
@@ -506,7 +670,11 @@ function drawHero(
     ctx.fillStyle = '#d8c49a'
     ctx.font = '600 10px "Noto Sans TC", sans-serif'
     ctx.textAlign = 'center'
-    ctx.fillText(`${REALM_NAMES[g.save.realm]} · ${MOUNTS[g.save.mountTier]!.name}`, x, top + 14)
+    ctx.fillText(
+      `${REALM_NAMES[g.save.realm]} · ${g.save.mountUnlocked ? MOUNTS[g.save.mountTier]!.name : '步行'}`,
+      x,
+      top + 14,
+    )
     if (g.meditating) {
       ctx.save()
       ctx.globalCompositeOperation = 'lighter'

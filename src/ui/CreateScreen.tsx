@@ -22,9 +22,9 @@ export function CreateScreen({ hasSave, onContinue, onStart }: Props) {
       <div className="title-veil" />
       <div className="create-card ornate">
         <div className="create-scroll">
-          <p className="eyebrow">原創武俠 · 掛機江湖</p>
+          <p className="eyebrow">原創武俠 · 2.5D 江湖</p>
           <h1 className="gold-title">青鋒問道</h1>
-          <p className="lead">一劍入江湖，問道青鋒上。選擇門派，踏入屬於你的武林。</p>
+          <p className="lead">點地而行，拜師問道。選擇門派，踏入青雲村與四方山河。</p>
           {hasSave && (
             <button className="btn gold wide" onClick={onContinue}>
               繼續江湖
