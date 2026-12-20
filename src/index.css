@@ -3538,3 +3538,365 @@ img { display: block; max-width: 100%; }
   .aojian-rank-row span:nth-child(4) { display: none; }
   .live-hero-preview { min-height: 200px; }
 }
+
+/* ===== 1:1 傲劍 創建角色 / 靈寵 / 煉製 / 活動 ===== */
+.create-aojian { padding: 0; overflow: hidden; }
+.create-stage {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template-columns: 1fr minmax(280px, 28%);
+  align-items: stretch;
+}
+.create-showcase {
+  position: relative;
+  display: grid;
+  place-items: end center;
+  overflow: hidden;
+  padding: 24px 12px 18px;
+}
+.create-hero-art {
+  height: min(86vh, 720px);
+  width: auto;
+  max-width: 92%;
+  object-fit: contain;
+  animation: create-breathe 5.6s ease-in-out infinite;
+  filter: none;
+}
+.create-mist, .create-wind {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.create-wind {
+  background: linear-gradient(90deg, transparent, rgba(220, 228, 220, 0.05), transparent);
+  animation: create-wind 7s linear infinite;
+}
+@keyframes create-breathe {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+@keyframes create-wind {
+  from { transform: translateX(-8%); }
+  to { transform: translateX(8%); }
+}
+.create-panel {
+  margin: 18px 16px 18px 0;
+  background: #10191d;
+  border: 1px solid #8b6d35;
+  box-shadow: inset 0 0 0 1px #c59b4e;
+  color: #e6e0d2;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: auto;
+  padding: 0 12px 14px;
+}
+.create-panel-title {
+  margin: 0 -12px 8px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(180deg, #2a3a36, #1a2624);
+  border-bottom: 1px solid #8b6d35;
+  color: #f0d9a0;
+  font-family: "Noto Serif TC", serif;
+  letter-spacing: 0.28em;
+  font-size: 18px;
+}
+.create-continue, .create-cta, .create-dice, .pet-btn, .forge-go, .events-go, .events-claim, .forge-bag-btns button {
+  border: 1px solid #8b6d35;
+  background: #2a3a3a;
+  color: #f0d9a0;
+  border-radius: 0;
+}
+.create-continue { margin: 4px 0 8px; height: 28px; }
+.create-label {
+  margin: 8px 0 6px;
+  text-align: center;
+  color: #d8b46a;
+  font-size: 13px;
+}
+.create-sects {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+.create-sect {
+  background: transparent;
+  border: 0;
+  color: #c8c0b0;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 0;
+  font-size: 11px;
+}
+.create-emblem { width: 52px; height: 52px; }
+.create-sect.on .create-emblem { filter: none; }
+.create-lore { margin-top: 8px; min-height: 62px; }
+.create-lore p { margin: 0; color: #e6e0d2; font-size: 12px; line-height: 1.45; text-align: center; }
+.create-divider { height: 1px; background: #3a4a46; margin: 8px 0; }
+.create-skills { margin: 0 0 6px; color: #e6e0d2; font-size: 12px; text-align: center; }
+.create-skills b { color: #d8b46a; }
+.create-portraits {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+}
+.create-face {
+  aspect-ratio: 1;
+  padding: 0;
+  border: 1px solid #8b6d35;
+  background: #0c1416;
+  overflow: hidden;
+}
+.create-face img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 12%; }
+.create-face.sect-crop img {
+  object-fit: cover;
+  object-position: 50% 0%;
+  transform: scale(2.6);
+  transform-origin: 50% 4%;
+}
+.create-face.on { border-color: #f0d9a0; box-shadow: inset 0 0 0 1px #c59b4e; }
+.create-name-row { display: grid; grid-template-columns: 1fr 36px; gap: 6px; }
+.create-name-row input {
+  background: #0c1416;
+  border: 1px solid #4a564e;
+  color: #f4ead4;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: 0;
+}
+.create-cta { margin: 12px auto 0; width: 148px; height: 34px; display: block; }
+
+.panel.aojian-forge-shell,
+.panel.aojian-pet-window,
+.panel.aojian-events-window {
+  width: min(1080px, 100%);
+  max-height: min(92vh, 820px);
+  padding: 0;
+  border-radius: 2px;
+  background: transparent;
+  border: 0;
+  overflow: auto;
+}
+.aojian-forge-dual {
+  display: grid;
+  grid-template-columns: 1.15fr 0.85fr;
+  gap: 10px;
+  align-items: start;
+}
+.aojian-forge-window, .aojian-bag-window, .aojian-pet, .aojian-events {
+  background: #10191d;
+  border: 1px solid #8b6d35;
+  box-shadow: inset 0 0 0 1px #c59b4e;
+  color: #e6e0d2;
+}
+.forge-tabs, .events-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 8px;
+}
+.forge-tabs button, .events-tabs button {
+  border: 1px solid #5d6a62;
+  background: #1a2628;
+  color: #c8c0b0;
+  padding: 4px 8px;
+  border-radius: 0;
+  font-size: 12px;
+}
+.forge-tabs button.on, .events-tabs button.on {
+  border-color: #c59b4e;
+  background: #243430;
+  color: #f0d9a0;
+}
+.forge-body { display: grid; grid-template-columns: 118px 1fr; gap: 10px; padding: 0 10px 8px; }
+.forge-slots { display: grid; justify-items: center; gap: 6px; }
+.forge-take, .forge-well {
+  width: 86px;
+  border: 1px solid #4a564e;
+  background: #0c1416;
+  color: #e6e0d2;
+  border-radius: 0;
+}
+.forge-well { height: 86px; display: grid; place-items: center; }
+.forge-well.small { height: 64px; font-size: 11px; }
+.forge-well em { font-style: normal; color: #d8b46a; font-size: 10px; }
+.forge-link { width: 1px; height: 28px; background: #4a564e; position: relative; }
+.forge-link::after {
+  content: "";
+  position: absolute;
+  left: -3px;
+  top: 11px;
+  width: 7px;
+  height: 7px;
+  background: #8b6d35;
+  transform: rotate(45deg);
+}
+.forge-help h3, .forge-help h4, .forge-star { color: #c8863a; margin: 0 0 4px; font-size: 13px; }
+.forge-help p { margin: 0 0 3px; font-size: 12px; line-height: 1.4; }
+.forge-mats {
+  display: grid;
+  grid-template-columns: 90px 90px 1fr;
+  gap: 8px;
+  margin: 0 10px;
+  padding: 8px;
+  background: #162328;
+  border: 1px solid #3a4a46;
+  font-size: 12px;
+}
+.forge-mats span { display: block; color: #b7a88a; }
+.forge-readout p { margin: 0; }
+.forge-readout label { display: flex; align-items: center; gap: 4px; margin-top: 4px; }
+.forge-go { display: block; margin: 10px auto; width: 148px; height: 32px; }
+.forge-tries { text-align: center; color: #d8b46a; font-size: 12px; margin: 0 0 8px; }
+.forge-holes { display: flex; gap: 4px; }
+.forge-hole { width: 14px; height: 14px; border-radius: 50%; border: 1px solid #8b6d35; background: #0c1416; padding: 0; }
+.forge-hole.on { outline: 1px solid #c59b4e; }
+.forge-preview { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+.forge-preview th, .forge-preview td { border: 1px solid #3a4a46; padding: 3px 6px; }
+.bag-cap { margin: 8px 10px 4px; color: #b7a88a; font-size: 12px; }
+.forge-eqbar, .forge-bag-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 4px;
+  padding: 0 10px;
+}
+.forge-eqbar { grid-template-columns: repeat(6, 1fr); margin-bottom: 6px; }
+.forge-bag-grid button, .forge-eqbar button, .forge-gems button {
+  aspect-ratio: 1;
+  border: 1px solid #4a564e;
+  background: #0c1416;
+  padding: 2px;
+  border-radius: 0;
+}
+.forge-bag-grid button.on, .forge-eqbar button.on, .forge-gems button.on { border-color: #c59b4e; }
+.forge-gems { display: grid; gap: 4px; padding: 8px 10px; }
+.forge-gems div { display: flex; flex-wrap: wrap; gap: 4px; }
+.forge-gems button { width: auto; aspect-ratio: auto; padding: 2px 6px; font-size: 11px; }
+.forge-bag-btns { padding: 0 10px 8px; }
+.forge-currency { padding: 0 10px 10px; }
+.forge-currency p { display: flex; justify-content: space-between; margin: 0 0 4px; font-size: 12px; }
+.forge-currency span { color: #d8b46a; }
+
+.pet-layout { display: grid; grid-template-columns: 220px 1fr; gap: 8px; padding: 8px; }
+.pet-list h3 { margin: 0 0 6px; text-align: center; color: #f0d9a0; font-size: 14px; }
+.pet-list-body { border: 1px solid #3a4a46; background: #0c1416; min-height: 150px; }
+.pet-row {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid #243033;
+  color: #e6e0d2;
+  padding: 6px 8px;
+  text-align: left;
+}
+.pet-row.on { background: #243430; box-shadow: inset 0 0 0 1px #c59b4e; }
+.pet-row.locked { color: #7d8680; }
+.pet-row em { font-style: normal; color: #b08cff; }
+.pet-expand { margin: 6px 8px; color: #c0584a; font-size: 12px; }
+.pet-effect { margin-top: 8px; font-size: 12px; }
+.pet-effect b { display: block; color: #d8b46a; margin-top: 6px; }
+.pet-effect p { margin: 4px 0; color: #7dcea0; line-height: 1.4; }
+.pet-stage {
+  position: relative;
+  min-height: 210px;
+  background: #0c1416;
+  border: 1px solid #3a4a46;
+  display: grid;
+  place-items: center;
+}
+.pet-podium { width: 180px; height: 180px; display: grid; place-items: end center; }
+.pet-art {
+  max-height: 168px;
+  width: auto;
+  animation: create-breathe 3.4s ease-in-out infinite;
+}
+.aojian-pet, .aojian-events, .aojian-forge-dual { max-height: min(92vh, 820px); overflow: auto; }
+.pet-gear-slot {
+  position: absolute;
+  width: 48px;
+  height: 48px;
+  border: 1px solid #4a564e;
+  background: #10191d;
+  color: #7d8680;
+  font-size: 11px;
+  display: grid;
+  place-items: center;
+}
+.pet-gear-slot:nth-of-type(1) { left: 10px; top: 16px; }
+.pet-gear-slot:nth-of-type(3) { right: 10px; top: 16px; }
+.pet-gear-slot.low:nth-of-type(4) { left: 10px; bottom: 16px; top: auto; }
+.pet-gear-slot.low:nth-of-type(5) { right: 10px; bottom: 16px; top: auto; }
+.pet-meta p { display: flex; flex-wrap: wrap; gap: 8px 12px; margin: 8px 0 0; font-size: 12px; }
+.pet-meta span { color: #b7a88a; }
+.pet-actions { display: flex; gap: 8px; margin: 8px 0; }
+.pet-btn { min-width: 64px; height: 28px; }
+.pet-exp, .pet-bar { display: grid; grid-template-columns: 72px 1fr; gap: 8px; align-items: center; margin-top: 6px; font-size: 12px; }
+.pet-exp i, .pet-bar i { position: relative; height: 14px; background: #0c1416; border: 1px solid #3a4a46; display: block; }
+.pet-exp u, .pet-bar u { display: block; height: 100%; background: #3f8a4a; text-decoration: none; }
+.pet-exp em, .pet-bar em { position: absolute; inset: 0; display: grid; place-items: center; font-style: normal; font-size: 10px; }
+.pet-hint { margin: 6px 0 0; background: #2f6a38; color: #e6e0d2; text-align: center; font-size: 12px; padding: 3px; }
+.pet-growth, .pet-lock-hint { color: #7dcea0; font-size: 12px; }
+
+.aojian-events { width: min(640px, 100%); margin: 0 auto; }
+.events-table-wrap, .events-welfare { max-height: 280px; overflow: auto; padding: 0 8px; }
+.events-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.events-table th { background: #1a2628; color: #b7a88a; font-weight: 600; padding: 6px 4px; }
+.events-table td { padding: 6px 4px; text-align: center; }
+.events-table tbody tr:nth-child(odd) { background: #10191d; }
+.events-table tbody tr:nth-child(even) { background: #142023; }
+.events-table tbody tr.on { box-shadow: inset 0 0 0 1px #c59b4e; }
+.events-table tbody tr.dim { opacity: 0.55; }
+.events-table .gold { color: #d8b46a; }
+.events-table .party, .events-table .todo { color: #c0584a; }
+.events-table .done { color: #7dcea0; }
+.npc-link { background: none; border: 0; color: #6fbf7a; text-decoration: underline; padding: 0; }
+.events-desc {
+  margin: 8px;
+  min-height: 72px;
+  background: #0c1416;
+  border: 1px solid #3a4a46;
+  padding: 8px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  align-items: center;
+}
+.events-desc p { margin: 0; color: #e6e0d2; font-size: 12px; line-height: 1.45; }
+.events-go, .events-claim { height: 28px; padding: 0 10px; }
+.events-filter { display: flex; gap: 6px; align-items: center; padding: 0 10px 10px; font-size: 12px; color: #e6e0d2; }
+
+.sys-icon { position: relative; }
+
+@media (max-width: 820px) {
+  .create-stage { grid-template-columns: 1fr; grid-template-rows: minmax(180px, 34vh) 1fr; }
+  .create-hero-art { height: min(32vh, 240px); }
+  .create-panel { margin: 0 8px 8px; }
+  .create-emblem { width: 42px; height: 42px; }
+  .aojian-forge-dual, .pet-layout { grid-template-columns: 1fr; }
+  .forge-body { grid-template-columns: 96px 1fr; }
+  .events-table { font-size: 11px; }
+  .events-desc { grid-template-columns: 1fr; }
+  .pet-stage { min-height: 140px; }
+  .pet-art { max-height: 118px; }
+  .pet-list-body { min-height: 0; }
+  .pet-effect p { display: none; }
+  .forge-bag-grid { grid-template-columns: repeat(6, 1fr); }
+  .forge-bag-grid button, .forge-eqbar button { min-height: 28px; aspect-ratio: auto; height: 28px; }
+  .forge-help p { font-size: 11px; }
+  .aojian-forge-window .forge-star { margin-bottom: 0; }
+  .aojian-forge-dual, .aojian-pet, .aojian-events { max-height: calc(100vh - 16px); overflow: auto; }
+  .panel-mask:has(.aojian-forge-shell),
+  .panel-mask:has(.aojian-pet-window),
+  .panel-mask:has(.aojian-events-window) { overflow: auto; align-items: start; }
+  .panel.aojian-forge-shell, .panel.aojian-pet-window, .panel.aojian-events-window { width: 100%; max-height: calc(100% - 8px); }
+  .aojian-sysbtn { width: 42px; }
+}
+

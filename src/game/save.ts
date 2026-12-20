@@ -4,6 +4,9 @@ import { emptyEquipment, makeStarterArmor, makeStarterWeapon } from './formulas'
 import { emptyGemBag, emptySockets, ensureGems } from './gems'
 import { defaultHotbar, defaultLearnedSkills, ensureSkillSave } from './skills'
 import { layoutOf } from './world'
+import { emptyPets, ensurePets } from './pets'
+import { ensureDaily } from './events'
+import { ensureForgeMats } from './forge'
 import type { CartQuality, DungeonId, MeridianId, PersistState, SectId } from './types'
 
 function emptyMeridians(): Record<MeridianId, number> {
@@ -14,7 +17,7 @@ function emptyClears(): Record<DungeonId, number> {
   return { combo: 0, maze: 0, beasts: 0 }
 }
 
-export function createNewSave(name: string, sect: SectId): PersistState {
+export function createNewSave(name: string, sect: SectId, portraitId = 0): PersistState {
   const def = SECTS[sect]
   const spawn = layoutOf('bamboo')
   return {
@@ -88,6 +91,18 @@ export function createNewSave(name: string, sect: SectId): PersistState {
     titleId: 'churu',
     unlockedTitles: ['churu'],
     bestRank: 99,
+    portraitId,
+    pets: emptyPets(),
+    activePetId: 'linghu',
+    luckyCrystals: 3,
+    refineStones: 2,
+    washStones: 2,
+    upgradeStones: 1,
+    dailyKey: undefined,
+    dailyCounters: {},
+    signInDay: 0,
+    onlineSecondsToday: 0,
+    onlineClaimed: [],
   }
 }
 
@@ -167,6 +182,11 @@ function migrate(data: PersistState): PersistState {
   if (!data.titleId) data.titleId = 'churu'
   if (!data.unlockedTitles?.length) data.unlockedTitles = ['churu']
   if (data.bestRank == null) data.bestRank = 99
+  if (data.portraitId == null) data.portraitId = 0
+  ensurePets(data)
+  if (data.activePetId === undefined) data.activePetId = 'linghu'
+  ensureForgeMats(data)
+  ensureDaily(data)
   return data
 }
 

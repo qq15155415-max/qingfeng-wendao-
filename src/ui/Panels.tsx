@@ -10,11 +10,6 @@ import {
   DUNGEON_ORDER,
   DUNGEONS,
   ESCORT_REFRESH_COST,
-  GEM_COLORS,
-  GEM_MAX_LV,
-  GEM_NAMES,
-  GEM_ORDER,
-  GEM_STATS,
   MOUNTS,
   MOUNT_SPECIES,
   QINGGONG,
@@ -22,12 +17,9 @@ import {
   RARITY_NAMES,
   SLOT_NAMES,
   SLOT_ORDER,
-  SOCKET_CAP,
 } from '../game/data'
 import {
   bowChance,
-  enhanceChance,
-  enhanceCost,
   itemPower,
   mountChance,
 } from '../game/formulas'
@@ -39,13 +31,16 @@ import {
   skillRank,
 } from '../game/skills'
 import type { GameEngine } from '../game/engine'
-import type { GemId, HudSnapshot, Item, PanelId, SlotId } from '../game/types'
+import type { HudSnapshot, Item, PanelId } from '../game/types'
 import { GearPreview } from './GearPreview'
 import { GearIcon, GearTooltip } from './GearIcon'
 import { CharacterPanel } from './CharacterPanel'
 import { MartialPanel } from './MartialPanel'
 import { MeridianPanel } from './MeridianPanel'
 import { RankPanel } from './RankPanel'
+import { ForgePanel } from './ForgePanel'
+import { PetPanel } from './PetPanel'
+import { EventsPanel } from './EventsPanel'
 import { WorldMap } from './WorldMap'
 import {
   ARTIFACT_ART,
@@ -328,16 +323,29 @@ function ItemStats({ item, compare }: { item: Item; compare?: Item | null }) {
 
 export function Panels({ panel, hud, engine, onClose, onReset, onOpen }: Props) {
   const [picked, setPicked] = useState<string | null>(null)
-  const [enhanceTab, setEnhanceTab] = useState<'forge' | 'gem'>('forge')
   const [mountTab, setMountTab] = useState<'mount' | 'bow' | 'qinggong'>('mount')
   const [mountPreview, setMountPreview] = useState<number | null>(null)
   const [bowPreview, setBowPreview] = useState<number | null>(null)
   const [artifactPreview, setArtifactPreview] = useState<ArtifactId | null>(null)
   const [hiddenPreview, setHiddenPreview] = useState<HiddenId | null>(null)
-  const [gemPick, setGemPick] = useState<{ gem: GemId; lv: number } | null>(null)
-  const [socketSlot, setSocketSlot] = useState<SlotId>('weapon')
   if (panel === 'none') return null
   if (panel === 'map') return <WorldMap hud={hud} engine={engine} onClose={onClose} />
+  if (panel === 'enhance' || panel === 'pet' || panel === 'events') {
+    return (
+      <div className="panel-mask" onClick={onClose}>
+        <div
+          className={`panel ${panel === 'enhance' ? 'aojian-forge-shell' : ''} ${panel === 'pet' ? 'aojian-pet-window' : ''} ${
+            panel === 'events' ? 'aojian-events-window' : ''
+          }`}
+          onClick={(e) => e.stopPropagation()}
+        >
+          {panel === 'enhance' && <ForgePanel hud={hud} engine={engine} onClose={onClose} />}
+          {panel === 'pet' && <PetPanel hud={hud} engine={engine} onClose={onClose} />}
+          {panel === 'events' && <EventsPanel hud={hud} engine={engine} onClose={onClose} />}
+        </div>
+      </div>
+    )
+  }
   const selected = hud.inventory.find((i) => i.id === picked) ?? null
   const slots = Array.from({ length: BAG_CAP }, (_, i) => hud.inventory[i] ?? null)
   const selectedBook = selected && isSkillBook(selected) ? martialById(selected.skillId ?? '') : null
@@ -359,7 +367,6 @@ export function Panels({ panel, hud, engine, onClose, onReset, onOpen }: Props) 
           <div className="panel-head-row">
             <h2>
               {panel === 'bag' && '行囊'}
-              {panel === 'enhance' && (enhanceTab === 'gem' ? '寶石鑲嵌' : '鍛造強化')}
               {panel === 'meridian' && '奇經八脈'}
               {panel === 'mount' && (mountTab === 'bow' ? '神弓進階' : mountTab === 'qinggong' ? '輕功心法' : '坐騎進階')}
               {panel === 'qinggong' && '輕功心法'}
@@ -374,7 +381,7 @@ export function Panels({ panel, hud, engine, onClose, onReset, onOpen }: Props) 
               關閉
             </button>
           </div>
-          <p className="panel-head-meta">{panelMeta(panel, hud, enhanceTab, mountTab)}</p>
+          <p className="panel-head-meta">{panelMeta(panel, hud, 'forge', mountTab)}</p>
         </header>
         )}
 
@@ -421,6 +428,9 @@ export function Panels({ panel, hud, engine, onClose, onReset, onOpen }: Props) 
               </button>
               <button className="btn gold" onClick={() => engine.sellWeak()}>
                 一鍵出售低階裝
+              </button>
+              <button className="btn gold" onClick={() => onOpen?.('enhance')}>
+                前往煉製
               </button>
             </div>
             <div className="inv-grid" style={{ gridTemplateColumns: `repeat(${BAG_COLS}, 1fr)` }}>
@@ -491,119 +501,6 @@ export function Panels({ panel, hud, engine, onClose, onReset, onOpen }: Props) 
               </div>
             )}
             {hud.inventory.length === 0 && <p className="muted">背包空空，且去斬妖取寶。</p>}
-          </div>
-        )}
-
-        {panel === 'enhance' && (
-          <div className="panel-body">
-            <div className="row-btns">
-              <button className={`btn ${enhanceTab === 'forge' ? 'gold' : 'ghost'}`} onClick={() => setEnhanceTab('forge')}>
-                鍛造強化
-              </button>
-              <button className={`btn ${enhanceTab === 'gem' ? 'gold' : 'ghost'}`} onClick={() => setEnhanceTab('gem')}>
-                寶石鑲嵌
-              </button>
-            </div>
-            {enhanceTab === 'forge' && (
-              <>
-                <p>
-                  強化石 {hud.stones} · 精鐵 {hud.iron} · 銅幣 {hud.gold} · 戰力 {hud.power}
-                </p>
-                {SLOT_ORDER.map((slot: SlotId) => {
-                  const item = hud.equipment[slot]
-                  const cost = item ? enhanceCost(item.enhance) : null
-                  return (
-                    <div key={slot} className={`enhance-row glow-${item ? Math.min(5, Math.floor(item.enhance / 3)) : 0}`}>
-                      <div className="enhance-gear">
-                        <GearIcon item={item} size={48} emptyLabel="空" />
-                        <div>
-                        <small>{SLOT_NAMES[slot]}</small>
-                        {item ? <ItemLine item={item} /> : <span className="muted">未裝備</span>}
-                        {item && cost && item.enhance < 15 && (
-                          <small>
-                            消耗強化石{cost.stones}、銅幣{cost.gold} · 成功率
-                            {(enhanceChance(item.enhance) * 100).toFixed(0)}%
-                          </small>
-                        )}
-                        </div>
-                      </div>
-                      <button className="btn gold" disabled={!item || item.enhance >= 15} onClick={() => engine.enhanceSlot(slot)}>
-                        {item && item.enhance >= 15 ? '已滿' : '強化'}
-                      </button>
-                    </div>
-                  )
-                })}
-              </>
-            )}
-            {enhanceTab === 'gem' && (
-              <>
-                <p>
-                  戰力 {hud.power} · 先點選寶石，再點孔位鑲嵌。三顆同級可一鍵合成。
-                </p>
-                <div className="gem-bag">
-                  {GEM_ORDER.map((gem) => (
-                    <div key={gem} className="gem-row">
-                      <strong style={{ color: GEM_COLORS[gem] }}>
-                        {GEM_NAMES[gem]} · {GEM_STATS[gem]}
-                      </strong>
-                      <div className="row-btns">
-                        {Array.from({ length: GEM_MAX_LV }, (_, i) => {
-                          const lv = i + 1
-                          const n = hud.gems[gem][i] ?? 0
-                          return (
-                            <button
-                              key={lv}
-                              className={`btn ${gemPick?.gem === gem && gemPick.lv === lv ? 'gold' : 'ghost'}`}
-                              onClick={() => setGemPick({ gem, lv })}
-                            >
-                              Lv.{lv} ×{n}
-                            </button>
-                          )
-                        })}
-                        <button className="btn jade" onClick={() => engine.buyGem(gem)}>
-                          購買
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-                <div className="row-btns">
-                  {SLOT_ORDER.map((slot) => (
-                    <button
-                      key={slot}
-                      className={`btn ${socketSlot === slot ? 'gold' : 'ghost'}`}
-                      onClick={() => setSocketSlot(slot)}
-                    >
-                      {SLOT_NAMES[slot]}
-                    </button>
-                  ))}
-                </div>
-                <div className="socket-row">
-                  {(hud.sockets[socketSlot] ?? Array.from({ length: SOCKET_CAP[socketSlot] }, () => null)).map((sock, i) => (
-                    <button
-                      key={i}
-                      className="socket-cell"
-                      onClick={() => {
-                        if (sock) engine.unsocketGem(socketSlot, i)
-                        else if (gemPick) engine.socketGem(socketSlot, gemPick.gem, gemPick.lv)
-                      }}
-                    >
-                      {sock ? (
-                        <span style={{ color: GEM_COLORS[sock.gem] }}>
-                          {GEM_NAMES[sock.gem]}
-                          <small>Lv.{sock.lv}</small>
-                        </span>
-                      ) : (
-                        <span className="muted">空孔</span>
-                      )}
-                    </button>
-                  ))}
-                </div>
-                <button className="btn gold wide" onClick={() => engine.synthGems()}>
-                  一鍵合成
-                </button>
-              </>
-            )}
           </div>
         )}
 

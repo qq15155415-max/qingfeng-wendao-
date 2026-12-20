@@ -22,6 +22,7 @@ import { npcMark, titleBadge } from './quests'
 import { glowSprite, lanternGlow, maybeFlash } from './sprites'
 import { layoutOf } from './world'
 import type { GameEngine } from './engine'
+import { PETS } from './pets'
 import type { Enemy, JianghuActor, LootDrop, NpcActor, SkillFx, WorldProp } from './types'
 
 const nameWidthCache = new Map<string, number>()
@@ -472,6 +473,9 @@ export function drawWorld(g: GameEngine): void {
         ctx.restore()
       },
     })
+  }
+  if (g.save.activePetId) {
+    list.push({ y: g.petY + 0.2, draw: () => drawCompanion(ctx, g) })
   }
   list.push({ y: g.py, draw: () => drawHero(ctx, g.px, g.py, g.z, g.faceRight, g, false) })
   list.sort((a, b) => a.y - b.y)
@@ -1564,6 +1568,55 @@ function drawBattlefieldGear(
   }
   if (sword) drawSwordQi(ctx, sword.hilt, sword.tip, look, g.time)
   drawGearFlash(ctx, pose)
+}
+
+const petSpriteCache = new Map<string, HTMLCanvasElement>()
+
+function punchedPetSprite(path: AssetPath): HTMLCanvasElement {
+  const hit = petSpriteCache.get(path)
+  if (hit) return hit
+  const src = img(path)
+  const c = document.createElement('canvas')
+  c.width = src.width
+  c.height = src.height
+  const cctx = c.getContext('2d')!
+  cctx.drawImage(src, 0, 0)
+  const data = cctx.getImageData(0, 0, c.width, c.height)
+  const px = data.data
+  for (let i = 0; i < px.length; i += 4) {
+    const r = px[i]!
+    const gch = px[i + 1]!
+    const b = px[i + 2]!
+    if (r < 28 && gch < 36 && b < 40) px[i + 3] = 0
+    else if (r < 40 && gch < 48 && b < 52) px[i + 3] = Math.min(px[i + 3]!, 90)
+  }
+  cctx.putImageData(data, 0, 0)
+  petSpriteCache.set(path, c)
+  return c
+}
+
+function drawCompanion(ctx: CanvasRenderingContext2D, g: GameEngine): void {
+  const id = g.save.activePetId
+  if (!id) return
+  const def = PETS[id]
+  const sprite = punchedPetSprite(def.art as AssetPath)
+  const bob = Math.sin(g.time * 4.2) * 3 + (g.petDash > 0 ? -6 : 0)
+  shadow(ctx, g.petX, g.petY, 16, 6, 0)
+  ctx.save()
+  ctx.translate(g.petX, g.petY - 8 + bob)
+  if (!g.petFaceRight) ctx.scale(-1, 1)
+  const h = 62
+  const w = (sprite.width / Math.max(1, sprite.height)) * h
+  ctx.drawImage(sprite, -w / 2, -h, w, h)
+  ctx.restore()
+  ctx.save()
+  ctx.globalAlpha = 0.35
+  ctx.strokeStyle = def.color
+  ctx.lineWidth = 1.2
+  ctx.beginPath()
+  ctx.ellipse(g.petX, g.petY + 2, 18 + Math.sin(g.time * 3) * 1.5, 7, 0, 0, Math.PI * 2)
+  ctx.stroke()
+  ctx.restore()
 }
 
 function drawHero(

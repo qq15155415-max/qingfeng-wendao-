@@ -43,6 +43,10 @@ function hudUnchanged(a: HudSnapshot, b: HudSnapshot): boolean {
     a.qi === b.qi &&
     a.artifactId === b.artifactId &&
     a.mountTier === b.mountTier &&
+    a.activePetId === b.activePetId &&
+    a.luckyCrystals === b.luckyCrystals &&
+    a.eventsDot === b.eventsDot &&
+    a.signInClaimed === b.signInClaimed &&
     gearHudKey(a) === gearHudKey(b)
   )
 }
@@ -95,6 +99,8 @@ export function GameScreen({ save, onReset }: Props) {
       if (e.code === 'KeyB') setPanel('bag')
       if (e.code === 'KeyN') setPanel('meridian')
       if (e.code === 'KeyU') setPanel('enhance')
+      if (e.code === 'KeyP') setPanel('pet')
+      if (e.code === 'KeyL') setPanel('events')
       if (e.code === 'KeyG') setPanel('artifact')
       if (e.code === 'KeyH') setPanel('hidden')
       if (e.code === 'KeyT') setPanel('mount')
@@ -265,13 +271,14 @@ export function GameScreen({ save, onReset }: Props) {
             <div className="sys-icons">
               {(
                 [
+                  ['events', '活動', V3_ICONS.dungeon, hud.eventsDot],
                   ['dungeon', '副本', V3_ICONS.dungeon, false],
                   ['escort', '運鏢', V3_ICONS.escort, false],
                   ['system', '系統', V3_ICONS.sit, false],
                   ['map', '地圖', V3_ICONS.auto, false],
                   ['rank', '排行', V3_ICONS.martial, false],
                 ] as const
-              ).map(([id, label, icon]) => (
+              ).map(([id, label, icon, dot]) => (
                 <button
                   key={id}
                   className={`sys-icon ${id === 'dungeon' && hud.dungeon ? 'on' : ''}`}
@@ -282,6 +289,7 @@ export function GameScreen({ save, onReset }: Props) {
                 >
                   <img src={assetUrl(icon)} alt={label} />
                   <small>{label}</small>
+                  {dot && <em className="red-dot" />}
                 </button>
               ))}
             </div>
@@ -456,6 +464,8 @@ export function GameScreen({ save, onReset }: Props) {
                 ['hidden', '暗器', 'H', 'hidden', hud.upgradeDots.hidden],
                 ['martial', '武學', 'K', 'martial', hud.upgradeDots.martial],
                 ['enhance', '強化', 'U', 'enhance', hud.upgradeDots.enhance],
+                ['pet', '靈寵', 'P', 'pet', hud.upgradeDots.pet],
+                ['events', '活動', 'L', 'events', hud.upgradeDots.events],
                 ['rank', '排行', 'R', 'rank', false],
               ] as const
             ).map(([id, label, key, icon, dot]) => (

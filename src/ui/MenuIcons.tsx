@@ -10,6 +10,8 @@ export type MenuIconId =
   | 'martial'
   | 'enhance'
   | 'rank'
+  | 'pet'
+  | 'events'
 
 function Svg({ children }: { children: ReactNode }) {
   return (
@@ -94,6 +96,23 @@ export function MenuIcon({ id }: { id: MenuIconId }) {
           <path d="M18.8 6.2 25 12.4l-2.2 2.2-6.2-6.2 2.2-2.2Z" fill="#d7dde8" />
           <path d="M16.2 8.8 9.4 15.6l2.4 2.4 6.8-6.8-2.4-2.4Z" fill="#f0d48a" />
           <path d="M8.6 16.8 6.8 18.6l2.6 2.6 1.8-1.8-2.6-2.6Z" fill="#8a6232" />
+        </Svg>
+      )
+    case 'pet':
+      return (
+        <Svg>
+          <ellipse cx="16" cy="20" rx="9" ry="7" fill="#d8c8a0" />
+          <circle cx="16" cy="12" r="6.2" fill="#efe6d2" />
+          <circle cx="13.6" cy="11.4" r="1.1" fill="#2a2418" />
+          <circle cx="18.4" cy="11.4" r="1.1" fill="#2a2418" />
+          <path d="M10 8.2 8 4.8l4 2.2M22 8.2 24 4.8l-4 2.2" fill="#c9a45a" />
+        </Svg>
+      )
+    case 'events':
+      return (
+        <Svg>
+          <rect x="7" y="6" width="18" height="20" rx="1.5" fill="#1a2628" stroke="#c9a45a" />
+          <path d="M10 12h12M10 16h12M10 20h8" stroke="#d8b46a" strokeWidth="1.4" />
         </Svg>
       )
     case 'rank':
