@@ -64,7 +64,16 @@ import {
   type RelicPalette,
 } from '../game/relics'
 import type { ArtifactId, HiddenId } from '../game/types'
-import { bowVfxPalette, mountVfxPalette, tierIntensity } from '../game/showcaseVfx'
+import {
+  ARTIFACT_VFX_STYLE,
+  HIDDEN_VFX_STYLE,
+  bowVfxPalette,
+  bowVfxStyle,
+  mountVfxPalette,
+  mountVfxStyle,
+  tierIntensity,
+  type ShowcaseVfxStyle,
+} from '../game/showcaseVfx'
 import { ShowcaseVfxCanvas } from './ShowcaseVfxCanvas'
 
 interface Props {
@@ -193,18 +202,22 @@ function RelicMedallionStage({
   alt,
   palette,
   intensity,
+  vfxStyle,
+  variant,
   children,
 }: {
   src: string
   alt: string
   palette: RelicPalette
   intensity: number
+  vfxStyle: ShowcaseVfxStyle
+  variant: 'artifact' | 'hidden'
   children?: ReactNode
 }) {
   return (
     <div
-      className="qinghua-stage"
-      data-showcase-stage="relic"
+      className={`qinghua-stage stage-${variant}`}
+      data-showcase-stage={variant}
       style={
         {
           ...relicPaletteStyle(palette),
@@ -222,7 +235,7 @@ function RelicMedallionStage({
         kind="relic"
         intensity={intensity}
         palette={{ primary: palette.glow, secondary: palette.border, accent: palette.accent }}
-        dualRing={intensity >= 0.78}
+        vfxStyle={vfxStyle}
       />
       {children}
     </div>
@@ -303,6 +316,8 @@ export function Panels({ panel, hud, engine, onClose, onReset, onOpen }: Props) 
       <div
         className={`panel ${
           panel === 'artifact' || panel === 'hidden' || panel === 'mount' ? 'showcase-modal' : ''
+        } ${panel === 'artifact' ? 'modal-artifact' : ''} ${panel === 'hidden' ? 'modal-hidden' : ''} ${
+          panel === 'mount' ? (mountTab === 'bow' ? 'modal-bow' : 'modal-mount') : ''
         }`}
         onClick={(e) => e.stopPropagation()}
       >
@@ -642,7 +657,7 @@ export function Panels({ panel, hud, engine, onClose, onReset, onOpen }: Props) 
                   return (
                     <>
                       <div
-                        className={`ladder-hero ${locked ? 'locked' : ''}`}
+                        className={`ladder-hero stage-mount ${locked ? 'locked' : ''}`}
                         data-showcase-stage="mount"
                         style={{
                           ['--sig' as string]: preview.color,
@@ -662,7 +677,7 @@ export function Panels({ panel, hud, engine, onClose, onReset, onOpen }: Props) 
                           kind="mount"
                           intensity={tierIntensity(shownMount, MOUNTS.length - 1)}
                           palette={mountVfxPalette(shownMount)}
-                          dualRing={shownMount >= 7}
+                          vfxStyle={mountVfxStyle(shownMount)}
                         />
                         <div className="ladder-hero-copy">
                           <em>{preview.species}</em>
@@ -762,7 +777,7 @@ export function Panels({ panel, hud, engine, onClose, onReset, onOpen }: Props) 
                   return (
                     <>
                       <div
-                        className={`ladder-hero bow ${locked ? 'locked' : ''}`}
+                        className={`ladder-hero bow stage-bow ${locked ? 'locked' : ''}`}
                         data-showcase-stage="bow"
                         style={{
                           ['--sig' as string]: preview.color,
@@ -782,7 +797,7 @@ export function Panels({ panel, hud, engine, onClose, onReset, onOpen }: Props) 
                           kind="bow"
                           intensity={tierIntensity(shownBow, BOWS.length - 1)}
                           palette={bowVfxPalette(shownBow)}
-                          dualRing={shownBow >= 4}
+                          vfxStyle={bowVfxStyle(shownBow)}
                         />
                         <div className="ladder-hero-copy">
                           <em>神弓</em>
@@ -899,7 +914,14 @@ export function Panels({ panel, hud, engine, onClose, onReset, onOpen }: Props) 
               const intensity = awakened ? 0.52 + (star / 5) * 0.48 : 0.58
               return (
                 <>
-                  <RelicMedallionStage src={assetUrl(ARTIFACT_ART[id])} alt={def.name} palette={pal} intensity={intensity}>
+                  <RelicMedallionStage
+                    src={assetUrl(ARTIFACT_ART[id])}
+                    alt={def.name}
+                    palette={pal}
+                    intensity={intensity}
+                    vfxStyle={ARTIFACT_VFX_STYLE[id]}
+                    variant="artifact"
+                  >
                     <em className="qinghua-tag">{pal.tag}</em>
                     <b className={`ladder-badge ${hud.artifactId === id ? 'now' : awakened ? 'own' : 'lock'}`}>
                       {hud.artifactId === id ? '裝備中' : awakened ? '已覺醒' : '未覺醒'}
@@ -914,7 +936,7 @@ export function Panels({ panel, hud, engine, onClose, onReset, onOpen }: Props) 
                     ))}</div>
                   </div>
                   <div className="breakthrough-strip">
-                    <div className="break-col">
+                    <div className={`break-col ${awakened ? '' : 'muted'}`}>
                       <small>當前</small>
                       <img src={assetUrl(ARTIFACT_ART[id])} alt="" />
                       <b>{awakened ? `★${star}` : '未覺醒'}</b>
@@ -979,7 +1001,14 @@ export function Panels({ panel, hud, engine, onClose, onReset, onOpen }: Props) 
               const intensity = forged ? 0.52 + (rank / 8) * 0.48 : 0.58
               return (
                 <>
-                  <RelicMedallionStage src={assetUrl(HIDDEN_ART[id])} alt={def.name} palette={pal} intensity={intensity}>
+                  <RelicMedallionStage
+                    src={assetUrl(HIDDEN_ART[id])}
+                    alt={def.name}
+                    palette={pal}
+                    intensity={intensity}
+                    vfxStyle={HIDDEN_VFX_STYLE[id]}
+                    variant="hidden"
+                  >
                     <em className="qinghua-tag">{pal.tag}</em>
                     <b className={`ladder-badge ${hud.hiddenId === id ? 'now' : forged ? 'own' : 'lock'}`}>
                       {hud.hiddenId === id ? '裝備中' : forged ? '已鍛造' : '未鍛造'}
@@ -994,7 +1023,7 @@ export function Panels({ panel, hud, engine, onClose, onReset, onOpen }: Props) 
                     </small>
                   </div>
                   <div className="breakthrough-strip">
-                    <div className="break-col">
+                    <div className={`break-col ${forged ? '' : 'muted'}`}>
                       <small>當前</small>
                       <img src={assetUrl(HIDDEN_ART[id])} alt="" />
                       <b>{forged ? `${rank} 階` : '未鍛造'}</b>

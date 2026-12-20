@@ -85,7 +85,13 @@ export function mountShowcase(tier: number): AssetPath {
 }
 
 function mountHover(tier: number, time: number): number {
-  return tier >= 5 ? 10 + Math.sin(time * 3.1) * 2.2 : 0
+  return tier >= 5 ? 6 + Math.sin(time * 3.1) * 1.6 : 0
+}
+
+function mountHoofSink(tier: number, mountH: number): number {
+  const contact =
+    tier === 4 ? 0.7 : tier === 2 || tier === 3 || tier === 6 ? 0.86 : tier >= 5 ? 0.8 : 0.66
+  return mountH * (1 - contact)
 }
 
 export function mountFacesLeft(_tier: number): boolean {
@@ -117,14 +123,14 @@ function shouldFlip(naturalLeft: boolean, faceRight: boolean): boolean {
 }
 
 const MOUNT_SADDLE: { x: number; y: number }[] = [
-  { x: 0.36, y: 0.24 },
-  { x: 0.36, y: 0.24 },
-  { x: 0.38, y: 0.2 },
-  { x: 0.38, y: 0.2 },
-  { x: 0.48, y: 0.36 },
-  { x: 0.42, y: 0.24 },
-  { x: 0.38, y: 0.2 },
-  { x: 0.42, y: 0.24 },
+  { x: 0.22, y: 0.16 },
+  { x: 0.22, y: 0.16 },
+  { x: 0.26, y: 0.15 },
+  { x: 0.26, y: 0.15 },
+  { x: 0.4, y: 0.28 },
+  { x: 0.34, y: 0.18 },
+  { x: 0.26, y: 0.15 },
+  { x: 0.34, y: 0.18 },
 ]
 
 function mountSaddle(tier: number): { x: number; y: number } {
@@ -192,15 +198,23 @@ function drawMountedPair(
   const mountFlip = shouldFlip(mountFacesLeft(tier), faceRight)
   const riderFlip = !faceRight
   const moving = moveBlend > 0.22
-  const bob = Math.sin(phase) * (moving ? 3.2 : 1.15) + mountHover(tier, phase * 0.28)
-  const mountY = y + bob
   const look = mountLook(tier)
   const mountH = MOUNTED_MOUNT_H * look.scale
+  const plant = mountHoofSink(tier, mountH)
+  const bob = Math.sin(phase) * (moving ? 2.2 : 0.7) + mountHover(tier, phase * 0.28)
+  const mountY = y + bob + plant
   drawMountBody(ctx, mountImage, x, mountY, mountH, mountFlip, look.anim, phase, Math.max(0.2, moveBlend), flash)
-  const seat = saddleWorld(mountImage, tier, x, y, mountH, mountFlip, bob)
+  const seat = saddleWorld(mountImage, tier, x, y, mountH, mountFlip, bob + plant)
   saddleContactShadow(ctx, seat.x, seat.y)
-  drawSeatedRider(ctx, riderImage, seat.x, seat.y, RIDER_H, riderFlip, flash)
-  return { saddleX: seat.x, saddleY: seat.y, riderFlip }
+  const back = faceRight ? -16 : 16
+  ctx.save()
+  ctx.beginPath()
+  if (faceRight) ctx.rect(seat.x + back - 42, seat.y - 74, 62, 78)
+  else ctx.rect(seat.x + back - 20, seat.y - 74, 62, 78)
+  ctx.clip()
+  drawSeatedRider(ctx, riderImage, seat.x + back, seat.y - 4, RIDER_H, riderFlip, flash)
+  ctx.restore()
+  return { saddleX: seat.x + back, saddleY: seat.y - 4, riderFlip }
 }
 
 function drawSprite(
@@ -265,6 +279,7 @@ function nameplate(
   name: string,
   color: string,
   badge?: string,
+  g?: GameEngine,
 ): void {
   ctx.save()
   ctx.font = '700 12px "Noto Sans TC", sans-serif'
@@ -276,17 +291,37 @@ function nameplate(
     nameWidthCache.set(label, textW)
   }
   const w = Math.max(54, textW + 16)
+  let px = x
+  let py = y
+  if (g) {
+    const half = w / 2
+    const minX = g.camX + 8 + half
+    const maxX = g.camX + g.viewW - 8 - half
+    const screenX = x - g.camX
+    if (screenX < -8 || screenX > g.viewW + 8) {
+      ctx.restore()
+      return
+    }
+    px = Math.max(minX, Math.min(maxX, x))
+    const screenY = y - g.camY
+    if (g.viewW <= 640 && px - half < g.camX + 86) {
+      const hitsQuest = screenY > 140 && screenY < 240
+      const hitsLog = screenY > 560 && screenY < 700
+      if (hitsQuest || hitsLog) px = Math.min(maxX, g.camX + 86 + half)
+    }
+    py = Math.max(g.camY + 18, Math.min(g.camY + g.viewH - 10, y))
+  }
   ctx.fillStyle = 'rgba(12, 8, 6, 0.78)'
   ctx.strokeStyle = color
   ctx.lineWidth = 1.4
-  roundRect(ctx, x - w / 2, y - 14, w, 18, 4)
+  roundRect(ctx, px - w / 2, py - 14, w, 18, 4)
   ctx.fill()
   ctx.stroke()
   ctx.lineWidth = 3
   ctx.strokeStyle = 'rgba(0,0,0,0.55)'
-  ctx.strokeText(label, x, y)
+  ctx.strokeText(label, px, py)
   ctx.fillStyle = color
-  ctx.fillText(label, x, y)
+  ctx.fillText(label, px, py)
   ctx.restore()
 }
 
@@ -399,7 +434,7 @@ export function drawWorld(g: GameEngine): void {
   }
   for (const actor of g.jianghu) {
     if (!inView(g, actor.x, actor.y, 150)) continue
-    list.push({ y: actor.y, draw: () => drawJianghu(ctx, actor, g.time) })
+    list.push({ y: actor.y, draw: () => drawJianghu(ctx, actor, g) })
   }
   for (const a of g.afterimages) {
     list.push({
@@ -1005,7 +1040,7 @@ function drawCart(ctx: CanvasRenderingContext2D, g: GameEngine): void {
   ctx.strokeStyle = '#d4b06a'
   ctx.stroke()
   ctx.restore()
-  nameplate(ctx, x, y - 40, CART_NAMES[cart.quality], CART_COLORS[cart.quality], '鏢車')
+  nameplate(ctx, x, y - 40, CART_NAMES[cart.quality], CART_COLORS[cart.quality], '鏢車', g)
   hpBar(ctx, x, y - 52, 48, cart.cartHp / cart.cartMaxHp, false)
 }
 
@@ -1328,7 +1363,7 @@ function drawEnemy(ctx: CanvasRenderingContext2D, e: Enemy, g: GameEngine): void
     hpBar(ctx, e.x, e.y - h - 8, e.boss ? 68 : 36, e.hp / e.maxHp, e.boss)
     const near = Math.hypot(e.x - g.px, e.y - g.py) < 150
     if (e.boss || e.elite || e.id === g.targetId || near) {
-      nameplate(ctx, e.x, e.y - h - 14, `${e.name} Lv.${e.level}`, e.boss ? '#ffd27a' : '#f0e2c4')
+      nameplate(ctx, e.x, e.y - h - 14, `${e.name} Lv.${e.level}`, e.boss ? '#ffd27a' : '#f0e2c4', undefined, g)
     }
   }
 }
@@ -1341,7 +1376,7 @@ function drawNpc(ctx: CanvasRenderingContext2D, npc: NpcActor, g: GameEngine): v
     moveBlend: 0.08,
     faceRight: npc.faceRight,
   })
-  nameplate(ctx, npc.x, npc.y - NPC_H - 10, npc.name, '#ffe7a8', npc.title)
+  nameplate(ctx, npc.x, npc.y - NPC_H - 10, npc.name, '#ffe7a8', npc.title, g)
   const mark = npcMark(g.save, npc)
   if (mark) {
     ctx.save()
@@ -1357,7 +1392,8 @@ function drawNpc(ctx: CanvasRenderingContext2D, npc: NpcActor, g: GameEngine): v
   }
 }
 
-function drawJianghu(ctx: CanvasRenderingContext2D, p: JianghuActor, time: number): void {
+function drawJianghu(ctx: CanvasRenderingContext2D, p: JianghuActor, g: GameEngine): void {
+  const time = g.time
   const mounted = p.mounted
   const phase = time * 11 + p.id
   shadow(ctx, p.x, p.y, mounted ? 34 : 15, mounted ? 12 : 6)
@@ -1384,7 +1420,7 @@ function drawJianghu(ctx: CanvasRenderingContext2D, p: JianghuActor, time: numbe
       faceRight: p.faceRight,
     })
   }
-  nameplate(ctx, p.x, p.y - (mounted ? 168 : 102), p.title.replace(/[【】]/g, ''), '#ffe08a')
+  nameplate(ctx, p.x, p.y - (mounted ? 168 : 102), p.title.replace(/[【】]/g, ''), '#ffe08a', undefined, g)
 }
 
 const FRONT_SWORD: [number, number, number, number][] = [
@@ -1589,8 +1625,8 @@ function drawHero(
     )
     const reach = faceRight ? 1 : -1
     sword = {
-      hilt: { x: seat.saddleX + reach * 10, y: seat.saddleY - 26 },
-      tip: { x: seat.saddleX + reach * 42, y: seat.saddleY - 8 },
+      hilt: { x: seat.saddleX - reach * 2, y: seat.saddleY - 20 },
+      tip: { x: seat.saddleX - reach * 16, y: seat.saddleY - 54 },
     }
   } else if (sheetHero) {
     const bounce = 0
@@ -1688,7 +1724,7 @@ function drawHero(
   if (!ghost) {
     const top = mounted ? yy - 164 : yy - 102 - hover
     drawTitlePlaque(ctx, x, top - 16, g)
-    nameplate(ctx, x, top, g.save.name, sect.accent, titleBadge(g.save))
+    nameplate(ctx, x, top, g.save.name, sect.accent, titleBadge(g.save), g)
     ctx.fillStyle = '#5a3a16'
     ctx.font = '600 10px "Noto Sans TC", sans-serif'
     ctx.textAlign = 'center'
