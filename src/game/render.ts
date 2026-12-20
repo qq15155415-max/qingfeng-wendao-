@@ -1,3 +1,4 @@
+import { drawBiped, drawMountBody, drawSash, sashColor } from './animator'
 import { img, type AssetPath } from './assets'
 import { CART_COLORS, CART_NAMES, MAPS, MOUNTS, REALM_NAMES, SECTS } from './data'
 import { clamp } from './formulas'
@@ -658,25 +659,25 @@ function drawEnemy(ctx: CanvasRenderingContext2D, e: Enemy, time: number): void 
   const beast = !!e.beast
   const dying = e.dying ?? 0
   const h = e.boss ? (beast ? 184 : BOSS_H) : e.elite ? 82 : MOB_H
-  const bob = e.alive ? Math.sin(time * (e.boss ? 5 : 8) + e.id) * (e.boss ? 2.4 : 1.8) : 0
+  const moving = e.alive && (e.ai === 'chase' || e.ai === 'patrol' || e.ai === 'leash')
   const collapse = dying > 0 ? (1 - dying / 0.45) * 18 : 0
   const lunge = (e.attackAnim ?? 0) > 0 ? ((e.attackAnim ?? 0) / 0.28) * 10 : 0
   const dir = e.faceRight ? 1 : -1
   shadow(ctx, e.x, e.y, e.boss ? 32 : 16, e.boss ? 11 : 6)
   if (e.boss && e.alive) auraRing(ctx, e.x, e.y, beast ? 50 : 40, e.aura ?? '#ffb347', time)
-  const flip = shouldFlip(enemyFacesLeft(e), e.faceRight)
-  drawSprite(
-    ctx,
-    image,
-    e.x + dir * lunge,
-    e.y + bob + collapse,
-    h * (dying > 0 ? 0.82 : 1),
-    flip,
-    dying > 0 ? 0.55 : 0,
-    e.hitFlash > 0,
-    dying > 0 ? dying / 0.45 : 1,
-    e.lean ?? 0,
-  )
+  if (beast) {
+    drawMountBody(ctx, image, e.x + dir * lunge, e.y + collapse, h, shouldFlip(enemyFacesLeft(e), e.faceRight), e.sprite === 'dragon' ? 4 : e.sprite === 'phoenix' ? 3 : 2, time * 10 + e.id, moving ? 1 : 0.25, e.hitFlash > 0)
+  } else {
+    drawBiped(ctx, image, e.x + dir * lunge, e.y + collapse, h * (dying > 0 ? 0.82 : 1), {
+      phase: time * (moving ? 12 : 3) + e.id,
+      moveBlend: moving ? 1 : 0.12,
+      faceRight: !shouldFlip(enemyFacesLeft(e), e.faceRight),
+      flash: e.hitFlash > 0,
+      alpha: dying > 0 ? dying / 0.45 : 1,
+      rot: dying > 0 ? 0.55 : 0,
+      shear: e.lean ?? 0,
+    })
+  }
   if (e.alive) {
     hpBar(ctx, e.x, e.y - h - 8, e.boss ? 68 : 36, e.hp / e.maxHp, e.boss)
     nameplate(ctx, e.x, e.y - h - 14, `${e.name} Lv.${e.level}`, e.boss ? '#ffd27a' : '#f0e2c4')
@@ -686,7 +687,11 @@ function drawEnemy(ctx: CanvasRenderingContext2D, e: Enemy, time: number): void 
 function drawNpc(ctx: CanvasRenderingContext2D, npc: NpcActor, g: GameEngine): void {
   const image = img(HERO_ART[npc.sect]!)
   shadow(ctx, npc.x, npc.y, 15, 6)
-  drawSprite(ctx, image, npc.x, npc.y, NPC_H, shouldFlip(false, npc.faceRight))
+  drawBiped(ctx, image, npc.x, npc.y, NPC_H, {
+    phase: g.time * 2.4 + npc.x * 0.01,
+    moveBlend: 0.08,
+    faceRight: npc.faceRight,
+  })
   nameplate(ctx, npc.x, npc.y - NPC_H - 10, npc.name, '#ffe7a8', npc.title)
   const mark = npcMark(g.save, npc)
   if (mark) {
@@ -703,17 +708,24 @@ function drawNpc(ctx: CanvasRenderingContext2D, npc: NpcActor, g: GameEngine): v
 
 function drawJianghu(ctx: CanvasRenderingContext2D, p: JianghuActor, time: number): void {
   const mounted = p.mounted
-  const bob = Math.sin(time * 11 + p.id) * (mounted ? 4.4 : 2.6)
-  const lean = p.faceRight ? 0.08 : -0.08
+  const phase = time * 11 + p.id
   shadow(ctx, p.x, p.y, mounted ? 24 : 15, mounted ? 9 : 6)
   if (mounted) {
     auraRing(ctx, p.x, p.y, 28, '#f0d9a0', time)
     const mart = img(mountArt(p.mountTier))
-    drawSprite(ctx, mart, p.x, p.y + 8 + bob * 0.4, MOUNT_H, shouldFlip(mountFacesLeft(p.mountTier), p.faceRight), bob * 0.012, false, 1, lean)
+    drawMountBody(ctx, mart, p.x, p.y + 8, MOUNT_H, shouldFlip(mountFacesLeft(p.mountTier), p.faceRight), p.mountTier, phase, 0.85)
     const hero = img(HERO_ART[p.sect]!)
-    drawSprite(ctx, hero, p.x + (p.faceRight ? 3 : -3), p.y - 58 + bob, 58, shouldFlip(false, p.faceRight), 0, false, 1, lean * 0.6)
+    drawBiped(ctx, hero, p.x + (p.faceRight ? 3 : -3), p.y - 58, 58, {
+      phase,
+      moveBlend: 0.55,
+      faceRight: p.faceRight,
+    })
   } else {
-    drawSprite(ctx, img(HERO_ART[p.sect]!), p.x, p.y + bob, HERO_H, shouldFlip(false, p.faceRight), 0, false, 1, lean)
+    drawBiped(ctx, img(HERO_ART[p.sect]!), p.x, p.y, HERO_H, {
+      phase,
+      moveBlend: 0.8,
+      faceRight: p.faceRight,
+    })
   }
   nameplate(ctx, p.x, p.y - (mounted ? 132 : 102), p.title.replace(/[【】]/g, ''), '#ffe08a')
 }
@@ -731,34 +743,17 @@ function drawHero(
   const sect = SECTS[g.save.sect]
   const mounted = g.save.mounted && g.save.mountUnlocked && !ghost
   const yy = y - z
-  const stride = g.moving ? Math.sin(g.time * (mounted ? 12 : 13)) : Math.sin(g.time * 2.2) * 0.35
-  const bob = stride * (mounted ? 5.2 : 2.8)
-  const pitch = mounted && g.moving ? Math.sin(g.time * 12) * 0.08 : 0
   const lunge = g.attackAnim > 0 ? (g.attackAnim / 0.34) * 16 : 0
-  const rot = g.attackAnim > 0 ? (faceRight ? 0.18 : -0.18) * (g.attackAnim / 0.28) : pitch
+  const rot = g.attackAnim > 0 ? (faceRight ? 0.18 : -0.18) * (g.attackAnim / 0.28) : 0
   const dir = faceRight ? 1 : -1
   const hx = x + dir * lunge
   const hover = !ghost && g.meditating ? 12 + Math.sin(g.time * 2.6) * 2 : 0
-  const lean = (g.moving ? 0.12 : 0.03) * dir + (g.attackAnim > 0 ? 0.1 * dir : 0)
+  const lean = (g.moveBlend * 0.12 + 0.02) * dir + (g.attackAnim > 0 ? 0.1 * dir : 0)
+  const phase = ghost ? g.time * 8 : g.stridePhase
+  const blend = ghost ? 0.7 : g.moveBlend
 
   shadow(ctx, x, y, mounted ? 26 : 15, mounted ? 9 : 6, z + hover)
-  if (!ghost && (g.moving || g.attackAnim > 0)) {
-    ctx.save()
-    ctx.globalAlpha = 0.55
-    ctx.strokeStyle = sect.color
-    ctx.lineWidth = 3
-    ctx.beginPath()
-    ctx.moveTo(hx - dir * 8, yy - 46 - hover)
-    ctx.quadraticCurveTo(hx - dir * 28, yy - 30 + Math.sin(g.time * 8) * 6, hx - dir * 46, yy - 18 + Math.cos(g.time * 7) * 5)
-    ctx.stroke()
-    ctx.strokeStyle = '#ffe7a8'
-    ctx.lineWidth = 1.4
-    ctx.beginPath()
-    ctx.moveTo(hx - dir * 6, yy - 40 - hover)
-    ctx.quadraticCurveTo(hx - dir * 24, yy - 26, hx - dir * 40, yy - 14)
-    ctx.stroke()
-    ctx.restore()
-  }
+  if (!ghost) drawSash(ctx, g.sash, sashColor(g.save.sect))
   if (!ghost && mounted) {
     auraRing(ctx, x, y, 32 + Math.sin(g.time * 8) * 2, g.save.mountTier >= 2 ? '#7dcea0' : '#f0d9a0', g.time)
     auraRing(ctx, x, y, 22, '#ffe08a', g.time + 0.6)
@@ -768,12 +763,27 @@ function drawHero(
   if (mounted) {
     const mart = img(mountArt(g.save.mountTier))
     const mflip = shouldFlip(mountFacesLeft(g.save.mountTier), faceRight)
-    drawSprite(ctx, mart, hx, yy + 8 + bob * 0.45, MOUNT_H, mflip, pitch, g.hitFlash > 0 && !ghost, 1, lean)
+    drawMountBody(ctx, mart, hx, yy + 8, MOUNT_H, mflip, g.save.mountTier, phase, Math.max(0.2, blend), g.hitFlash > 0 && !ghost)
     const hero = img(HERO_ART[g.save.sect]!)
-    drawSprite(ctx, hero, hx + dir * 3, yy - 56 + bob - hover, 58, shouldFlip(false, faceRight), rot, g.hitFlash > 0, 1, lean * 0.7)
+    drawBiped(ctx, hero, hx + dir * 3, yy - 56 - hover, 58, {
+      phase,
+      moveBlend: Math.max(0.25, blend),
+      faceRight,
+      flash: g.hitFlash > 0,
+      rot,
+      shear: lean * 0.7,
+    })
   } else {
     const hero = img(HERO_ART[g.save.sect]!)
-    drawSprite(ctx, hero, hx, yy + bob - hover, HERO_H, shouldFlip(false, faceRight), rot, g.hitFlash > 0 && !ghost, ghost ? 0.8 : 1, lean)
+    drawBiped(ctx, hero, hx, yy - hover, HERO_H, {
+      phase,
+      moveBlend: blend,
+      faceRight,
+      flash: g.hitFlash > 0 && !ghost,
+      alpha: ghost ? 0.8 : 1,
+      rot,
+      shear: lean,
+    })
   }
 
   if (ghost && ghostColor) {

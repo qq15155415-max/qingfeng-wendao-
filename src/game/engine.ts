@@ -89,6 +89,7 @@ import {
   questViews,
   titleBadge,
 } from './quests'
+import { makeSash, stepSash } from './animator'
 import { findPath, isBlocked, nearestWalkable, obstaclesFor, occlusionProps, resolveMove, type Rect } from './nav'
 import { drawWorld } from './render'
 import { writeSave } from './save'
@@ -190,6 +191,11 @@ export class GameEngine {
   hitFlash = 0
   shake = 0
   moving = false
+  moveBlend = 0
+  stridePhase = 0
+  faceBlend = 1
+  sash: { x: number; y: number; px: number; py: number }[] = []
+  lastFootContact = 0
 
   combo = 0
   comboTimer = 0
@@ -274,6 +280,7 @@ export class GameEngine {
     this.py = save.py ?? layout.spawnY
     this.mouseWorld = { x: this.px, y: this.py }
     this.loadMapActors()
+    this.sash = makeSash(this.px, this.py)
     this.pushLog(`踏入${MAPS[this.save.mapId].name}，江湖路遠。`, 'info')
     this.exposeDebug()
   }
@@ -1339,6 +1346,11 @@ export class GameEngine {
     this.px = 1120
     this.py = 780
     this.faceRight = true
+    this.pointerTarget = null
+    this.pending = null
+    this.pathWaypoints = []
+    this.targetId = null
+    this.autoBattle = false
     const spots = [
       { x: 900, y: 700 },
       { x: 1320, y: 690 },
@@ -1555,6 +1567,8 @@ export class GameEngine {
     this.iframe = Math.max(0, this.iframe - dt)
     this.attackCd = Math.max(0, this.attackCd - dt)
     this.attackAnim = Math.max(0, this.attackAnim - dt)
+    if (!this.sash.length) this.sash = makeSash(this.px, this.py)
+    stepSash(this.sash, this.px, this.py - (this.save.mounted ? 62 : 48) - this.z, this.faceRight, this.moving, this.time)
     this.hitFlash = Math.max(0, this.hitFlash - dt)
     this.shake = Math.max(0, this.shake - dt * 8)
     this.skillCd = this.skillCd.map((c) => Math.max(0, c - dt)) as [number, number, number, number, number]
@@ -1627,18 +1641,38 @@ export class GameEngine {
       }
     }
 
-    this.moving = Math.hypot(mx, my) > 0.08 && !this.meditating
+    const wantMove = Math.hypot(mx, my) > 0.08 && !this.meditating
+    this.moveBlend += ((wantMove ? 1 : 0) - this.moveBlend) * Math.min(1, dt * 8)
+    this.moving = this.moveBlend > 0.08 && !this.meditating
+    this.stridePhase += dt * (this.save.mounted ? 11 : 13) * (0.35 + this.moveBlend)
+    this.faceBlend += ((this.faceRight ? 1 : -1) - this.faceBlend) * Math.min(1, dt * 10)
     if (this.save.mountUnlocked && this.save.autoMount && this.moving && !this.save.mounted) {
       this.save.mounted = true
       this.refreshStatsSoft()
     }
-    if (this.moving) {
+    if (wantMove) {
       this.facing = Math.atan2(my, mx)
       if (Math.abs(mx) > 0.08) this.faceRight = mx > 0
-      const spd = this.stats.spd * (this.save.mounted ? 1 : 0.92)
+      const spd = this.stats.spd * (this.save.mounted ? 1 : 0.92) * (0.35 + this.moveBlend * 0.65)
       const next = resolveMove(this.obstacles, this.px, this.py, this.px + mx * spd * dt, this.py + my * spd * dt, 10, !!this.dungeon)
       this.px = next.x
       this.py = next.y
+      const contact = Math.sin(this.stridePhase)
+      if (this.lastFootContact <= 0 && contact > 0) {
+        this.particles.push({
+          x: this.px + (this.faceRight ? 6 : -6),
+          y: this.py + 3,
+          z: 1,
+          vx: rand(-10, 10),
+          vy: rand(-6, 2),
+          vz: rand(6, 14),
+          life: 0.32,
+          max: 0.32,
+          size: this.save.mounted ? 3.4 : 2.4,
+          color: this.viewMapId() === 'desert' ? 'rgba(214,176,104,0.75)' : 'rgba(90,70,48,0.5)',
+        })
+      }
+      this.lastFootContact = contact
       if (Math.random() < 0.35) {
         this.particles.push({
           x: this.px + rand(-6, 6),
