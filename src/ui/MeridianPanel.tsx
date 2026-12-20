@@ -3,11 +3,13 @@ import { assetUrl } from '../game/assets'
 import { MERIDIAN_BONUS, MERIDIAN_NAMES, MERIDIAN_NODES, MERIDIAN_ORDER } from '../game/data'
 import { meridianChance, meridianCost, realmNeed, totalMeridian } from '../game/formulas'
 import {
+  ACUPOINT_POS,
   ACUPOINTS,
-  BODY_ACUPOINTS,
+  BODY_LANDMARKS,
   MERIDIAN_COMPLETE_BONUS,
   MERIDIAN_LORE,
   MERIDIAN_TABS,
+  type BodyPoint,
   type MeridianTab,
 } from '../game/meridians'
 import { REALM_NAMES, REALM_ORDER } from '../game/data'
@@ -17,6 +19,42 @@ import type { HudSnapshot, MeridianId } from '../game/types'
 interface Props {
   hud: HudSnapshot
   engine: GameEngine
+}
+
+function spreadOnBody(points: BodyPoint[]): BodyPoint[] {
+  const seen = new Map<string, number>()
+  return points.map((pt) => {
+    const key = `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`
+    const n = seen.get(key) ?? 0
+    seen.set(key, n + 1)
+    if (n === 0) return pt
+    return { x: pt.x, y: Math.min(78, pt.y + n * 3.2) }
+  })
+}
+
+function labelNudge(i: number, pt: BodyPoint): { dx: number; dy: number } {
+  const side = i % 2 === 0 ? -1 : 1
+  const stagger = (i % 2 === 0 ? -1 : 1) * 4.2
+  const reach = pt.y > 60 ? 14 : 16
+  return { dx: side * reach, dy: stagger }
+}
+
+function curvePath(points: BodyPoint[]): string {
+  if (points.length === 0) return ''
+  if (points.length === 1) return `M ${points[0]!.x} ${points[0]!.y}`
+  let d = `M ${points[0]!.x} ${points[0]!.y}`
+  for (let i = 0; i < points.length - 1; i++) {
+    const a = points[i]!
+    const b = points[i + 1]!
+    const mx = (a.x + b.x) / 2
+    const my = (a.y + b.y) / 2
+    const dx = b.x - a.x
+    const dy = b.y - a.y
+    const cx = mx - dy * 0.18
+    const cy = my + dx * 0.18
+    d += ` Q ${cx} ${cy} ${b.x} ${b.y}`
+  }
+  return d
 }
 
 export function MeridianPanel({ hud, engine }: Props) {
@@ -29,7 +67,6 @@ export function MeridianPanel({ hud, engine }: Props) {
   const cost = meridianCost(lv)
   const chance = meridianChance(lv, hud.useCopperMan && hud.copperMen > 0)
   const opened = totalMeridian(engine.save)
-  const glowCount = Math.min(BODY_ACUPOINTS.length, Math.round((opened / (MERIDIAN_NODES * 8)) * BODY_ACUPOINTS.length))
 
   const overviewRows = useMemo(
     () =>
@@ -39,6 +76,9 @@ export function MeridianPanel({ hud, engine }: Props) {
       })),
     [hud.meridians],
   )
+
+  const plotted = spreadOnBody(ACUPOINT_POS[meridian])
+  const pathD = curvePath(plotted)
 
   return (
     <div className="meridian-aojian">
@@ -65,60 +105,79 @@ export function MeridianPanel({ hud, engine }: Props) {
           ))}
         </aside>
 
-        <section className="meridian-spine-wrap">
-          {tab === 'overview' ? (
-            <div className="meridian-overview">
-              {overviewRows.map((row) => (
-                <button
-                  key={row.id}
-                  className="meridian-overview-row"
-                  onClick={() => {
-                    setTab(row.id)
-                    setPicked(Math.min(row.lv, MERIDIAN_NODES - 1))
-                  }}
-                >
-                  <b>{MERIDIAN_NAMES[row.id]}</b>
-                  <i>
-                    <em style={{ width: `${(row.lv / MERIDIAN_NODES) * 100}%` }} />
-                  </i>
-                  <span>
-                    {row.lv}/{MERIDIAN_NODES}
-                  </span>
-                </button>
-              ))}
-            </div>
-          ) : (
-            <div className="meridian-spine">
-              <div className="meridian-spine-line" />
-              {nodes.map((node, i) => {
-                const side = i % 2 === 0 ? 'left' : 'right'
+        {tab === 'overview' ? (
+          <section className="meridian-overview">
+            {overviewRows.map((row) => (
+              <button
+                key={row.id}
+                className="meridian-overview-row"
+                onClick={() => {
+                  setTab(row.id)
+                  setPicked(Math.min(row.lv, MERIDIAN_NODES - 1))
+                }}
+              >
+                <b>{MERIDIAN_NAMES[row.id]}</b>
+                <i>
+                  <em style={{ width: `${(row.lv / MERIDIAN_NODES) * 100}%` }} />
+                </i>
+                <span>
+                  {row.lv}/{MERIDIAN_NODES}
+                </span>
+              </button>
+            ))}
+          </section>
+        ) : (
+          <section className="meridian-body-stage">
+            <div className="meridian-body-lock">
+              <img src={assetUrl('ui/meridian_body.webp')} alt="奇經八脈經絡人像" />
+              <svg className="meridian-energy" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+                <path className="meridian-energy-glow" d={pathD} />
+                <path className="meridian-energy-core" d={pathD} />
+                {plotted.map((pt, i) => {
+                const nudge = labelNudge(i, pt)
+                const lx = Math.max(4, Math.min(96, pt.x + nudge.dx))
+                const ly = Math.max(4, Math.min(96, pt.y + nudge.dy))
+                  return (
+                    <g key={`${nodes[i]!.name}-lead`}>
+                      <line className="acu-leader" x1={pt.x} y1={pt.y} x2={lx} y2={ly} />
+                    </g>
+                  )
+                })}
+              </svg>
+              {plotted.map((pt, i) => {
                 const state = i < lv ? 'on' : i === lv ? 'next' : 'off'
+                const side = i % 2 === 0 ? 'left' : 'right'
                 return (
                   <button
-                    key={node.name}
-                    className={`acu-node ${side} ${state} ${picked === i ? 'picked' : ''}`}
+                    key={nodes[i]!.name}
+                    className={`body-acu-btn ${state} ${picked === i ? 'picked' : ''} ${side}`}
+                    style={{ left: `${pt.x}%`, top: `${pt.y}%` }}
                     onClick={() => setPicked(i)}
-                    title={node.name}
+                    title={nodes[i]!.name}
                   >
-                    <span className="acu-label">{node.name}</span>
-                    <i className="acu-diamond" />
+                    <i className="body-acu-orb" />
+                    <span className="body-acu-name">{nodes[i]!.name}</span>
                   </button>
                 )
               })}
             </div>
-          )}
-        </section>
+          </section>
+        )}
 
-        <section className="meridian-body-frame">
-          <img src={assetUrl('ui/meridian_body.webp')} alt="奇經八脈經絡人像" />
-          {BODY_ACUPOINTS.map((pt, i) => (
-            <i
-              key={`${pt.x}-${pt.y}`}
-              className={`body-acu ${i < glowCount ? 'lit' : ''} ${i === glowCount ? 'pulse' : ''}`}
-              style={{ left: `${pt.x * 100}%`, top: `${pt.y * 100}%` }}
-            />
-          ))}
-        </section>
+        {tab === 'overview' && (
+          <section className="meridian-body-stage">
+            <div className="meridian-body-lock">
+              <img src={assetUrl('ui/meridian_body.webp')} alt="奇經八脈經絡人像" />
+              {Object.values(BODY_LANDMARKS).map((pt) => (
+                <i
+                  key={`${pt.x}-${pt.y}`}
+                  className="body-acu lit"
+                  style={{ left: `${pt.x}%`, top: `${pt.y}%` }}
+                />
+              ))}
+            </div>
+          </section>
+        )}
       </div>
 
       <footer className="meridian-foot">

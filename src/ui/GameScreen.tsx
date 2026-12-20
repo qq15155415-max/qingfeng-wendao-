@@ -208,6 +208,7 @@ export function GameScreen({ save, onReset }: Props) {
               <small>Y</small>
             </button>
             {hud.autoQuest && hud.autoQuestStatus && <div className="auto-quest-banner ornate">{hud.autoQuestStatus}</div>}
+            {!hud.autoQuest && hud.autoPathing && <div className="auto-quest-banner ornate">自動尋路中...</div>}
             {hud.escort && (
               <button className="quest-chip ornate escort-chip" onClick={() => engineRef.current?.startAutoEscort()}>
                 <strong>{hud.escort.qualityName}</strong>
