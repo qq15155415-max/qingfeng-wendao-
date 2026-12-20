@@ -87,7 +87,8 @@ import {
   questViews,
   titleBadge,
 } from './quests'
-import { drawWorld } from './render'
+import { IsoRenderer } from './iso/renderer'
+import { NavGrid, navSpecFor } from './iso/nav'
 import { writeSave } from './save'
 import { JIANGHU_NAMES, layoutOf, portalLabel } from './world'
 import type {
@@ -153,7 +154,12 @@ const RARITY_MARK: Record<RarityId, string> = {
 
 export class GameEngine {
   canvas: HTMLCanvasElement
-  ctx: CanvasRenderingContext2D
+  overlay: HTMLCanvasElement
+  iso: IsoRenderer
+  nav: NavGrid
+  waypoints: { x: number; y: number }[] = []
+  pathGoal: { x: number; y: number } | null = null
+  pathTimer = 0
   save: PersistState
   audio = new GameAudio()
   stats: DerivedStats
@@ -251,12 +257,11 @@ export class GameEngine {
   raf = 0
   onHud: ((snap: HudSnapshot) => void) | null = null
 
-  constructor(canvas: HTMLCanvasElement, save: PersistState) {
-    const ctx = canvas.getContext('2d')
-    if (!ctx) throw new Error('無法建立畫布')
+  constructor(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement, save: PersistState) {
     this.canvas = canvas
-    this.ctx = ctx
+    this.overlay = overlay
     this.save = save
+    this.iso = new IsoRenderer(canvas, overlay, save.sect)
     this.audio.setMuted(save.muted)
     ensureSkillSave(this.save)
     ensureGems(this.save)
@@ -268,9 +273,25 @@ export class GameEngine {
     this.px = save.px ?? layout.spawnX
     this.py = save.py ?? layout.spawnY
     this.mouseWorld = { x: this.px, y: this.py }
+    this.nav = this.buildNav()
+    const snapped = this.nav.nearestWalkable(this.px, this.py)
+    this.px = snapped.x
+    this.py = snapped.y
     this.loadMapActors()
     this.pushLog(`踏入${MAPS[this.save.mapId].name}，江湖路遠。`, 'info')
     this.exposeDebug()
+  }
+
+  private buildNav(): NavGrid {
+    const anchors = [
+      { x: this.px, y: this.py },
+      ...layoutOf(this.viewMapId()).npcs.map((n) => ({ x: n.x, y: n.y })),
+      ...layoutOf(this.viewMapId()).portals.map((p) => ({ x: p.x, y: p.y })),
+      ...layoutOf(this.viewMapId()).camps.map((c) => ({ x: c.x, y: c.y })),
+      layoutOf(this.viewMapId()).boss,
+      { x: layoutOf(this.viewMapId()).spawnX, y: layoutOf(this.viewMapId()).spawnY },
+    ]
+    return new NavGrid(navSpecFor(this.dungeon ? this.save.mapId : this.viewMapId(), this.dungeon?.id ?? null, anchors))
   }
 
   viewMapId(): MapId {
@@ -297,6 +318,7 @@ export class GameEngine {
     this.running = false
     cancelAnimationFrame(this.raf)
     this.persist()
+    this.iso.dispose()
   }
 
   resize(): void {
@@ -304,9 +326,7 @@ export class GameEngine {
     this.dpr = Math.min(2, window.devicePixelRatio || 1)
     this.viewW = Math.max(320, rect.width)
     this.viewH = Math.max(320, rect.height)
-    this.canvas.width = Math.floor(this.viewW * this.dpr)
-    this.canvas.height = Math.floor(this.viewH * this.dpr)
-    this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0)
+    this.iso.resize(this.viewW, this.viewH, this.dpr)
   }
 
   setMove(mx: number, my: number): void {
@@ -377,7 +397,7 @@ export class GameEngine {
     const loot = this.loot.find((d) => d.settled && dist(d.x, d.y, x, y) < 34)
     if (loot) {
       this.pending = { kind: 'loot', id: loot.id, x: loot.x, y: loot.y }
-      this.pointerTarget = { x: loot.x, y: loot.y }
+      this.setPath(loot.x, loot.y)
       this.destRing = { x: loot.x, y: loot.y, life: 0.7 }
       if (dist(loot.x, loot.y, this.px, this.py) < 40) this.pickup(loot)
       return
@@ -385,7 +405,7 @@ export class GameEngine {
     const npc = this.npcs.find((n) => dist(n.x, n.y, x, y) < 42)
     if (npc) {
       this.pending = { kind: 'npc', id: npc.id, x: npc.x, y: npc.y }
-      this.pointerTarget = { x: npc.x, y: npc.y + 18 }
+      this.setPath(npc.x, npc.y + 18)
       this.destRing = { x: npc.x, y: npc.y, life: 0.8 }
       if (dist(npc.x, npc.y, this.px, this.py) < 70) this.openDialogue(npc)
       return
@@ -393,7 +413,7 @@ export class GameEngine {
     const portal = this.portals.find((p) => dist(p.x, p.y, x, y) < 56)
     if (portal) {
       this.pending = { kind: 'portal', id: portal.id, x: portal.x, y: portal.y }
-      this.pointerTarget = { x: portal.x, y: portal.y }
+      this.setPath(portal.x, portal.y)
       this.destRing = { x: portal.x, y: portal.y, life: 0.8 }
       return
     }
@@ -402,23 +422,32 @@ export class GameEngine {
       if (this.targetId === enemy.id) {
         this.pending = { kind: 'attack', id: enemy.id, x: enemy.x, y: enemy.y }
         this.queuedSkill = -1
-        this.pointerTarget = { x: enemy.x, y: enemy.y }
+        this.setPath(enemy.x, enemy.y)
       } else {
         this.lockTarget(enemy)
       }
       return
     }
-    this.pending = { kind: 'move', x, y }
-    this.pointerTarget = { x, y }
-    this.destRing = { x, y, life: 0.9 }
+    const dest = this.nav.nearestWalkable(x, y)
+    this.pending = { kind: 'move', x: dest.x, y: dest.y }
+    this.setPath(dest.x, dest.y)
+    this.destRing = { x: dest.x, y: dest.y, life: 0.9 }
   }
 
   screenToWorld(sx: number, sy: number): { x: number; y: number } {
-    return { x: sx + this.camX, y: sy + this.camY }
+    return this.iso.screenToWorld(sx, sy)
   }
 
   worldToScreen(x: number, y: number): { x: number; y: number } {
-    return { x: x - this.camX, y: y - this.camY }
+    return this.iso.worldToScreen(x, y, 40)
+  }
+
+  private setPath(x: number, y: number): void {
+    const goal = this.nav.nearestWalkable(x, y)
+    this.pathGoal = goal
+    this.waypoints = this.nav.findPath(this.px, this.py, goal.x, goal.y)
+    this.pointerTarget = this.waypoints[0] ?? goal
+    this.pathTimer = 0.28
   }
 
   toggleAuto(): void {
@@ -496,7 +525,7 @@ export class GameEngine {
 
   toggleMount(): void {
     if (!this.save.mountUnlocked) {
-      this.note('尚未獲得坐騎，先向村長覆命')
+      this.note('尚未獲得坐騎')
       return
     }
     this.save.mounted = !this.save.mounted
@@ -642,7 +671,7 @@ export class GameEngine {
       this.save.mountTier = 0
       this.save.mounted = true
       this.refreshStats()
-      this.note('獲得坐騎：棗紅駿馬！')
+      this.note('坐騎進階就緒：青雲駿馬！')
     }
     if (def.step === 4) this.save.snakeGalls = 0
     if (def.step === 1) this.grantSkillBook('earth-slash', true)
@@ -1432,8 +1461,9 @@ export class GameEngine {
       mx /= len
       my /= len
     }
-    this.input.mx = mx
-    this.input.my = my
+    const s = Math.SQRT1_2
+    this.input.mx = mx * s + my * s
+    this.input.my = -mx * s + my * s
     if (len > 0.15) {
       this.pointerTarget = null
       this.pending = null
@@ -1465,8 +1495,9 @@ export class GameEngine {
       this.qgTime -= dt
       const t = 1 - this.qgTime / this.qgDur
       this.z = Math.sin(t * Math.PI) * qg.jump
-      this.px += this.qgDx * dt
-      this.py += this.qgDy * dt
+      const qn = this.nav.tryMove(this.px, this.py, this.px + this.qgDx * dt, this.py + this.qgDy * dt)
+      this.px = qn.x
+      this.py = qn.y
       this.afterimages.push({
         x: this.px,
         y: this.py,
@@ -1495,20 +1526,41 @@ export class GameEngine {
       const d = Math.hypot(dx, dy)
       if (d < chase.stop) {
         this.pointerTarget = null
+        this.waypoints = []
       } else {
-        mx = dx / d
-        my = dy / d
+        this.pathTimer -= dt
+        if (this.pathTimer <= 0 || !this.waypoints.length) this.setPath(chase.x, chase.y)
+        const wp = this.waypoints[0] ?? chase
+        const wdx = wp.x - this.px
+        const wdy = wp.y - this.py
+        const wd = Math.hypot(wdx, wdy) || 1
+        if (wd < 14) this.waypoints.shift()
+        mx = wdx / wd
+        my = wdy / wd
       }
     } else if (this.pointerTarget && Math.hypot(mx, my) < 0.1) {
-      const dx = this.pointerTarget.x - this.px
-      const dy = this.pointerTarget.y - this.py
-      const d = Math.hypot(dx, dy)
-      if (d < 8) {
-        this.pointerTarget = null
-        if (this.autoPathing && !this.pending) this.autoPathing = false
+      if (this.waypoints.length) {
+        const wp = this.waypoints[0]!
+        if (Math.hypot(wp.x - this.px, wp.y - this.py) < 14) this.waypoints.shift()
+        this.pointerTarget = this.waypoints[0] ?? this.pathGoal
+      }
+      const dest = this.pointerTarget
+      if (!dest) {
+        mx = 0
+        my = 0
       } else {
-        mx = dx / d
-        my = dy / d
+        const dx = dest.x - this.px
+        const dy = dest.y - this.py
+        const d = Math.hypot(dx, dy)
+        if (d < 8) {
+          this.pointerTarget = null
+          this.waypoints = []
+          this.pathGoal = null
+          if (this.autoPathing && !this.pending) this.autoPathing = false
+        } else {
+          mx = dx / d
+          my = dy / d
+        }
       }
     }
 
@@ -1521,8 +1573,9 @@ export class GameEngine {
       this.facing = Math.atan2(my, mx)
       if (Math.abs(mx) > 0.08) this.faceRight = mx > 0
       const spd = this.stats.spd * (this.save.mounted ? 1 : 0.92)
-      this.px += mx * spd * dt
-      this.py += my * spd * dt
+      const moved = this.nav.tryMove(this.px, this.py, this.px + mx * spd * dt, this.py + my * spd * dt, this.save.mounted ? 18 : 14)
+      this.px = moved.x
+      this.py = moved.y
       if (this.save.mounted) {
         this.mountTrails.push({
           x: this.px - mx * 18,
@@ -2286,7 +2339,7 @@ export class GameEngine {
 
   private pathTo(x: number, y: number): void {
     this.autoPathing = true
-    this.pointerTarget = { x, y }
+    this.setPath(x, y)
     this.pending = { kind: 'move', x, y }
     this.destRing = { x, y, life: 0.8 }
   }
@@ -2467,8 +2520,9 @@ export class GameEngine {
     const d = dist(e.x, e.y, tx, ty) || 1
     const dx = (tx - e.x) / d
     const dy = (ty - e.y) / d
-    e.x += dx * spd * dt
-    e.y += dy * spd * dt
+    const moved = this.nav.tryMove(e.x, e.y, e.x + dx * spd * dt, e.y + dy * spd * dt, 12)
+    e.x = moved.x
+    e.y = moved.y
     e.facing = Math.atan2(dy, dx)
     if (Math.abs(dx) > 0.05) e.faceRight = dx > 0
   }
@@ -2512,8 +2566,9 @@ export class GameEngine {
     const d = dist(p.x, p.y, tx, ty) || 1
     const dx = (tx - p.x) / d
     const dy = (ty - p.y) / d
-    p.x += dx * spd * dt
-    p.y += dy * spd * dt
+    const moved = this.nav.tryMove(p.x, p.y, p.x + dx * spd * dt, p.y + dy * spd * dt, 12)
+    p.x = moved.x
+    p.y = moved.y
     if (Math.abs(dx) > 0.05) p.faceRight = dx > 0
   }
 
@@ -2750,14 +2805,50 @@ export class GameEngine {
   private clampPlayer(): void {
     this.px = clamp(this.px, 24, WORLD_W - 24)
     this.py = clamp(this.py, 24, WORLD_H - 24)
+    if (!this.nav.walkable(this.px, this.py)) {
+      const snap = this.nav.nearestWalkable(this.px, this.py)
+      this.px = snap.x
+      this.py = snap.y
+    }
   }
 
   private updateCamera(dt: number): void {
-    const tx = clamp(this.px - this.viewW / 2, 0, Math.max(0, WORLD_W - this.viewW))
-    const ty = clamp(this.py - this.viewH / 2, 0, Math.max(0, WORLD_H - this.viewH))
+    const tx = this.px - this.viewW / 2
+    const ty = this.py - this.viewH / 2
     const k = 1 - Math.exp(-dt * 7.5)
     this.camX += (tx - this.camX) * k
     this.camY += (ty - this.camY) * k
+  }
+
+  applyDemo(kind: string): void {
+    this.save.mountUnlocked = true
+    this.save.mounted = true
+    this.save.autoMount = true
+    this.refreshStatsSoft()
+    if (kind === 'combat' || kind === 'mobile') {
+      const camp = layoutOf('bamboo').camps[0]!
+      const spot = this.nav.nearestWalkable(camp.x, camp.y + 40)
+      this.px = spot.x
+      this.py = spot.y
+      this.autoBattle = true
+      this.combo = kind === 'mobile' ? 36 : 77
+      this.comboTimer = 4
+      this.comboBanner = ''
+      this.comboBannerLife = 0
+      const prey = this.enemies.find((e) => e.alive && e.campId === camp.id)
+      if (prey) this.lockTarget(prey)
+    } else if (kind === 'dungeon') {
+      this.enterDungeon('combo')
+      this.autoBattle = true
+      this.combo = 58
+      this.comboTimer = 4
+    } else {
+      const spot = this.nav.nearestWalkable(500, 1088)
+      this.px = spot.x
+      this.py = spot.y
+      this.save.mounted = true
+    }
+    this.updateCamera(1)
   }
 
   private slashFx(reach: number, color: string): void {
@@ -2834,6 +2925,7 @@ export class GameEngine {
   }
 
   private loadMapActors(): void {
+    this.nav = this.buildNav()
     if (this.dungeon) {
       this.npcs = []
       this.portals = []
@@ -2841,6 +2933,10 @@ export class GameEngine {
       this.enemies = []
       this.buildProps()
       this.spawnDungeonWave()
+      this.nav = this.buildNav()
+      const snapped = this.nav.nearestWalkable(this.px, this.py)
+      this.px = snapped.x
+      this.py = snapped.y
       this.updateCamera(1)
       return
     }
@@ -2857,6 +2953,10 @@ export class GameEngine {
     this.buildProps()
     this.spawnCamps()
     this.spawnJianghu()
+    this.nav = this.buildNav()
+    const snapped = this.nav.nearestWalkable(this.px, this.py)
+    this.px = snapped.x
+    this.py = snapped.y
     this.updateCamera(1)
   }
 
@@ -2867,13 +2967,14 @@ export class GameEngine {
       for (let i = 0; i < camp.count; i++) {
         const ang = (i / camp.count) * Math.PI * 2 + hash(i + camp.x)
         const rad = 36 + hash(i * 3.1 + camp.y) * (camp.radius * 0.55)
+        const spot = this.nav.nearestWalkable(camp.x + Math.cos(ang) * rad, camp.y + Math.sin(ang) * rad)
         this.enemies.push(
           this.makeEnemy({
             name: camp.mobName,
             sprite: camp.sprite,
             campId: camp.id,
-            x: camp.x + Math.cos(ang) * rad,
-            y: camp.y + Math.sin(ang) * rad,
+            x: spot.x,
+            y: spot.y,
             boss: false,
             elite: !!camp.elite || i === 0,
             level: Math.max(1, this.save.level + mapIndex * 2),
@@ -2962,17 +3063,21 @@ export class GameEngine {
 
   private spawnJianghu(): void {
     const layout = layoutOf(this.save.mapId)
-    this.jianghu = JIANGHU_NAMES.slice(0, 5).map((p, i) => {
+    this.jianghu = JIANGHU_NAMES.slice(0, 6).map((p, i) => {
       const camp = layout.camps[i % layout.camps.length]!
+      const town = i < 3
+      const x = town ? layout.spawnX + rand(-70, 90) : camp.x + rand(-50, 50)
+      const y = town ? layout.spawnY + rand(-50, 40) : camp.y + rand(-40, 40)
+      const spot = this.nav.nearestWalkable(x, y)
       return {
         id: this.nextId++,
         name: p.name,
         title: p.title,
         sect: p.sect,
-        x: camp.x + rand(-50, 50),
-        y: camp.y + rand(-40, 40),
-        destX: camp.x,
-        destY: camp.y,
+        x: spot.x,
+        y: spot.y,
+        destX: town ? layout.spawnX : camp.x,
+        destY: town ? layout.spawnY : camp.y,
         faceRight: true,
         mounted: true,
         mountTier: p.mountTier,
@@ -3386,7 +3491,7 @@ export class GameEngine {
     this.enemies = []
     if (run.id === 'combo') {
       const bossWave = run.wave === 8
-      const count = bossWave ? 1 : 6 + run.wave
+      const count = bossWave ? 1 : Math.min(20, 16 + run.wave)
       for (let i = 0; i < count; i++) {
         const ang = (i / count) * Math.PI * 2
         const rad = bossWave ? 0 : 70 + (i % 3) * 28
@@ -3404,7 +3509,7 @@ export class GameEngine {
         )
       }
     } else if (run.id === 'maze') {
-      const count = 2 + run.wave
+      const count = 8 + run.wave
       for (let i = 0; i < count; i++) {
         const ang = (i / count) * Math.PI * 2
         this.enemies.push(
@@ -3513,8 +3618,15 @@ export class GameEngine {
     const dy = this.py - cart.cartY
     const d = Math.hypot(dx, dy) || 1
     if (d > 46) {
-      cart.cartX += (dx / d) * Math.min(d - 40, 150 * dt)
-      cart.cartY += (dy / d) * Math.min(d - 40, 150 * dt)
+      const moved = this.nav.tryMove(
+        cart.cartX,
+        cart.cartY,
+        cart.cartX + (dx / d) * Math.min(d - 40, 150 * dt),
+        cart.cartY + (dy / d) * Math.min(d - 40, 150 * dt),
+        16,
+      )
+      cart.cartX = moved.x
+      cart.cartY = moved.y
     }
     cart.traveled += Math.hypot(dx, dy) * dt
     if (cart.wave === 0 && ((this.save.mapId === 'bamboo' && this.px > 980) || cart.traveled > 180)) {
@@ -3597,7 +3709,7 @@ export class GameEngine {
   }
 
   draw(): void {
-    drawWorld(this)
+    this.iso.sync(this, 1 / 60)
   }
 }
 

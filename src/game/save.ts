@@ -45,7 +45,7 @@ export function createNewSave(name: string, sect: SectId): PersistState {
     qinggongTier: 0,
     mountTier: 0,
     mountBlessing: 0,
-    mounted: false,
+    mounted: true,
     autoMount: true,
     muted: false,
     playTime: 0,
@@ -59,7 +59,7 @@ export function createNewSave(name: string, sect: SectId): PersistState {
     questKills: 0,
     questLooted: false,
     snakeGalls: 0,
-    mountUnlocked: false,
+    mountUnlocked: true,
     dailyKills: 0,
     dailyDone: false,
     talkedNpcs: [],
@@ -102,8 +102,8 @@ function migrate(data: PersistState): PersistState {
   if (data.questKills == null) data.questKills = 0
   if (data.questLooted == null) data.questLooted = false
   if (data.snakeGalls == null) data.snakeGalls = 0
-  if (data.mountUnlocked == null) data.mountUnlocked = data.mountTier > 0 || data.mounted || (data.mainQuest ?? 1) >= 4
-  if (!data.mountUnlocked) data.mounted = false
+  if (data.mountUnlocked == null) data.mountUnlocked = true
+  data.mountUnlocked = true
   if (data.dailyKills == null) data.dailyKills = 0
   if (data.dailyDone == null) data.dailyDone = false
   if (!data.talkedNpcs) data.talkedNpcs = []

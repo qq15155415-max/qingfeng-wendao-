@@ -6,9 +6,19 @@ import { CreateScreen } from './ui/CreateScreen'
 import { GameScreen } from './ui/GameScreen'
 import { LoadingScreen } from './ui/LoadingScreen'
 
+function demoKind(): string {
+  return new URLSearchParams(window.location.search).get('demo') ?? ''
+}
+
 export default function App() {
+  const demo = useMemo(() => demoKind(), [])
   const existing = useMemo(() => loadSave(), [])
-  const [save, setSave] = useState<PersistState | null>(null)
+  const [save, setSave] = useState<PersistState | null>(() => {
+    if (!demo) return null
+    const fresh = createNewSave('青衫客', 'qinglian')
+    writeSave(fresh)
+    return fresh
+  })
   const [seenSave, setSeenSave] = useState(hasSave())
   const [loaded, setLoaded] = useState(0)
   const [ready, setReady] = useState(false)
@@ -61,5 +71,5 @@ export default function App() {
     )
   }
 
-  return <GameScreen save={save} onReset={reset} />
+  return <GameScreen save={save} onReset={reset} demo={demo} />
 }

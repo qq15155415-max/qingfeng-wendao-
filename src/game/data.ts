@@ -237,7 +237,7 @@ export const SECTS: Record<SectId, SectDef> = {
 export const MAPS: Record<MapId, MapDef> = {
   bamboo: {
     id: 'bamboo',
-    name: '竹林幽徑',
+    name: '青雲城・竹林城郊',
     desc: '翠竹夾道，盜匪出沒。初入江湖的試煉之地。',
     unlockLevel: 1,
     sky: ['#163024', '#0d1a14'],
@@ -361,7 +361,7 @@ export const QINGGONG = [
 ]
 
 export const MOUNTS = [
-  { name: '棗紅駿馬', spd: 1.12, atk: 4, hp: 20, power: 40, color: '#a14a32', mane: '#5a2418' },
+  { name: '青雲駿馬', spd: 1.12, atk: 4, hp: 20, power: 40, color: '#a14a32', mane: '#5a2418' },
   { name: '踏雪白駒', spd: 1.2, atk: 8, hp: 40, power: 90, color: '#e8eef4', mane: '#b7c4d0' },
   { name: '蒼狼戰騎', spd: 1.28, atk: 14, hp: 70, power: 160, color: '#6d7c8a', mane: '#2f3a44' },
   { name: '赤焰麒麟', spd: 1.36, atk: 24, hp: 110, power: 260, color: '#e25822', mane: '#ffb347' },

@@ -130,9 +130,9 @@ export const MAP_LAYOUTS: Record<MapId, MapLayout> = {
       { id: 'boss', name: '鎮守祭壇', kind: 'boss', x: 2088, y: 286, radius: 190 },
     ],
     camps: [
-      { id: 'bandit', name: '山賊營地', x: 980, y: 760, radius: 150, count: 6, mobName: '落草山賊', sprite: 'bandit' },
-      { id: 'serpent', name: '碧鱗蛇澤', x: 1480, y: 1088, radius: 154, count: 6, mobName: '碧鱗妖蛇', sprite: 'serpent' },
-      { id: 'golem', name: '石衛古陣', x: 1688, y: 430, radius: 148, count: 6, mobName: '青竹石衛', sprite: 'golem' },
+      { id: 'bandit', name: '山賊營地', x: 980, y: 760, radius: 150, count: 14, mobName: '落草山賊', sprite: 'bandit' },
+      { id: 'serpent', name: '碧鱗蛇澤', x: 1480, y: 1088, radius: 154, count: 14, mobName: '碧鱗妖蛇', sprite: 'serpent' },
+      { id: 'golem', name: '石衛古陣', x: 1688, y: 430, radius: 148, count: 14, mobName: '青竹石衛', sprite: 'golem' },
     ],
     npcs: BAMBOO_NPCS,
     portals: portals([{ id: 'to-desert', x: 2268, y: 742, dest: 'desert', recLevel: 5 }]),
@@ -177,9 +177,9 @@ export const MAP_LAYOUTS: Record<MapId, MapLayout> = {
       { id: 'boss', name: '蠍王祭壇', kind: 'boss', x: 2090, y: 270, radius: 190 },
     ],
     camps: [
-      { id: 'golem', name: '石衛荒原', x: 980, y: 720, radius: 150, count: 6, mobName: '荒漠石衛', sprite: 'golem' },
-      { id: 'serpent', name: '沙蠍巢穴', x: 1500, y: 1100, radius: 150, count: 6, mobName: '沙蠍', sprite: 'serpent' },
-      { id: 'bandit', name: '馬賊營地', x: 1680, y: 420, radius: 148, count: 6, mobName: '荒原馬賊', sprite: 'bandit' },
+      { id: 'golem', name: '石衛荒原', x: 980, y: 720, radius: 150, count: 14, mobName: '荒漠石衛', sprite: 'golem' },
+      { id: 'serpent', name: '沙蠍巢穴', x: 1500, y: 1100, radius: 150, count: 14, mobName: '沙蠍', sprite: 'serpent' },
+      { id: 'bandit', name: '馬賊營地', x: 1680, y: 420, radius: 148, count: 14, mobName: '荒原馬賊', sprite: 'bandit' },
     ],
     npcs: villageNpcs('desert', 360, 1068, '驛站掌櫃'),
     portals: portals([
@@ -227,9 +227,9 @@ export const MAP_LAYOUTS: Record<MapId, MapLayout> = {
       { id: 'boss', name: '妖將寒壇', kind: 'boss', x: 2090, y: 270, radius: 190 },
     ],
     camps: [
-      { id: 'golem', name: '霜甲古陣', x: 980, y: 720, radius: 150, count: 6, mobName: '霜甲衛', sprite: 'golem' },
-      { id: 'serpent', name: '寒潭蛟窟', x: 1500, y: 1100, radius: 150, count: 6, mobName: '寒潭蛟奴', sprite: 'serpent' },
-      { id: 'bandit', name: '冰崖刀客', x: 1680, y: 420, radius: 148, count: 6, mobName: '冰魄刀客', sprite: 'bandit' },
+      { id: 'golem', name: '霜甲古陣', x: 980, y: 720, radius: 150, count: 14, mobName: '霜甲衛', sprite: 'golem' },
+      { id: 'serpent', name: '寒潭蛟窟', x: 1500, y: 1100, radius: 150, count: 14, mobName: '寒潭蛟奴', sprite: 'serpent' },
+      { id: 'bandit', name: '冰崖刀客', x: 1680, y: 420, radius: 148, count: 14, mobName: '冰魄刀客', sprite: 'bandit' },
     ],
     npcs: villageNpcs('frost', 360, 1068, '棧道守將'),
     portals: portals([
@@ -277,9 +277,9 @@ export const MAP_LAYOUTS: Record<MapId, MapLayout> = {
       { id: 'boss', name: '鎮殿魔壇', kind: 'boss', x: 2090, y: 270, radius: 200 },
     ],
     camps: [
-      { id: 'golem', name: '傀儡古陣', x: 980, y: 720, radius: 150, count: 6, mobName: '祭壇傀儡', sprite: 'golem' },
-      { id: 'serpent', name: '血符蛇窟', x: 1500, y: 1100, radius: 150, count: 6, mobName: '血符妖蛇', sprite: 'serpent' },
-      { id: 'bandit', name: '祭司營地', x: 1680, y: 420, radius: 148, count: 7, mobName: '玄冥祭司', sprite: 'bandit' },
+      { id: 'golem', name: '傀儡古陣', x: 980, y: 720, radius: 150, count: 14, mobName: '祭壇傀儡', sprite: 'golem' },
+      { id: 'serpent', name: '血符蛇窟', x: 1500, y: 1100, radius: 150, count: 14, mobName: '血符妖蛇', sprite: 'serpent' },
+      { id: 'bandit', name: '祭司營地', x: 1680, y: 420, radius: 148, count: 15, mobName: '玄冥祭司', sprite: 'bandit' },
     ],
     npcs: villageNpcs('altar', 360, 1068, '守壇道人'),
     portals: portals([{ id: 'to-frost', x: 150, y: 760, dest: 'frost', recLevel: 10 }]),

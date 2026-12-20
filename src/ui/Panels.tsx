@@ -43,7 +43,6 @@ import {
   totalMeridian,
 } from '../game/formulas'
 import { assetUrl } from '../game/assets'
-import { mountArt } from '../game/render'
 import {
   MARTIAL_SKILLS,
   isSkillBook,
@@ -460,7 +459,19 @@ export function Panels({ panel, hud, engine, onClose, onReset }: Props) {
             {panel === 'mount' && mountTab === 'mount' && (
               <>
                 <div className="mount-hero" style={{ ['--mount' as string]: MOUNTS[hud.mountTier]!.color }}>
-                  <img className="mount-preview" src={assetUrl(mountArt(hud.mountTier))} alt={hud.mountName} />
+                  <img
+                    className="mount-preview"
+                    src={assetUrl(
+                      hud.mountTier >= 4
+                        ? 'mounts/mount_dragon.webp'
+                        : hud.mountTier >= 3
+                          ? 'mounts/mount_phoenix.webp'
+                          : hud.mountTier >= 2
+                            ? 'mounts/mount_wolf.webp'
+                            : 'mounts/mount_horse.webp',
+                    )}
+                    alt={hud.mountName}
+                  />
                   <div>
                     <h3>{hud.mountName}</h3>
                     <p>
