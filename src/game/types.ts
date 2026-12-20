@@ -194,8 +194,23 @@ export interface QuestHud {
 export interface MinimapDot {
   x: number
   y: number
-  kind: 'mob' | 'boss' | 'npc' | 'portal' | 'player' | 'camp' | 'safe' | 'cart'
+  kind: 'mob' | 'boss' | 'npc' | 'portal' | 'player' | 'camp' | 'safe' | 'cart' | 'quest'
   label?: string
+  mark?: '' | '!' | '?'
+}
+
+export interface MinimapFrame {
+  mapId: MapId
+  mapName: string
+  mapArt: MapDef['art'] | 'v3/map_dungeon_arena.webp'
+  px: number
+  py: number
+  facing: number
+  worldW: number
+  worldH: number
+  dots: MinimapDot[]
+  questTarget: { x: number; y: number } | null
+  dungeon: boolean
 }
 
 export interface TargetFrame {
@@ -317,6 +332,7 @@ export interface HudSnapshot {
   savedAt: number
   px: number
   py: number
+  facing: number
   worldW: number
   worldH: number
   bossName: string

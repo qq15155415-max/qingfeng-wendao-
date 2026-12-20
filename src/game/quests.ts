@@ -497,7 +497,7 @@ export function autoQuestPlan(save: PersistState): AutoQuestPlan | null {
         y: npc.npc.y,
         label: npc.npc.name,
         npcKey: 'daily',
-        status: `自動任務中：前往${npc.npc.name}接取懸賞`,
+        status: `自動任務 · 接取懸賞 · ${npc.npc.name}`,
       }
     }
     if (kills >= DAILY_QUEST.need) {
@@ -510,7 +510,7 @@ export function autoQuestPlan(save: PersistState): AutoQuestPlan | null {
         y: npc.npc.y,
         label: npc.npc.name,
         npcKey: 'daily',
-        status: '自動任務中：返回交付任務',
+        status: `自動任務 · 交付懸賞 · ${npc.npc.name}`,
       }
     }
     const camp = campOnMap(save.mapId)
@@ -522,7 +522,7 @@ export function autoQuestPlan(save: PersistState): AutoQuestPlan | null {
       y: camp.y,
       label: camp.name,
       campId: camp.id,
-      status: `自動任務中：日常除魔 (${Math.min(DAILY_QUEST.need, kills)}/${DAILY_QUEST.need})`,
+      status: `自動任務 · 日常除魔 ${Math.min(DAILY_QUEST.need, kills)}/${DAILY_QUEST.need}`,
     }
   }
 
@@ -540,7 +540,7 @@ export function autoQuestPlan(save: PersistState): AutoQuestPlan | null {
       y: npc.npc.y,
       label: npc.npc.name,
       npcKey: def.giver,
-      status: `自動任務中：前往${npc.npc.name}接取任務`,
+      status: `自動任務 · 接取 · ${npc.npc.name}`,
     }
   }
 
@@ -555,7 +555,7 @@ export function autoQuestPlan(save: PersistState): AutoQuestPlan | null {
       y: npc.npc.y,
       label: npc.npc.name,
       npcKey: def.turnIn,
-      status: '自動任務中：返回交付任務',
+      status: `自動任務 · 交付 · ${npc.npc.name}`,
     }
   }
 
@@ -571,7 +571,7 @@ export function autoQuestPlan(save: PersistState): AutoQuestPlan | null {
       label: camp.name,
       campId: camp.id,
       mobName: def.mobName,
-      status: `自動任務中：擊殺${def.mobName ?? '妖邪'} (${progress}/${def.need})`,
+      status: `自動任務 · 擊殺${def.mobName ?? '妖邪'} ${progress}/${def.need}`,
     }
   }
 
@@ -586,10 +586,10 @@ export function autoQuestPlan(save: PersistState): AutoQuestPlan | null {
       y: layout.boss.y,
       label: layout.boss.name,
       status: needLoot
-        ? '自動任務中：拾取鎮守掉落'
+        ? '自動任務 · 拾取鎮守掉落'
         : killed
-          ? '自動任務中：返回交付任務'
-          : `自動任務中：討伐${layout.boss.name}`,
+          ? '自動任務 · 返回交付任務'
+          : `自動任務 · 討伐${layout.boss.name}`,
     }
   }
 
@@ -603,7 +603,7 @@ export function autoQuestPlan(save: PersistState): AutoQuestPlan | null {
       y: npc.npc.y,
       label: npc.npc.name,
       npcKey: 'smith',
-      status: '自動任務中：前往鐵山強化裝備',
+      status: '自動任務 · 強化裝備 · 鐵山',
     }
   }
 
@@ -617,7 +617,7 @@ export function autoQuestPlan(save: PersistState): AutoQuestPlan | null {
       y: npc.npc.y,
       label: npc.npc.name,
       npcKey: 'tamer',
-      status: '自動任務中：前往馴獸使者修行',
+      status: '自動任務 · 坐騎／經脈修行',
     }
   }
 
@@ -628,7 +628,7 @@ export function autoQuestPlan(save: PersistState): AutoQuestPlan | null {
     x: layout.spawnX,
     y: layout.spawnY,
     label: def.title,
-    status: `自動任務中：${def.title}`,
+    status: `自動任務 · ${def.title}`,
   }
 }
 
