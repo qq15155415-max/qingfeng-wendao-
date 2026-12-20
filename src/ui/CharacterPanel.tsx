@@ -7,6 +7,7 @@ import { TITLES } from '../game/titles'
 import type { GameEngine } from '../game/engine'
 import type { GemId, HudSnapshot, Item, PanelId, SlotId } from '../game/types'
 import { GearIcon } from './GearIcon'
+import { LiveHeroPreviewCanvas } from './LiveHeroPreviewCanvas'
 
 type ExtraId = 'mount' | 'bow' | 'meridian' | 'qinggong' | 'title' | 'rank'
 
@@ -260,8 +261,7 @@ export function CharacterPanel({
           <div className="aojian-hero-frame">
             <CloudFiligree />
             <div className="aojian-hero-well">
-              <img src={assetUrl('ui/hero_showcase.webp')} alt="俠客全身像" />
-              <span className="aojian-medallion" />
+              <LiveHeroPreviewCanvas engine={engine} />
             </div>
             <div className="aojian-relic-row">
               <span className="aojian-cloud-orn left" />

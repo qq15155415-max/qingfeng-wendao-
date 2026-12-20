@@ -237,6 +237,7 @@ export class GameEngine {
   mountFrame = 0
   walkFrame = 0
   mountFlash = 0
+  gearFlash = 0
   stridePhase = 0
   faceBlend = 1
   ribbons: { x: number; y: number; px: number; py: number }[][] = []
@@ -820,9 +821,11 @@ export class GameEngine {
     this.save.equipment[item.slot] = item
     if (prev) this.save.inventory.push(prev)
     this.refreshStats()
-    this.note(`裝備${item.name}`)
+    this.gearFlash = 0.7
+    this.note(`換裝成功 · ${item.name}`)
     this.persist()
     this.audio.equipGear()
+    this.emitHud()
   }
 
   unequip(slot: SlotId): void {
@@ -835,12 +838,17 @@ export class GameEngine {
     this.save.equipment[slot] = null
     this.save.inventory.push(item)
     this.refreshStats()
+    this.gearFlash = 0.7
+    this.note(`卸下${item.name}`)
     this.persist()
+    this.emitHud()
   }
 
   autoEquip(): void {
     const n = this.autoEquipSilent()
-    this.note(n ? `一鍵裝備完成，更換${n}件` : '目前已是最佳裝備')
+    if (n) this.gearFlash = 0.7
+    this.note(n ? `換裝成功 · 更換${n}件` : '目前已是最佳裝備')
+    this.emitHud()
   }
 
   private autoEquipSilent(): number {
@@ -929,6 +937,7 @@ export class GameEngine {
     this.save.gold -= cost.gold
     if (Math.random() <= enhanceChance(item.enhance)) {
       item.enhance += 1
+      this.gearFlash = 0.7
       this.note(`${item.name} 強化成功 +${item.enhance}`)
       this.audio.gearEnhance()
     } else {
@@ -937,6 +946,7 @@ export class GameEngine {
     }
     this.refreshStats()
     this.persist()
+    this.emitHud()
   }
 
   upgradeMeridian(id: MeridianId): void {
@@ -1267,6 +1277,7 @@ export class GameEngine {
         combo: buildLeaderboard(this.save, 'combo', this.stats.power).playerRank,
         mount: buildLeaderboard(this.save, 'mount', this.stats.power).playerRank,
         meridian: buildLeaderboard(this.save, 'meridian', this.stats.power).playerRank,
+        gear: buildLeaderboard(this.save, 'gear', this.stats.power).playerRank,
       },
       level: this.save.level,
       exp: this.save.exp,
@@ -1629,7 +1640,7 @@ export class GameEngine {
     } else if (rank < prev) {
       this.save.bestRank = rank
       if (this.rankToastCd <= 0) {
-        if (rank <= 1) this.note('恭喜登上江湖榜首！解鎖稱號【天下第一 · 武林至尊】')
+        if (rank <= 1) this.note('恭喜登上江湖榜首！解鎖稱號【天下第一】')
         else if (rank <= 10) this.note(`恭喜躋身江湖十傑！目前最佳第 ${rank} 名`)
         else this.note(`江湖排名上升至第 ${rank} 名`)
         this.rankToastCd = 4
@@ -1642,6 +1653,23 @@ export class GameEngine {
     if (titleUnlocked(this.save, 'qijing')) unlocked.add('qijing')
     if (titleUnlocked(this.save, 'jingmai')) unlocked.add('jingmai')
     if (titleUnlocked(this.save, 'shenbing')) unlocked.add('shenbing')
+    const ranks = {
+      power: buildLeaderboard(this.save, 'power', this.stats.power).playerRank,
+      level: buildLeaderboard(this.save, 'level', this.stats.power).playerRank,
+      combo: buildLeaderboard(this.save, 'combo', this.stats.power).playerRank,
+      mount: buildLeaderboard(this.save, 'mount', this.stats.power).playerRank,
+      meridian: buildLeaderboard(this.save, 'meridian', this.stats.power).playerRank,
+      gear: buildLeaderboard(this.save, 'gear', this.stats.power).playerRank,
+    }
+    if (ranks.power <= 1) unlocked.add('tianxia')
+    if (ranks.level <= 1) unlocked.add('zongshi')
+    if (ranks.mount <= 1) unlocked.add('shenqi')
+    if (ranks.meridian <= 1) unlocked.add('qijingzun')
+    if (ranks.combo <= 1) unlocked.add('wanren')
+    if (ranks.gear <= 1) unlocked.add('jujiang')
+    if (ranks.power <= 3 || ranks.level <= 3 || ranks.combo <= 3 || ranks.mount <= 3 || ranks.meridian <= 3 || ranks.gear <= 3) {
+      unlocked.add('bangshang')
+    }
     this.save.unlockedTitles = [...unlocked] as TitleId[]
     if (!this.save.titleId || !unlocked.has(this.save.titleId)) this.save.titleId = 'churu'
   }
@@ -1783,6 +1811,7 @@ export class GameEngine {
     this.attackCd = Math.max(0, this.attackCd - dt)
     this.attackAnim = Math.max(0, this.attackAnim - dt)
     this.mountFlash = Math.max(0, this.mountFlash - dt)
+    this.gearFlash = Math.max(0, this.gearFlash - dt)
     if (this.ribbons.length < 3) this.ribbons = makeRibbons(this.px, this.py)
     const mounted = this.save.mounted && this.save.mountUnlocked
     const back = this.faceRight ? -1 : 1
@@ -4867,6 +4896,125 @@ export class GameEngine {
     this.note(`${HIDDENS[id].name} 精煉至 ${st.rank} 階`)
     this.audio.gearEnhance()
     this.persist()
+  }
+
+  debugVisibleGear(high: boolean): void {
+    if (!high) {
+      this.save.equipment = {
+        weapon: {
+          id: 'dbg-wood',
+          name: '練習木劍',
+          slot: 'weapon',
+          rarity: 'white',
+          level: 1,
+          enhance: 0,
+          atk: 3,
+          def: 0,
+          hp: 0,
+          crit: 0,
+        },
+        armor: {
+          id: 'dbg-cloth',
+          name: '青布勁裝',
+          slot: 'armor',
+          rarity: 'white',
+          level: 1,
+          enhance: 0,
+          atk: 0,
+          def: 3,
+          hp: 18,
+          crit: 0,
+        },
+        helm: null,
+        bracer: null,
+        boots: null,
+        jade: null,
+      }
+      this.save.artifactId = null
+      this.save.mounted = false
+    } else {
+      this.save.equipment = {
+        weapon: {
+          id: 'dbg-divine',
+          name: '赤霄古刃',
+          slot: 'weapon',
+          rarity: 'red',
+          level: 28,
+          enhance: 10,
+          atk: 86,
+          def: 0,
+          hp: 0,
+          crit: 0.04,
+        },
+        armor: {
+          id: 'dbg-qilin',
+          name: '麒麟戰袍',
+          slot: 'armor',
+          rarity: 'orange',
+          level: 26,
+          enhance: 8,
+          atk: 0,
+          def: 42,
+          hp: 180,
+          crit: 0,
+        },
+        helm: {
+          id: 'dbg-crown',
+          name: '赤焰盔',
+          slot: 'helm',
+          rarity: 'orange',
+          level: 24,
+          enhance: 7,
+          atk: 0,
+          def: 22,
+          hp: 90,
+          crit: 0,
+        },
+        bracer: {
+          id: 'dbg-bracer',
+          name: '霜華護腕',
+          slot: 'bracer',
+          rarity: 'purple',
+          level: 22,
+          enhance: 6,
+          atk: 18,
+          def: 12,
+          hp: 0,
+          crit: 0,
+        },
+        boots: {
+          id: 'dbg-boots',
+          name: '流雲履',
+          slot: 'boots',
+          rarity: 'purple',
+          level: 22,
+          enhance: 6,
+          atk: 0,
+          def: 14,
+          hp: 60,
+          crit: 0,
+        },
+        jade: {
+          id: 'dbg-jade',
+          name: '九霄玉佩',
+          slot: 'jade',
+          rarity: 'orange',
+          level: 24,
+          enhance: 7,
+          atk: 16,
+          def: 0,
+          hp: 40,
+          crit: 0.03,
+        },
+      }
+      this.debugRelicTiers()
+      this.save.mounted = false
+      this.save.mountUnlocked = true
+      this.save.mountTier = Math.max(this.save.mountTier, 3)
+    }
+    this.gearFlash = 0.7
+    this.refreshStats()
+    this.emitHud()
   }
 
   debugShowcaseGear(): void {

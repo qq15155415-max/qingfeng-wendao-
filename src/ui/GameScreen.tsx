@@ -40,8 +40,20 @@ function hudUnchanged(a: HudSnapshot, b: HudSnapshot): boolean {
     a.titleId === b.titleId &&
     a.bestRank === b.bestRank &&
     a.power === b.power &&
-    a.qi === b.qi
+    a.qi === b.qi &&
+    a.artifactId === b.artifactId &&
+    a.mountTier === b.mountTier &&
+    gearHudKey(a) === gearHudKey(b)
   )
+}
+
+function gearHudKey(hud: HudSnapshot): string {
+  return (['weapon', 'armor', 'helm', 'bracer', 'boots', 'jade'] as const)
+    .map((slot) => {
+      const item = hud.equipment[slot]
+      return item ? `${item.id}:${item.enhance}:${item.rarity}` : '-'
+    })
+    .join('|')
 }
 
 export function GameScreen({ save, onReset }: Props) {

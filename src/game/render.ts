@@ -12,6 +12,18 @@ import {
   weaponLook,
   weaponRarity,
 } from './gearLook'
+import {
+  drawBoots,
+  drawBracers,
+  drawCape,
+  drawGearFlash,
+  drawHelm,
+  drawJadePendant,
+  drawPauldrons,
+  drawWeapon,
+  type GearPose,
+} from './gearDraw'
+import { gearVisual } from './gearVisual'
 import { CART_COLORS, CART_NAMES, MAPS, MOUNTS, REALM_NAMES, SECTS } from './data'
 import { ARTIFACT_ART, ARTIFACT_PALETTE, ARTIFACTS, HIDDEN_ART } from './relics'
 import { equippedTitle, TITLES } from './titles'
@@ -1582,6 +1594,33 @@ function drawWeaponAura(
   ctx.restore()
 }
 
+function drawBattlefieldGear(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  faceRight: boolean,
+  mounted: boolean,
+  g: GameEngine,
+): void {
+  const look = gearVisual(g.save)
+  const pose: GearPose = {
+    x,
+    y,
+    scale: mounted ? 0.58 : 0.52,
+    time: g.time,
+    faceRight,
+    mounted,
+    flash: g.gearFlash > 0 ? 1 - g.gearFlash / 0.7 : 0,
+  }
+  drawPauldrons(ctx, pose, look)
+  drawHelm(ctx, pose, look)
+  drawBoots(ctx, pose, look)
+  drawBracers(ctx, pose, look)
+  drawJadePendant(ctx, pose, look)
+  drawWeapon(ctx, pose, look)
+  drawGearFlash(ctx, pose)
+}
+
 function drawHero(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -1618,7 +1657,19 @@ function drawHero(
     ctx.stroke()
     ctx.restore()
   }
-  if (!ghost) drawHeroRibbons(ctx, g)
+  if (!ghost) {
+    drawHeroRibbons(ctx, g)
+    const look = gearVisual(g.save)
+    drawCape(ctx, {
+      x: hx,
+      y: yy - hover,
+      scale: mounted ? 0.58 : 0.52,
+      time: g.time,
+      faceRight,
+      mounted: !!mounted,
+      flash: 0,
+    }, look)
+  }
   if (!ghost && mounted) {
     const mountPal = MOUNTS[g.save.mountTier] ?? MOUNTS[0]!
     auraRing(ctx, x, y, 30 + g.save.mountTier * 2.4 + Math.sin(g.time * 8) * 2, mountPal.accent, g.time)
@@ -1702,6 +1753,7 @@ function drawHero(
     drawShoulderTrim(ctx, hx, yy - hover, !!mounted, g)
     drawQiHalo(ctx, hx, yy - hover, g)
     if (sword) drawWeaponAura(ctx, sword.hilt, sword.tip, g)
+    drawBattlefieldGear(ctx, hx, yy - hover, faceRight, !!mounted, g)
     drawOrbitArtifact(ctx, hx, yy - hover, g)
   }
 

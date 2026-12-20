@@ -127,7 +127,7 @@ export function tintedSprite(
       const b = data[i + 2]!
       if (!isRobe(r, g, b)) continue
       const lum = (0.3 * r + 0.59 * g + 0.11 * b) / 255
-      const mix = 0.58
+      const mix = 0.72
       data[i] = Math.round(r * (1 - mix) + tr * lum * mix * 1.15)
       data[i + 1] = Math.round(g * (1 - mix) + tg * lum * mix * 1.15)
       data[i + 2] = Math.round(b * (1 - mix) + tb * lum * mix * 1.15)
