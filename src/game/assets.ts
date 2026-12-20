@@ -146,6 +146,22 @@ export const ASSET_PATHS = [
   'vfx/vfx_shield_dome.webp',
   'vfx/vfx_ground_seal.webp',
   'ui/title_bg.webp',
+  'skills/skill_basic-strike.webp',
+  'skills/skill_sect-starter.webp',
+  'skills/skill_lianxin.webp',
+  'skills/skill_yeying.webp',
+  'skills/skill_lieyang.webp',
+  'skills/skill_shuangzhen.webp',
+  'skills/skill_flame-palm.webp',
+  'skills/skill_ice-art.webp',
+  'skills/skill_vajra-shield.webp',
+  'skills/skill_earth-slash.webp',
+  'skills/skill_sword-rain.webp',
+  'skills/skill_thunder-array.webp',
+  'skills/skill_taiji-breath.webp',
+  'skills/skill_dugu-intent.webp',
+  'skills/skill_iron-shirt.webp',
+  'skills/skill_gale-qi.webp',
 ] as const
 
 export type AssetPath = (typeof ASSET_PATHS)[number]

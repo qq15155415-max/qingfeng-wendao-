@@ -3,6 +3,7 @@ import { RARITY_NAMES } from '../game/data'
 import { itemPower } from '../game/formulas'
 import { gearIconPath, rarityFrameClass } from '../game/gearIcons'
 import { isSkillBook } from '../game/skills'
+import { skillIconPath } from '../game/skillIcons'
 import type { Item } from '../game/types'
 
 interface Props {
@@ -23,7 +24,7 @@ export function GearIcon({ item, size = 52, showEnhance = true, emptyLabel = '' 
   if (isSkillBook(item)) {
     return (
       <span className="gear-icon rarity-frame rarity-blue" style={{ width: size, height: size }}>
-        <img src={assetUrl('v3/icons/icon_10_martial_scroll_book.webp')} alt={item.name} />
+        <img src={assetUrl(item.skillId ? (item.skillId === 'sect-starter' ? 'skills/skill_sect-starter.webp' : skillIconPath(item.skillId, 'qinglian')) : 'v3/icons/icon_10_martial_scroll_book.webp')} alt={item.name} />
         <i className="gear-sheen" />
       </span>
     )

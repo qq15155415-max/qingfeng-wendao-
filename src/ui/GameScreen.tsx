@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { assetUrl, V3_ICONS } from '../game/assets'
+import { skillIconPath } from '../game/skillIcons'
 import { GameEngine } from '../game/engine'
 import type { HudSnapshot, PanelId, PersistState } from '../game/types'
 import { MenuIcon } from './MenuIcons'
@@ -379,11 +380,11 @@ export function GameScreen({ save, onReset }: Props) {
             <div className="aojian-wing left">
               {(
                 [
-                  { key: '1', icon: V3_ICONS.skill1, act: () => engine?.pressSkill(0), cd: hud.skillCds[0], max: hud.skillMax[0], tip: `${hud.skillNames[0]} · 冷卻 ${hud.skillMax[0].toFixed(1)}息` },
-                  { key: '2', icon: V3_ICONS.skill2, act: () => engine?.pressSkill(1), cd: hud.skillCds[1], max: hud.skillMax[1], tip: `${hud.skillNames[1]} · 冷卻 ${hud.skillMax[1].toFixed(1)}息` },
-                  { key: '3', icon: V3_ICONS.skill3, act: () => engine?.pressSkill(2), cd: hud.skillCds[2], max: hud.skillMax[2], tip: `${hud.skillNames[2]} · 冷卻 ${hud.skillMax[2].toFixed(1)}息` },
-                  { key: '4', icon: V3_ICONS.skill4, act: () => engine?.pressSkill(3), cd: hud.skillCds[3], max: hud.skillMax[3], tip: `${hud.skillNames[3]} · 冷卻 ${hud.skillMax[3].toFixed(1)}息` },
-                  { key: '5', icon: V3_ICONS.martial, act: () => engine?.pressSkill(4), cd: hud.skillCds[4], max: hud.skillMax[4], tip: `${hud.skillNames[4]} · 冷卻 ${hud.skillMax[4].toFixed(1)}息` },
+                  { key: '1', icon: hud.hotbarSkills[0] ? skillIconPath(hud.hotbarSkills[0], hud.sect) : V3_ICONS.martial, act: () => engine?.pressSkill(0), cd: hud.skillCds[0], max: hud.skillMax[0], tip: `${hud.skillNames[0]} · 冷卻 ${hud.skillMax[0].toFixed(1)}息` },
+                  { key: '2', icon: hud.hotbarSkills[1] ? skillIconPath(hud.hotbarSkills[1], hud.sect) : V3_ICONS.martial, act: () => engine?.pressSkill(1), cd: hud.skillCds[1], max: hud.skillMax[1], tip: `${hud.skillNames[1]} · 冷卻 ${hud.skillMax[1].toFixed(1)}息` },
+                  { key: '3', icon: hud.hotbarSkills[2] ? skillIconPath(hud.hotbarSkills[2], hud.sect) : V3_ICONS.martial, act: () => engine?.pressSkill(2), cd: hud.skillCds[2], max: hud.skillMax[2], tip: `${hud.skillNames[2]} · 冷卻 ${hud.skillMax[2].toFixed(1)}息` },
+                  { key: '4', icon: hud.hotbarSkills[3] ? skillIconPath(hud.hotbarSkills[3], hud.sect) : V3_ICONS.martial, act: () => engine?.pressSkill(3), cd: hud.skillCds[3], max: hud.skillMax[3], tip: `${hud.skillNames[3]} · 冷卻 ${hud.skillMax[3].toFixed(1)}息` },
+                  { key: '5', icon: hud.hotbarSkills[4] ? skillIconPath(hud.hotbarSkills[4], hud.sect) : V3_ICONS.martial, act: () => engine?.pressSkill(4), cd: hud.skillCds[4], max: hud.skillMax[4], tip: `${hud.skillNames[4]} · 冷卻 ${hud.skillMax[4].toFixed(1)}息` },
                   { key: '空白', icon: V3_ICONS.qinggong, act: () => engine?.pressQinggong(), cd: 0, max: 1, tip: `輕功 ${hud.qinggongName}` },
                 ] as const
               ).map((slot) => (

@@ -33,20 +33,17 @@ import {
 } from '../game/formulas'
 import { assetUrl, depthPathFromColor } from '../game/assets'
 import {
-  MARTIAL_SKILLS,
   isSkillBook,
   martialById,
   rankLabel,
-  scaledSkill,
-  shopCatalog,
   skillRank,
-  upgradeCost,
 } from '../game/skills'
 import type { GameEngine } from '../game/engine'
 import type { GemId, HudSnapshot, Item, PanelId, SlotId } from '../game/types'
 import { GearPreview } from './GearPreview'
 import { GearIcon, GearTooltip } from './GearIcon'
 import { CharacterPanel } from './CharacterPanel'
+import { MartialPanel } from './MartialPanel'
 import { MeridianPanel } from './MeridianPanel'
 import { RankPanel } from './RankPanel'
 import { WorldMap } from './WorldMap'
@@ -69,8 +66,6 @@ import {
   HIDDEN_VFX_STYLE,
   bowVfxPalette,
   bowVfxStyle,
-  mountVfxPalette,
-  mountVfxStyle,
   tierIntensity,
   type ShowcaseVfxStyle,
 } from '../game/showcaseVfx'
@@ -84,6 +79,32 @@ interface Props {
   onClose: () => void
   onReset: () => void
   onOpen?: (panel: PanelId) => void
+}
+
+
+function mountVideoSrc(tier: number): string {
+  return `${import.meta.env.BASE_URL}assets/mounts/mount_${tier}.mp4`
+}
+
+function mountPosterSrc(tier: number): string {
+  return `${import.meta.env.BASE_URL}assets/mounts/mount_showcase_${tier}.webp`
+}
+
+function MountLivingVideo({ tier, name, compact }: { tier: number; name: string; compact?: boolean }) {
+  return (
+    <video
+      key={tier}
+      className={compact ? 'mount-living-video compact' : 'mount-living-video'}
+      src={mountVideoSrc(tier)}
+      poster={mountPosterSrc(tier)}
+      autoPlay
+      loop
+      muted
+      playsInline
+      preload="metadata"
+      aria-label={name}
+    />
+  )
 }
 
 function relicTierClass(level: number, awakened: boolean): string {
@@ -307,7 +328,6 @@ function ItemStats({ item, compare }: { item: Item; compare?: Item | null }) {
 
 export function Panels({ panel, hud, engine, onClose, onReset, onOpen }: Props) {
   const [picked, setPicked] = useState<string | null>(null)
-  const [martialTab, setMartialTab] = useState<'active' | 'passive' | 'shop'>('active')
   const [enhanceTab, setEnhanceTab] = useState<'forge' | 'gem'>('forge')
   const [mountTab, setMountTab] = useState<'mount' | 'bow' | 'qinggong'>('mount')
   const [mountPreview, setMountPreview] = useState<number | null>(null)
@@ -329,9 +349,10 @@ export function Panels({ panel, hud, engine, onClose, onReset, onOpen }: Props) 
           panel === 'artifact' || panel === 'hidden' || panel === 'mount' ? 'showcase-modal' : ''
         } ${panel === 'artifact' ? 'modal-artifact' : ''} ${panel === 'hidden' ? 'modal-hidden' : ''} ${
           panel === 'mount' ? (mountTab === 'bow' ? 'modal-bow' : 'modal-mount') : ''
-        }`}
+        } ${panel === 'character' ? 'aojian-char-window' : ''} ${panel === 'martial' ? 'aojian-wuxue-window' : ''}`}
         onClick={(e) => e.stopPropagation()}
       >
+        {panel !== 'character' && (
         <header className="panel-head">
           <div className="panel-head-row">
             <h2>
@@ -344,7 +365,6 @@ export function Panels({ panel, hud, engine, onClose, onReset, onOpen }: Props) 
               {panel === 'dungeon' && '江湖副本'}
               {panel === 'escort' && '鏢局運鏢'}
               {panel === 'system' && '系統'}
-              {panel === 'character' && '角色裝備'}
               {panel === 'artifact' && '神器祭煉'}
               {panel === 'hidden' && '暗器鍛造'}
               {panel === 'rank' && '江湖排行榜'}
@@ -355,17 +375,20 @@ export function Panels({ panel, hud, engine, onClose, onReset, onOpen }: Props) 
           </div>
           <p className="panel-head-meta">{panelMeta(panel, hud, enhanceTab, mountTab)}</p>
         </header>
+        )}
 
         {panel === 'character' && (
           <div className="panel-body">
             <CharacterPanel
               hud={hud}
               engine={engine}
+              onClose={onClose}
               onEnhance={() => onOpen?.('enhance')}
               onBag={() => onOpen?.('bag')}
               onRank={() => onOpen?.('rank')}
               onArtifact={() => onOpen?.('artifact')}
               onHidden={() => onOpen?.('hidden')}
+              onOpen={(id) => onOpen?.(id)}
             />
           </div>
         )}
@@ -676,25 +699,8 @@ export function Panels({ panel, hud, engine, onClose, onReset, onOpen }: Props) 
                           ['--sig3' as string]: preview.accent,
                         }}
                       >
-                        <Depth25DCanvas
-                          colorUrl={assetUrl(preview.art)}
-                          depthUrl={assetUrl(depthPathFromColor(preview.art))}
-                          alt={preview.name}
-                          strength={1}
-                        />
-                        <span className="ladder-glow" />
-                        <span className="showcase-sheen" />
+                        <MountLivingVideo tier={shownMount} name={preview.name} />
                         <span className="ladder-rim" />
-                        <span className="ladder-corner tl" />
-                        <span className="ladder-corner tr" />
-                        <span className="ladder-corner bl" />
-                        <span className="ladder-corner br" />
-                        <ShowcaseVfxCanvas
-                          kind="mount"
-                          intensity={tierIntensity(shownMount, MOUNTS.length - 1)}
-                          palette={mountVfxPalette(shownMount)}
-                          vfxStyle={mountVfxStyle(shownMount)}
-                        />
                         <div className="ladder-hero-copy">
                           <em>{preview.species}</em>
                           <h3>{preview.name}</h3>
@@ -721,7 +727,7 @@ export function Panels({ panel, hud, engine, onClose, onReset, onOpen }: Props) 
                               onClick={() => setMountPreview(hud.mountTier)}
                             >
                               <small>當前坐騎</small>
-                              <img src={assetUrl(nowMount.art)} alt={nowMount.name} />
+                              <MountLivingVideo tier={hud.mountTier} name={nowMount.name} compact />
                               <b>{nowMount.name}</b>
                               <span>
                                 {MOUNT_SPECIES[hud.mountTier]} · 攻+{nowMount.atk} 防+{nowMount.def}
@@ -734,7 +740,7 @@ export function Panels({ panel, hud, engine, onClose, onReset, onOpen }: Props) 
                               onClick={() => setMountPreview(nextTier)}
                             >
                               <small>{peaked ? '已至巔峰' : '下一階坐騎'}</small>
-                              <img src={assetUrl(nextMount.art)} alt={nextMount.name} />
+                              <MountLivingVideo tier={nextTier} name={nextMount.name} compact />
                               <b>{nextMount.name}</b>
                               <span>
                                 {MOUNT_SPECIES[nextTier]} · 攻+{nextMount.atk} 防+{nextMount.def}
@@ -1133,79 +1139,7 @@ export function Panels({ panel, hud, engine, onClose, onReset, onOpen }: Props) 
 
         {panel === 'martial' && (
           <div className="panel-body">
-            <div className="row-btns">
-              <button className={`btn ${martialTab === 'active' ? 'gold' : 'ghost'}`} onClick={() => setMartialTab('active')}>
-                主動絕學
-              </button>
-              <button className={`btn ${martialTab === 'passive' ? 'gold' : 'ghost'}`} onClick={() => setMartialTab('passive')}>
-                內功心法
-              </button>
-              <button className={`btn ${martialTab === 'shop' ? 'gold' : 'ghost'}`} onClick={() => setMartialTab('shop')}>
-                秘笈兌換
-              </button>
-            </div>
-            <p className="muted">
-              真氣 {Math.floor(hud.qi)} · 銀兩 {hud.gold} · 快捷欄{' '}
-              {hud.skillNames.map((n, i) => `${i + 1}.${n}`).join(' / ')}
-            </p>
-            {martialTab !== 'shop' &&
-              MARTIAL_SKILLS.filter((s) => s.kind === martialTab).map((def) => {
-                const rank = skillRank(engine.save, def.id)
-                const learned = rank > 0
-                const scaled = learned ? scaledSkill(def, rank, hud.sect) : null
-                const cost = learned ? upgradeCost(rank) : null
-                return (
-                  <div key={def.id} className={`martial-row ${learned ? 'learned' : 'locked'}`}>
-                    <div>
-                      <strong>
-                        {def.id === 'sect-starter' ? scaledSkill(def, Math.max(1, rank), hud.sect).name : def.name}
-                      </strong>
-                      <small>{learned ? rankLabel(rank) : '未習'}</small>
-                      <small>{def.desc}</small>
-                      {scaled && def.kind === 'active' && (
-                        <small>
-                          倍率 {scaled.mul.toFixed(2)} · 範圍 {Math.round(scaled.radius)} · 冷卻 {scaled.cd.toFixed(1)}息
-                        </small>
-                      )}
-                      {!learned && <small className="muted">來源：{def.source}</small>}
-                      {learned && cost && rank < 10 && (
-                        <small className="muted">
-                          突破需真氣{cost.qi}、銀兩{cost.gold}，或消耗一本重複秘笈
-                        </small>
-                      )}
-                    </div>
-                    <div className="row-btns">
-                      {learned && rank < 10 && (
-                        <button className="btn gold" onClick={() => engine.upgradeSkill(def.id)}>
-                          突破
-                        </button>
-                      )}
-                      {learned &&
-                        def.kind === 'active' &&
-                        ([0, 1, 2, 3, 4] as const).map((slot) => (
-                          <button key={slot} className="btn jade" onClick={() => engine.assignHotbar(slot, def.id)}>
-                            裝配{slot + 1}
-                          </button>
-                        ))}
-                    </div>
-                  </div>
-                )
-              })}
-            {martialTab === 'shop' &&
-              shopCatalog().map((def) => (
-                <div key={def.id} className="martial-row">
-                  <div>
-                    <strong>{def.bookName}</strong>
-                    <small>{def.desc}</small>
-                    <small className="muted">
-                      {def.shopTier === 'basic' ? '初級' : def.shopTier === 'mid' ? '中級' : '上級'} · 銀兩{def.shopPrice}
-                    </small>
-                  </div>
-                  <button className="btn gold" onClick={() => engine.buySkillBook(def.id)}>
-                    購買
-                  </button>
-                </div>
-              ))}
+            <MartialPanel hud={hud} engine={engine} />
           </div>
         )}
 
