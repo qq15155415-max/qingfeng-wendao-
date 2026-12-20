@@ -81,11 +81,11 @@ export function drawSheet12(
   alpha = 1,
   footX = 96,
   rot = 0,
+  foot = 180,
 ): void {
   const cell = 192
   const index = ((Math.floor(frame) % 12) + 12) % 12
   const scale = height / cell
-  const foot = 180
   ctx.save()
   ctx.translate(x, y)
   if (flip) ctx.scale(-1, 1)
@@ -121,13 +121,19 @@ export function drawSheet12Blend(
   alpha = 1,
   footX = 96,
   rot = 0,
+  blend = 0.65,
+  foot = 180,
 ): void {
   const f = ((animTime % 12) + 12) % 12
   const idxA = Math.floor(f)
   const idxB = (idxA + 1) % 12
   const frac = f - idxA
-  drawSheet12(ctx, image, idxA, x, y, height, flip, flash, alpha, footX, rot)
-  if (frac > 0.001) drawSheet12(ctx, image, idxB, x, y, height, flip, flash, alpha * frac * 0.65, footX, rot)
+  if (blend <= 0) {
+    drawSheet12(ctx, image, idxA, x, y, height, flip, flash, alpha, footX, rot, foot)
+    return
+  }
+  drawSheet12(ctx, image, idxA, x, y, height, flip, flash, alpha, footX, rot, foot)
+  if (frac > 0.001) drawSheet12(ctx, image, idxB, x, y, height, flip, flash, alpha * frac * blend, footX, rot, foot)
 }
 
 export function drawBiped(

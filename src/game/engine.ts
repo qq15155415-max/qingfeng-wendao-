@@ -1468,7 +1468,7 @@ export class GameEngine {
 
   private update(dt: number): void {
     this.time += dt
-    this.runAnim += dt * 12
+    this.runAnim += dt * 14.5
     this.gallopAnim += dt * 12.5
     this.save.playTime += dt
     this.toastLife = Math.max(0, this.toastLife - dt)

@@ -1013,6 +1013,8 @@ function drawHero(
         ghost ? 0.7 : 1,
         back ? BACK12_ANCHOR : WALK12_ANCHOR,
         pitch,
+        0,
+        183,
       )
     } else {
       const hero = img(HERO_ART.qinglian!)
