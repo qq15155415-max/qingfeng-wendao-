@@ -19,12 +19,21 @@ export interface WeaponLook {
 }
 
 const ARMOR_LOOK: Record<RarityId, ArmorLook> = {
-  white: { robe: null, sash: '#d8f3e4', sashEdge: 'rgba(255,244,214,0.55)', trim: 'rgba(216,243,228,0.0)', goldEdge: false },
-  green: { robe: [46, 148, 96], sash: '#3dba78', sashEdge: 'rgba(186, 236, 206, 0.7)', trim: 'rgba(90, 196, 130, 0.55)', goldEdge: false },
-  blue: { robe: [42, 72, 148], sash: '#4d78d4', sashEdge: 'rgba(176, 206, 255, 0.72)', trim: 'rgba(90, 140, 220, 0.6)', goldEdge: false },
-  purple: { robe: [112, 62, 168], sash: '#b07ae0', sashEdge: 'rgba(255, 220, 140, 0.88)', trim: 'rgba(232, 196, 96, 0.7)', goldEdge: true },
-  orange: { robe: [168, 42, 48], sash: '#e24b4b', sashEdge: 'rgba(255, 214, 120, 0.92)', trim: 'rgba(255, 196, 84, 0.78)', goldEdge: true },
-  red: { robe: [176, 36, 42], sash: '#f05a3c', sashEdge: 'rgba(255, 220, 130, 0.95)', trim: 'rgba(255, 204, 92, 0.82)', goldEdge: true },
+  white: { robe: [186, 214, 206], sash: '#d8f3e4', sashEdge: 'rgba(255,244,214,0.55)', trim: 'rgba(216,243,228,0.0)', goldEdge: false },
+  green: { robe: [42, 138, 92], sash: '#3dba78', sashEdge: 'rgba(186, 236, 206, 0.7)', trim: 'rgba(90, 196, 130, 0.55)', goldEdge: false },
+  blue: { robe: [46, 86, 156], sash: '#4d78d4', sashEdge: 'rgba(176, 206, 255, 0.72)', trim: 'rgba(90, 140, 220, 0.6)', goldEdge: false },
+  purple: { robe: [108, 72, 156], sash: '#b07ae0', sashEdge: 'rgba(255, 220, 140, 0.88)', trim: 'rgba(232, 196, 96, 0.7)', goldEdge: true },
+  orange: { robe: [156, 48, 42], sash: '#e24b4b', sashEdge: 'rgba(255, 214, 120, 0.92)', trim: 'rgba(255, 196, 84, 0.78)', goldEdge: true },
+  red: { robe: [148, 32, 36], sash: '#f05a3c', sashEdge: 'rgba(255, 220, 130, 0.95)', trim: 'rgba(255, 204, 92, 0.82)', goldEdge: true },
+}
+
+const RIM_LOOK: Record<RarityId, [number, number, number]> = {
+  white: [214, 232, 226],
+  green: [196, 168, 92],
+  blue: [168, 196, 220],
+  purple: [206, 196, 220],
+  orange: [232, 196, 96],
+  red: [236, 188, 84],
 }
 
 const WEAPON_LOOK: Record<RarityId, WeaponLook> = {
@@ -95,15 +104,22 @@ function isRobe(r: number, g: number, b: number): boolean {
   return span < 78
 }
 
+function rimColor(armor: RarityId, helm: RarityId | null): [number, number, number] {
+  if (!helm) return RIM_LOOK[armor]
+  const hr = rarityIndex(helm)
+  const ar = rarityIndex(armor)
+  return RIM_LOOK[hr >= ar ? helm : armor]
+}
+
 export function tintedSprite(
-  image: HTMLImageElement,
+  image: SpriteSource,
   key: string,
   rarity: RarityId,
   mode: 'robe' | 'rider' = 'robe',
+  helm: RarityId | null = null,
 ): SpriteSource {
   const look = ARMOR_LOOK[rarity]
-  if (!look.robe) return image
-  const cacheKey = `${key}:${rarity}:${mode}`
+  const cacheKey = `${key}:${rarity}:${helm ?? '-'}:${mode}:${image.width}x${image.height}`
   const hit = tintCache.get(cacheKey)
   if (hit) return hit
   const canvas = document.createElement('canvas')
@@ -114,28 +130,52 @@ export function tintedSprite(
   ctx.drawImage(image, 0, 0)
   const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height)
   const data = pixels.data
-  const [tr, tg, tb] = look.robe
+  const [tr, tg, tb] = look.robe ?? [186, 214, 206]
+  const [rr, rg, rb] = rimColor(rarity, helm)
   const riderCut = mode === 'rider' ? canvas.height * 0.62 : canvas.height
-  for (let y = 0; y < canvas.height; y++) {
+  const w = canvas.width
+  const h = canvas.height
+  for (let y = 0; y < h; y++) {
     if (y > riderCut) continue
-    for (let x = 0; x < canvas.width; x++) {
-      const i = (y * canvas.width + x) * 4
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4
       const a = data[i + 3]!
       if (a < 16) continue
       const r = data[i]!
       const g = data[i + 1]!
       const b = data[i + 2]!
-      if (!isRobe(r, g, b)) continue
-      const lum = (0.3 * r + 0.59 * g + 0.11 * b) / 255
-      const mix = 0.58
-      data[i] = Math.round(r * (1 - mix) + tr * lum * mix * 1.15)
-      data[i + 1] = Math.round(g * (1 - mix) + tg * lum * mix * 1.15)
-      data[i + 2] = Math.round(b * (1 - mix) + tb * lum * mix * 1.15)
+      if (isRobe(r, g, b) && look.robe) {
+        const lum = (0.3 * r + 0.59 * g + 0.11 * b) / 255
+        const mix = rarity === 'white' ? 0.28 : 0.62
+        const contrast = 1.06
+        data[i] = Math.round(Math.min(255, (r * (1 - mix) + tr * lum * mix * 1.18) * contrast))
+        data[i + 1] = Math.round(Math.min(255, (g * (1 - mix) + tg * lum * mix * 1.18) * contrast))
+        data[i + 2] = Math.round(Math.min(255, (b * (1 - mix) + tb * lum * mix * 1.18) * contrast))
+      }
+      const edge =
+        x === 0 ||
+        y === 0 ||
+        x === w - 1 ||
+        y === h - 1 ||
+        data[((y * w + Math.max(0, x - 1)) * 4) + 3]! < 16 ||
+        data[((y * w + Math.min(w - 1, x + 1)) * 4) + 3]! < 16 ||
+        data[((Math.max(0, y - 1) * w + x) * 4) + 3]! < 16 ||
+        data[((Math.min(h - 1, y + 1) * w + x) * 4) + 3]! < 16
+      if (edge && !isSkin(r, g, b)) {
+        const rimMix = look.goldEdge || (helm && rarityIndex(helm) >= 3) ? 0.42 : 0.26
+        data[i] = Math.round(data[i]! * (1 - rimMix) + rr * rimMix)
+        data[i + 1] = Math.round(data[i + 1]! * (1 - rimMix) + rg * rimMix)
+        data[i + 2] = Math.round(data[i + 2]! * (1 - rimMix) + rb * rimMix)
+      }
     }
   }
   ctx.putImageData(pixels, 0, 0)
   tintCache.set(cacheKey, canvas)
   return canvas
+}
+
+export function helmRarity(save: PersistState): RarityId | null {
+  return save.equipment.helm?.rarity ?? null
 }
 
 const mountTintCache = new Map<string, HTMLCanvasElement>()

@@ -349,10 +349,12 @@ export function Panels({ panel, hud, engine, onClose, onReset, onOpen }: Props) 
           panel === 'artifact' || panel === 'hidden' || panel === 'mount' ? 'showcase-modal' : ''
         } ${panel === 'artifact' ? 'modal-artifact' : ''} ${panel === 'hidden' ? 'modal-hidden' : ''} ${
           panel === 'mount' ? (mountTab === 'bow' ? 'modal-bow' : 'modal-mount') : ''
-        } ${panel === 'character' ? 'aojian-char-window' : ''} ${panel === 'martial' ? 'aojian-wuxue-window' : ''}`}
+        } ${panel === 'character' ? 'aojian-char-window' : ''} ${panel === 'martial' ? 'aojian-wuxue-window' : ''} ${
+          panel === 'rank' ? 'aojian-rank-window' : ''
+        }`}
         onClick={(e) => e.stopPropagation()}
       >
-        {panel !== 'character' && (
+        {panel !== 'character' && panel !== 'rank' && (
         <header className="panel-head">
           <div className="panel-head-row">
             <h2>
@@ -367,7 +369,6 @@ export function Panels({ panel, hud, engine, onClose, onReset, onOpen }: Props) 
               {panel === 'system' && '系統'}
               {panel === 'artifact' && '神器祭煉'}
               {panel === 'hidden' && '暗器鍛造'}
-              {panel === 'rank' && '江湖排行榜'}
             </h2>
             <button className="btn ghost" onClick={onClose}>
               關閉
@@ -614,7 +615,7 @@ export function Panels({ panel, hud, engine, onClose, onReset, onOpen }: Props) 
 
         {panel === 'rank' && (
           <div className="panel-body">
-            <RankPanel hud={hud} engine={engine} />
+            <RankPanel hud={hud} engine={engine} onClose={onClose} />
           </div>
         )}
 

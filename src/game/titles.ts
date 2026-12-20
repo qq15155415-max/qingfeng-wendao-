@@ -14,6 +14,12 @@ export const TITLE_ORDER: TitleId[] = [
   'shenbing',
   'shijie',
   'tianxia',
+  'zongshi',
+  'shenqi',
+  'qijingzun',
+  'wanren',
+  'jujiang',
+  'bangshang',
 ]
 
 export const TITLES: Record<
@@ -117,15 +123,87 @@ export const TITLES: Record<
   },
   tianxia: {
     id: 'tianxia',
-    name: '天下第一 · 武林至尊',
-    plaque: '天下第一 · 武林至尊',
-    desc: '獨佔江湖榜首，至尊金匾臨空，萬眾仰望。',
+    name: '天下第一',
+    plaque: '天下第一',
+    desc: '綜合戰力榜首，至尊金匾臨空，萬眾仰望。',
     style: 'imperial',
     atk: 28,
     def: 16,
     hp: 140,
     crit: 0.03,
     power: 360,
+  },
+  zongshi: {
+    id: 'zongshi',
+    name: '一代宗師',
+    plaque: '一代宗師',
+    desc: '等級榜首，宗師氣度威震武林。',
+    style: 'dragon',
+    atk: 18,
+    def: 14,
+    hp: 110,
+    crit: 0.016,
+    power: 240,
+  },
+  shenqi: {
+    id: 'shenqi',
+    name: '御風神騎',
+    plaque: '御風神騎',
+    desc: '坐騎榜首，縱橫江湖如御風而行。',
+    style: 'wing',
+    atk: 16,
+    def: 12,
+    hp: 100,
+    crit: 0.014,
+    power: 220,
+  },
+  qijingzun: {
+    id: 'qijingzun',
+    name: '奇經至尊',
+    plaque: '奇經至尊',
+    desc: '經脈榜首，奇經八脈貫通周天。',
+    style: 'cyan',
+    atk: 14,
+    def: 16,
+    hp: 120,
+    crit: 0.012,
+    power: 230,
+  },
+  wanren: {
+    id: 'wanren',
+    name: '萬人斬魔',
+    plaque: '萬人斬魔',
+    desc: '連斬榜首，刀鋒所指萬魔辟易。',
+    style: 'flame',
+    atk: 22,
+    def: 8,
+    hp: 80,
+    crit: 0.024,
+    power: 250,
+  },
+  jujiang: {
+    id: 'jujiang',
+    name: '神兵巨匠',
+    plaque: '神兵巨匠',
+    desc: '裝備評分榜首，神兵在握百煉成鋼。',
+    style: 'dragon',
+    atk: 20,
+    def: 14,
+    hp: 90,
+    crit: 0.018,
+    power: 245,
+  },
+  bangshang: {
+    id: 'bangshang',
+    name: '榜上有名',
+    plaque: '榜上有名',
+    desc: '躋身任一榜單前三，江湖側目。',
+    style: 'wing',
+    atk: 10,
+    def: 8,
+    hp: 50,
+    crit: 0.01,
+    power: 120,
   },
 }
 
@@ -141,6 +219,9 @@ export function titleUnlocked(save: PersistState, id: TitleId): boolean {
   }
   if (id === 'shijie') return (save.bestRank ?? 99) <= 10
   if (id === 'tianxia') return (save.bestRank ?? 99) <= 1
+  if (id === 'zongshi' || id === 'shenqi' || id === 'qijingzun' || id === 'wanren' || id === 'jujiang' || id === 'bangshang') {
+    return (save.unlockedTitles ?? []).includes(id)
+  }
   return false
 }
 
