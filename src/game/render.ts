@@ -42,6 +42,9 @@ const WALK12_ANCHOR = 77
 const BACK12_ANCHOR = 91
 const HERO_H = 88
 const MOUNT_H = 124
+const MOUNTED_MOUNT_H = Math.round(MOUNT_H * 0.89)
+const RIDER_H = 92
+const RIDER_HIP = 0.5
 const NPC_H = 86
 const MOB_H = 74
 const BOSS_H = 176
@@ -69,8 +72,8 @@ function mountHover(tier: number, time: number): number {
   return tier >= 4 ? 10 + Math.sin(time * 3.1) * 2.2 : 0
 }
 
-export function mountFacesLeft(tier: number): boolean {
-  return tier === 2
+export function mountFacesLeft(_tier: number): boolean {
+  return false
 }
 
 function enemyArt(e: Enemy): AssetPath {
@@ -92,11 +95,11 @@ function shouldFlip(naturalLeft: boolean, faceRight: boolean): boolean {
 }
 
 const MOUNT_SADDLE: { x: number; y: number }[] = [
+  { x: 0.36, y: 0.24 },
+  { x: 0.36, y: 0.24 },
+  { x: 0.38, y: 0.2 },
+  { x: 0.48, y: 0.36 },
   { x: 0.42, y: 0.24 },
-  { x: 0.42, y: 0.24 },
-  { x: 0.38, y: 0.18 },
-  { x: 0.5, y: 0.38 },
-  { x: 0.4, y: 0.22 },
 ]
 
 function mountSaddle(tier: number): { x: number; y: number } {
@@ -114,17 +117,20 @@ function drawSeatedRider(
 ): void {
   const scale = height / image.height
   const w = image.width * scale
-  const srcH = image.height * 0.46
-  const destH = height * 0.46
+  const hipFromTop = height * RIDER_HIP
   ctx.save()
   ctx.translate(x, y)
   if (flip) ctx.scale(-1, 1)
   const src = maybeFlash(image, `rider:${image.width}x${image.height}`, flash)
-  ctx.beginPath()
-  ctx.rect(-w / 2, -destH, w, destH + 2)
-  ctx.clip()
-  ctx.drawImage(src, 0, 0, src.width, srcH, -w / 2, -destH, w, destH)
+  ctx.drawImage(src, -w / 2, -hipFromTop, w, height)
   ctx.restore()
+}
+
+function saddleContactShadow(ctx: CanvasRenderingContext2D, x: number, y: number): void {
+  ctx.fillStyle = 'rgba(16, 10, 6, 0.48)'
+  ctx.beginPath()
+  ctx.ellipse(x, y + 1.6, 13.5, 4.8, 0, 0, Math.PI * 2)
+  ctx.fill()
 }
 
 function saddleWorld(
@@ -142,7 +148,7 @@ function saddleWorld(
   const localX = (saddle.x - 0.5) * w
   return {
     x: x + (mountFlip ? -localX : localX),
-    y: y - mountH * (1 - saddle.y) + bob - 8,
+    y: y - mountH * (1 - saddle.y) + bob,
   }
 }
 
@@ -163,9 +169,10 @@ function drawMountedPair(
   const moving = moveBlend > 0.22
   const bob = Math.sin(phase) * (moving ? 3.2 : 1.15) + mountHover(tier, phase * 0.28)
   const mountY = y + bob
-  drawMountBody(ctx, mountImage, x, mountY, MOUNT_H, mountFlip, tier, phase, Math.max(0.2, moveBlend), flash)
-  const seat = saddleWorld(mountImage, tier, x, y, MOUNT_H, mountFlip, bob)
-  drawSeatedRider(ctx, riderImage, seat.x, seat.y, 80, riderFlip, flash)
+  drawMountBody(ctx, mountImage, x, mountY, MOUNTED_MOUNT_H, mountFlip, tier, phase, Math.max(0.2, moveBlend), flash)
+  const seat = saddleWorld(mountImage, tier, x, y, MOUNTED_MOUNT_H, mountFlip, bob)
+  saddleContactShadow(ctx, seat.x, seat.y)
+  drawSeatedRider(ctx, riderImage, seat.x, seat.y, RIDER_H, riderFlip, flash)
   return { saddleX: seat.x, saddleY: seat.y, riderFlip }
 }
 
@@ -1334,7 +1341,7 @@ function drawJianghu(ctx: CanvasRenderingContext2D, p: JianghuActor, time: numbe
       faceRight: p.faceRight,
     })
   }
-  nameplate(ctx, p.x, p.y - (mounted ? 156 : 102), p.title.replace(/[【】]/g, ''), '#ffe08a')
+  nameplate(ctx, p.x, p.y - (mounted ? 168 : 102), p.title.replace(/[【】]/g, ''), '#ffe08a')
 }
 
 const FRONT_SWORD: [number, number, number, number][] = [
@@ -1405,7 +1412,7 @@ function drawShoulderTrim(ctx: CanvasRenderingContext2D, x: number, y: number, m
   ctx.strokeStyle = look.trim
   ctx.lineWidth = look.goldEdge ? 2.2 : 1.5
   ctx.globalAlpha = 0.8
-  const lift = mounted ? 92 : 70
+  const lift = mounted ? 108 : 70
   ctx.beginPath()
   ctx.ellipse(x - 10, y - lift, 7, 3.2, -0.4, 0, Math.PI * 2)
   ctx.ellipse(x + 10, y - lift, 7, 3.2, 0.4, 0, Math.PI * 2)
@@ -1634,7 +1641,7 @@ function drawHero(
   }
 
   if (!ghost) {
-    const top = mounted ? yy - 148 : yy - 102 - hover
+    const top = mounted ? yy - 164 : yy - 102 - hover
     drawTitlePlaque(ctx, x, top - 16, g)
     nameplate(ctx, x, top, g.save.name, sect.accent, titleBadge(g.save))
     ctx.fillStyle = '#5a3a16'
