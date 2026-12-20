@@ -99,7 +99,7 @@ import {
   hiddenRankCost,
   relicBonuses,
 } from './relics'
-import { makeRibbons, stepRibbon } from './animator'
+import { gaitMoving, makeRibbons, stepRibbon } from './animator'
 import { dustColors } from './gearLook'
 import {
   findPath,
@@ -234,6 +234,8 @@ export class GameEngine {
   moveVy = 0
   runAnim = 0
   gallopAnim = 0
+  mountFrame = 0
+  walkFrame = 0
   mountFlash = 0
   stridePhase = 0
   faceBlend = 1
@@ -253,6 +255,10 @@ export class GameEngine {
   autoQuestWatchKey = ''
   autoQuestWatchDist = 0
   autoQuestWatchHp = 0
+  autoPathStuckT = 0
+  autoPathStuckX = 0
+  autoPathStuckY = 0
+  autoPathDetourSign = 1
   meditating = false
   nextId = 1
   bossTimer = 0
@@ -1442,6 +1448,11 @@ export class GameEngine {
       autoBattle: this.autoBattle,
       autoQuest: this.autoQuest,
       autoQuestStatus: this.autoQuestStatus,
+      moveSpeed: this.moveSpeed,
+      mountFrame: this.mountFrame,
+      walkFrame: this.walkFrame,
+      mounted: this.save.mounted,
+      hoofFx: this.hoofFx.length,
       meditating: this.meditating,
       qi: this.save.qi,
       combo: this.combo,
@@ -1464,6 +1475,16 @@ export class GameEngine {
         .map((e) => ({ id: e.id, name: e.name, x: e.x, y: e.y, sx: e.x - this.camX, sy: e.y - this.camY, boss: e.boss, campId: e.campId })),
       loot: this.loot.map((d) => ({ id: d.id, label: d.label, x: d.x, y: d.y, sx: d.x - this.camX, sy: d.y - this.camY })),
       camps: layoutOf(this.save.mapId).camps,
+      jianghu: this.jianghu.map((p) => ({
+        name: p.name,
+        title: p.title,
+        mounted: p.mounted,
+        speed: p.speed,
+        gait: p.gait,
+        frame: p.speed < 6 ? 0 : Math.floor(p.gait),
+        x: p.x,
+        y: p.y,
+      })),
     }
   }
 
@@ -1479,18 +1500,23 @@ export class GameEngine {
     this.px = layoutOf(this.save.mapId).spawnX
     this.py = layoutOf(this.save.mapId).spawnY
     this.faceRight = true
+    this.moveSpeed = 0
+    this.mountFrame = 0
+    this.walkFrame = 0
     this.pointerTarget = null
     this.pending = null
     this.pathWaypoints = []
     this.targetId = null
     this.autoBattle = false
+    this.autoQuest = false
+    this.autoPathing = false
     const spots = [
-      { x: 620, y: 560 },
-      { x: 1380, y: 540 },
-      { x: 680, y: 860 },
-      { x: 1320, y: 900 },
-      { x: 1040, y: 380 },
-      { x: 1180, y: 980 },
+      { x: 860, y: 548 },
+      { x: 1072, y: 536 },
+      { x: 838, y: 668 },
+      { x: 1088, y: 676 },
+      { x: 958, y: 492 },
+      { x: 972, y: 724 },
     ]
     this.jianghu.forEach((p, i) => {
       const spot = nearestWalkable(this.obstacles, spots[i % spots.length]!.x, spots[i % spots.length]!.y, !!this.dungeon)
@@ -1499,7 +1525,9 @@ export class GameEngine {
       p.destX = spot.x
       p.destY = spot.y
       p.wait = 8
-      p.mounted = true
+      p.mounted = JIANGHU_NAMES[i]?.mounted ?? p.mounted
+      p.speed = 0
+      p.gait = 0
     })
     this.updateCamera(1)
     this.emitHud()
@@ -1634,8 +1662,6 @@ export class GameEngine {
 
   private update(dt: number): void {
     this.time += dt
-    this.runAnim += dt * 14.5
-    this.gallopAnim += dt * 12.5
     this.save.playTime += dt
     this.toastLife = Math.max(0, this.toastLife - dt)
     this.hiddenFlash = Math.max(0, this.hiddenFlash - dt)
@@ -1805,6 +1831,8 @@ export class GameEngine {
         })
         if (this.afterimages.length > 5) this.afterimages.splice(0, this.afterimages.length - 5)
       }
+      this.moveSpeed = Math.hypot(this.qgDx, this.qgDy)
+      this.tickGait(dt)
       this.clampPlayer()
       if (this.qgTime <= 0) {
         this.z = 0
@@ -1927,10 +1955,6 @@ export class GameEngine {
     } else if (!this.save.mounted) {
       this.footDustAcc = 0.28
     }
-    if (this.save.mounted) {
-      if (wantMove) this.spawnHoofGallop(mx, my)
-      else this.spawnHoofIdle(dt)
-    }
     const traveled = dt > 0 ? Math.hypot(this.px - ox, this.py - oy) / dt : 0
     const ease = 1 - Math.exp(-9 * dt)
     this.moveSpeed += (traveled - this.moveSpeed) * ease
@@ -1938,8 +1962,79 @@ export class GameEngine {
     const ivy = dt > 0 ? (this.py - oy) / dt : 0
     this.moveVx += (ivx - this.moveVx) * ease
     this.moveVy += (ivy - this.moveVy) * ease
+    this.tickGait(dt)
+    if (this.save.mounted && gaitMoving(this.moveSpeed)) this.spawnHoofGallop(mx, my)
+    else this.hoofIdleAcc = 0
+    this.tickAutoPathStuck(dt, wantMove)
     this.clampPlayer()
+    if (!(this.autoPathing || this.autoQuest)) this.separatePlayerFromMobs()
     this.updateCamera(dt)
+  }
+
+  private separatePlayerFromMobs(): void {
+    for (const e of this.enemies) {
+      if (!e.alive) continue
+      const dx = this.px - e.x
+      const dy = this.py - e.y
+      const d = Math.hypot(dx, dy) || 0.001
+      const min = e.radius + 12
+      if (d >= min) continue
+      const push = (min - d) * 0.55
+      const next = resolveMove(
+        this.obstacles,
+        this.px,
+        this.py,
+        this.px + (dx / d) * push,
+        this.py + (dy / d) * push,
+        10,
+        !!this.dungeon,
+      )
+      this.px = next.x
+      this.py = next.y
+    }
+  }
+
+  private tickGait(dt: number): void {
+    if (gaitMoving(this.moveSpeed)) {
+      const fps = 8.6 + Math.min(3.4, this.moveSpeed / 48)
+      this.gallopAnim += dt * fps
+      this.runAnim += dt * (fps * 0.94)
+    }
+    this.mountFrame = this.save.mounted && gaitMoving(this.moveSpeed) ? Math.floor(this.gallopAnim) % 4 : 0
+    this.walkFrame = !this.save.mounted && gaitMoving(this.moveSpeed) ? Math.floor(this.runAnim) % 4 : 0
+  }
+
+  private tickAutoPathStuck(dt: number, wantMove: boolean): void {
+    const pathing = (this.autoPathing || this.autoQuest) && !!this.pointerTarget
+    const fighting =
+      this.autoBattle &&
+      !!this.enemies.find((e) => e.alive && e.id === this.targetId && Math.hypot(e.x - this.px, e.y - this.py) < 70)
+    if (!pathing || !wantMove || fighting) {
+      this.autoPathStuckT = 0
+      this.autoPathStuckX = this.px
+      this.autoPathStuckY = this.py
+      return
+    }
+    this.autoPathStuckT += dt
+    if (this.autoPathStuckT < 0.6) return
+    const moved = Math.hypot(this.px - this.autoPathStuckX, this.py - this.autoPathStuckY)
+    this.autoPathStuckT = 0
+    this.autoPathStuckX = this.px
+    this.autoPathStuckY = this.py
+    const goal = this.pointerTarget
+    if (!goal || moved >= 4) return
+    if (Math.hypot(goal.x - this.px, goal.y - this.py) < 16) return
+    const dx = goal.x - this.px
+    const dy = goal.y - this.py
+    const len = Math.hypot(dx, dy) || 1
+    const tx = (-dy / len) * this.autoPathDetourSign
+    const ty = (dx / len) * this.autoPathDetourSign
+    this.autoPathDetourSign *= -1
+    const nudged = resolveMove(this.obstacles, this.px, this.py, this.px + tx * 22, this.py + ty * 22, 10, !!this.dungeon)
+    this.px = nudged.x
+    this.py = nudged.y
+    this.pathWaypoints = []
+    this.setPath(goal.x, goal.y, true)
   }
 
   private chasePoint(): { x: number; y: number; stop: number } | null {
@@ -3232,6 +3327,8 @@ export class GameEngine {
     for (const p of this.jianghu) {
       p.attackAnim = Math.max(0, p.attackAnim - dt)
       p.wait -= dt
+      const ox = p.x
+      const oy = p.y
       const target = this.enemies.find((e) => e.alive && e.id === p.targetId)
       if (target && dist(target.x, target.y, p.x, p.y) < 220) {
         const d = dist(target.x, target.y, p.x, p.y)
@@ -3244,14 +3341,21 @@ export class GameEngine {
           target.aggro = true
           if (target.hp <= 8) target.hp = 8
         }
+        this.tickActorGait(p, dt, ox, oy)
         continue
       }
       const nearby = this.enemies.find((e) => e.alive && !e.boss && dist(e.x, e.y, p.x, p.y) < 160)
       if (nearby) {
         p.targetId = nearby.id
+        this.tickActorGait(p, dt, ox, oy)
         continue
       }
-      if (dist(p.x, p.y, p.destX, p.destY) < 16 || p.wait <= 0) {
+      const arrived = dist(p.x, p.y, p.destX, p.destY) < 16
+      if (arrived && p.wait > 0) {
+        this.tickActorGait(p, dt, ox, oy)
+        continue
+      }
+      if (arrived || p.wait <= 0) {
         const layout = layoutOf(this.save.mapId)
         const town = layout.zones.find((z) => z.kind === 'safe') ?? layout.zones[0]!
         const dest = nearestWalkable(this.obstacles, town.x + rand(-340, 340), town.y + rand(-240, 240), !!this.dungeon)
@@ -3261,17 +3365,26 @@ export class GameEngine {
         p.targetId = 0
       }
       this.stepActor(p, p.destX, p.destY, p.mounted ? 118 : 86, dt)
+      this.tickActorGait(p, dt, ox, oy)
     }
   }
 
   private stepActor(p: JianghuActor, tx: number, ty: number, spd: number, dt: number): void {
     const d = dist(p.x, p.y, tx, ty) || 1
+    if (d < 10) return
     const dx = (tx - p.x) / d
     const dy = (ty - p.y) / d
     const next = resolveMove(this.obstacles, p.x, p.y, p.x + dx * spd * dt, p.y + dy * spd * dt, 8, !!this.dungeon)
     p.x = next.x
     p.y = next.y
     if (Math.abs(dx) > 0.05) p.faceRight = dx > 0
+  }
+
+  private tickActorGait(p: JianghuActor, dt: number, ox: number, oy: number): void {
+    const traveled = dt > 0 ? Math.hypot(p.x - ox, p.y - oy) / dt : 0
+    p.speed += (traveled - p.speed) * (1 - Math.exp(-10 * dt))
+    if (gaitMoving(p.speed)) p.gait += dt * (7.2 + Math.min(3.2, p.speed / 42))
+    else p.gait = 0
   }
 
   private hurtPlayer(raw: number, _sx: number, _sy: number): void {
@@ -3554,26 +3667,6 @@ export class GameEngine {
         }
       }
       this.hoofStrike[i] = strike
-    }
-  }
-
-  private spawnHoofIdle(dt: number): void {
-    this.hoofIdleAcc += dt
-    if (this.hoofIdleAcc < 0.16) return
-    this.hoofIdleAcc = 0
-    for (const hoof of this.hoofPoints()) {
-      this.hoofFx.push({
-        kind: 'shimmer',
-        x: hoof.x,
-        y: hoof.y,
-        vx: 0,
-        vy: 0,
-        life: 0.4,
-        max: 0.4,
-        size: 5,
-        phase: 0,
-        curl: 0,
-      })
     }
   }
 
@@ -3948,12 +4041,14 @@ export class GameEngine {
         destX: walk.x + 24,
         destY: walk.y + 16,
         faceRight: true,
-        mounted: true,
+        mounted: p.mounted,
         mountTier: p.mountTier,
         attackAnim: 0,
         targetId: 0,
         wait: rand(0.4, 2),
         level: 4 + i * 2 + MAP_ORDER.indexOf(this.save.mapId) * 2,
+        speed: 0,
+        gait: 0,
       }
     })
   }

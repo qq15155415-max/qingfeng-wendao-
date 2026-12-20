@@ -1,4 +1,4 @@
-import { drawBiped, drawMountBody, drawRibbon, drawSheetFrame, type SpriteSource } from './animator'
+import { drawBiped, drawMountBody, drawRibbon, drawSheetFrame, gaitMoving, idleBreath, type SpriteSource } from './animator'
 import { img, type AssetPath } from './assets'
 import {
   accessoryRank,
@@ -6,6 +6,7 @@ import {
   armorRarity,
   enhanceGlow,
   tintedSprite,
+  tintHueSprite,
   tintMountSprite,
   weaponEnhance,
   weaponLook,
@@ -106,8 +107,89 @@ function shouldFlip(naturalLeft: boolean, faceRight: boolean): boolean {
 }
 
 function sheetFps(base: number, speed: number, moving: boolean): number {
-  if (!moving) return Math.max(3.2, base * 0.42)
+  if (!moving) return 0
   return base + clamp(speed / 55, 0, 2)
+}
+
+interface JianghuLook {
+  mounted: boolean
+  art: AssetPath
+  mountArt?: AssetPath
+  mountFacesLeft?: boolean
+  tint: string
+  mix: number
+  mountTint?: string
+  mountMix?: number
+  height: number
+  mountHeight?: number
+}
+
+const JIANGHU_LOOKS: Record<string, JianghuLook> = {
+  獨孤殘月: {
+    mounted: true,
+    art: 'heroes/hero_cangming.webp',
+    mountArt: 'mounts/mount_dragon.webp',
+    tint: '#d4a017',
+    mix: 0.5,
+    height: 78,
+    mountHeight: 112,
+  },
+  江南煙雨: {
+    mounted: true,
+    art: 'heroes/hero_qinglian.webp',
+    mountArt: 'mounts/mount_horse.webp',
+    tint: '#2f9e6b',
+    mix: 0.46,
+    mountTint: '#f4f7fb',
+    mountMix: 0.62,
+    height: 76,
+    mountHeight: 108,
+  },
+  霸刀無雙: {
+    mounted: false,
+    art: 'heroes/hero_xuanyang.webp',
+    tint: '#c42828',
+    mix: 0.22,
+    height: 92,
+  },
+  紫霞仙子: {
+    mounted: false,
+    art: 'heroes/hero_hanshuang.webp',
+    tint: '#7a5cff',
+    mix: 0.28,
+    height: 90,
+  },
+  北冥有魚: {
+    mounted: false,
+    art: 'heroes/hero_qinglian.webp',
+    tint: '#f4f1ea',
+    mix: 0.55,
+    height: 88,
+  },
+  青衫酒客: {
+    mounted: true,
+    art: 'heroes/hero_qinglian.webp',
+    mountArt: 'mounts/mount_wolf.webp',
+    mountFacesLeft: true,
+    tint: '#c0c7d4',
+    mix: 0.38,
+    height: 74,
+    mountHeight: 104,
+  },
+}
+
+function jianghuLook(p: JianghuActor): JianghuLook {
+  return (
+    JIANGHU_LOOKS[p.name] ?? {
+      mounted: p.mounted,
+      art: HERO_ART[p.sect]!,
+      mountArt: p.mounted ? 'mounts/mount_horse.webp' : undefined,
+      tint: '#c9b48a',
+      mix: 0.3,
+      height: p.mounted ? 76 : 88,
+      mountHeight: 108,
+    }
+  )
 }
 
 function drawMountedSheet(
@@ -1280,7 +1362,7 @@ function drawEnemy(ctx: CanvasRenderingContext2D, e: Enemy, g: GameEngine): void
   if (e.boss && e.alive) auraRing(ctx, e.x, e.y, beast ? 50 : 40, e.aura ?? '#ffb347', time)
   if (beast && e.sprite === 'wolf') {
     const fps = sheetFps(9.5, moving ? 90 : 0, moving)
-    const frame = Math.floor(time * fps + e.id * 0.73)
+    const frame = moving ? Math.floor(time * fps + e.id * 0.73) : 0
     drawSheetFrame(
       ctx,
       maybeFlash(img('sprites/mount_gallop_sheet.webp'), 'wild-gallop', e.hitFlash > 0),
@@ -1352,22 +1434,36 @@ function drawNpc(ctx: CanvasRenderingContext2D, npc: NpcActor, g: GameEngine): v
 
 function drawJianghu(ctx: CanvasRenderingContext2D, p: JianghuActor, g: GameEngine): void {
   const time = g.time
-  const mounted = p.mounted
+  const look = jianghuLook(p)
+  const mounted = look.mounted
+  const moving = gaitMoving(p.speed)
+  const bob = moving ? 0 : idleBreath(time, p.id * 0.37)
   shadow(ctx, p.x, p.y, mounted ? 34 : 15, mounted ? 12 : 6)
-  if (mounted) {
-    auraRing(ctx, p.x, p.y, 26 + p.mountTier * 2, MOUNTS[p.mountTier]?.accent ?? '#f0d9a0', time)
+  if (mounted && look.mountArt) {
+    auraRing(ctx, p.x, p.y, 26 + p.mountTier * 2, look.tint, time)
     auraRing(ctx, p.x, p.y, 18 + p.mountTier, MOUNTS[p.mountTier]?.secondary ?? '#ffe08a', time + 0.5)
-    const moving = Math.hypot(p.destX - p.x, p.destY - p.y) > 8
-    const pal = MOUNTS[Math.max(0, Math.min(MOUNTS.length - 1, p.mountTier))]!
-    const look = mountLook(p.mountTier)
-    const sheet = tintMountSprite(img('sprites/hero_mounted_sheet.webp'), `jianghu-mounted-${p.mountTier}`, pal.color, look.mix)
-    const fps = sheetFps(9.4, moving ? 100 : 0, moving)
-    const frame = Math.floor(time * fps + p.id * 0.61)
-    drawMountedSheet(ctx, sheet, p.x, p.y, p.faceRight, frame, false)
+    const mount = tintHueSprite(img(look.mountArt), `jianghu-mount-${p.name}`, look.mountTint ?? look.tint, look.mountMix ?? look.mix * 0.72)
+    const rider = tintHueSprite(img(look.art), `jianghu-rider-${p.name}`, look.tint, look.mix)
+    const mountFlip = shouldFlip(!!look.mountFacesLeft, p.faceRight)
+    drawMountBody(
+      ctx,
+      mount,
+      p.x,
+      p.y + bob,
+      look.mountHeight ?? 108,
+      mountFlip,
+      p.mountTier,
+      moving ? p.gait * 1.6 : time * 2.1 + p.id,
+      moving ? 1 : 0.22,
+    )
+    drawSprite(ctx, rider, p.x + (p.faceRight ? 5 : -5), p.y - 34 + bob, look.height, !p.faceRight)
   } else {
-    const fps = sheetFps(8.2, 70, true)
-    const frame = Math.floor(time * fps + p.id * 0.47)
-    drawSheetFrame(ctx, img('sprites/hero_walk_sheet.webp'), frame, p.x, p.y, WALK_SHEET_H, !p.faceRight, false, 1, 128, WALK_FOOT)
+    const image = tintHueSprite(img(look.art), `jianghu-foot-${p.name}`, look.tint, look.mix)
+    drawBiped(ctx, image, p.x, p.y + bob, look.height, {
+      phase: moving ? time * 11 + p.id : time * 2.1 + p.id,
+      moveBlend: moving ? 0.92 : 0.08,
+      faceRight: p.faceRight,
+    })
   }
   nameplate(ctx, p.x, p.y - (mounted ? 168 : 102), p.title.replace(/[【】]/g, ''), '#ffe08a', undefined, g)
 }
@@ -1503,7 +1599,6 @@ function drawHero(
   const dir = faceRight ? 1 : -1
   const hx = x + dir * lunge
   const hover = !ghost && g.meditating ? 12 + Math.sin(g.time * 2.6) * 2 : 0
-  const blend = ghost ? 0.7 : g.moveBlend
 
   shadow(ctx, hx, y, mounted ? 38 : 18, mounted ? 13 : 7, z + hover)
   if (!ghost) drawJadeFootRing(ctx, hx, y, g.time)
@@ -1545,12 +1640,12 @@ function drawHero(
       `mounted-sheet-${g.save.mountTier}`,
       g.hitFlash > 0 && !ghost,
     )
-    const moving = blend > 0.18 || speed > 8
-    const fps = sheetFps(9.2, speed, moving)
-    const frame = Math.floor((ghost ? g.time : g.gallopAnim / 12.5) * fps)
+    const moving = gaitMoving(speed) || g.qgTime > 0 || ghost
+    const idleBob = moving || ghost ? 0 : idleBreath(g.time)
+    const frame = ghost ? Math.floor(g.time * 10) % 4 : moving ? g.mountFrame : 0
     const attackT = g.attackAnim > 0 ? 1 - g.attackAnim / 0.34 : 0
     const lunge = g.attackAnim > 0 ? attackT * 18 : 0
-    drawMountedSheet(ctx, sheet, hx, yy - hover, faceRight, frame, g.hitFlash > 0 && !ghost, lunge)
+    drawMountedSheet(ctx, sheet, hx, yy - hover + idleBob, faceRight, frame, g.hitFlash > 0 && !ghost, lunge)
     if (g.attackAnim > 0) drawMountedSwordQi(ctx, hx, yy - hover, faceRight, attackT, g)
     const reach = faceRight ? 1 : -1
     sword = {
@@ -1575,14 +1670,13 @@ function drawHero(
         tip: sheetPoint(pose[2], pose[3], hx, yy - hover, ATTACK_SHEET_H, 256, 128, SHEET_FOOT, flip),
       }
     } else {
-      const moving = speed > 5 || g.qgTime > 0 || ghost
+      const moving = gaitMoving(speed) || g.qgTime > 0 || ghost
       const walk = maybeFlash(
         tintedSprite(img('sprites/hero_walk_sheet.webp'), 'walk4', rarity),
         `walk4-${rarity}`,
         g.hitFlash > 0 && !ghost,
       )
-      const fps = sheetFps(8.4, speed, moving)
-      const frame = moving ? Math.floor((ghost ? g.time : g.runAnim / 14.5) * fps) : 0
+      const frame = ghost ? Math.floor(g.time * 9) % 4 : moving ? g.walkFrame : 0
       drawSheetFrame(
         ctx,
         walk,

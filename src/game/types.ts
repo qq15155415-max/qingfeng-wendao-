@@ -679,6 +679,8 @@ export interface JianghuActor {
   targetId: number
   wait: number
   level: number
+  speed: number
+  gait: number
 }
 
 export interface DestRing {

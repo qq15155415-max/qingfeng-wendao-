@@ -17,8 +17,8 @@ const BAMBOO_NPCS: NpcDef[] = [
     id: 'chief',
     name: '青雲村長',
     title: '青雲城',
-    x: 1284,
-    y: 396,
+    x: 1308,
+    y: 584,
     portrait: 'portraits/portrait_qinglian.webp',
     role: 'chief',
     sect: 'qinglian',
@@ -424,10 +424,10 @@ export function clampWorld(x: number, y: number): { x: number; y: number } {
 }
 
 export const JIANGHU_NAMES = [
-  { name: '獨孤殘月', title: '【武林盟主】', sect: 'cangming' as const, mountTier: 1 },
-  { name: '江南煙雨', title: '【青蓮劍聖】', sect: 'qinglian' as const, mountTier: 0 },
-  { name: '霸刀無雙', title: '【玄陽刀皇】', sect: 'xuanyang' as const, mountTier: 2 },
-  { name: '紫霞仙子', title: '【寒霜仙子】', sect: 'hanshuang' as const, mountTier: 1 },
-  { name: '北冥有魚', title: '【北冥散人】', sect: 'cangming' as const, mountTier: 0 },
-  { name: '青衫酒客', title: '【醉裡挑燈】', sect: 'qinglian' as const, mountTier: 3 },
+  { name: '獨孤殘月', title: '【武林盟主】', sect: 'cangming' as const, mountTier: 3, mounted: true },
+  { name: '江南煙雨', title: '【青蓮劍聖】', sect: 'qinglian' as const, mountTier: 1, mounted: true },
+  { name: '霸刀無雙', title: '【玄陽刀皇】', sect: 'xuanyang' as const, mountTier: 2, mounted: false },
+  { name: '紫霞仙子', title: '【寒霜仙子】', sect: 'hanshuang' as const, mountTier: 1, mounted: false },
+  { name: '北冥有魚', title: '【北冥散人】', sect: 'cangming' as const, mountTier: 0, mounted: false },
+  { name: '青衫酒客', title: '【醉裡挑燈】', sect: 'qinglian' as const, mountTier: 2, mounted: true },
 ]
