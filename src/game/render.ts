@@ -97,6 +97,8 @@ function drawSprite(
   flash = false,
   alpha = 1,
   shear = 0,
+  scaleX = 1,
+  scaleY = 1,
 ): void {
   const scale = height / image.height
   const w = image.width * scale
@@ -105,6 +107,7 @@ function drawSprite(
   if (flip) ctx.scale(-1, 1)
   if (shear) ctx.transform(1, 0, flip ? -shear : shear, 1, 0, 0)
   if (rot) ctx.rotate(flip ? -rot : rot)
+  if (scaleX !== 1 || scaleY !== 1) ctx.scale(scaleX, scaleY)
   ctx.globalAlpha *= alpha
   ctx.shadowColor = 'rgba(255, 214, 140, 0.42)'
   ctx.shadowBlur = 7
@@ -341,11 +344,26 @@ export function drawWorld(g: GameEngine): void {
   }
 
   for (const p of g.particles) {
-    ctx.globalAlpha = clamp(p.life / p.max, 0, 1)
-    ctx.fillStyle = p.color
-    ctx.beginPath()
-    ctx.arc(p.x, p.y - p.z, p.size, 0, Math.PI * 2)
-    ctx.fill()
+    const fade = clamp(p.life / p.max, 0, 1)
+    const dust = p.color.includes('255, 244, 220') || p.color.includes('236, 220, 188')
+    if (dust) {
+      const py = p.y - p.z
+      const puff = ctx.createRadialGradient(p.x, py, 0.4, p.x, py, p.size)
+      puff.addColorStop(0, `rgba(255, 248, 230, ${0.88 * fade})`)
+      puff.addColorStop(0.45, `rgba(232, 210, 168, ${0.5 * fade})`)
+      puff.addColorStop(1, 'rgba(214, 188, 142, 0)')
+      ctx.globalAlpha = 1
+      ctx.fillStyle = puff
+      ctx.beginPath()
+      ctx.ellipse(p.x, py, p.size * 1.15, p.size * 0.72, 0, 0, Math.PI * 2)
+      ctx.fill()
+    } else {
+      ctx.globalAlpha = fade
+      ctx.fillStyle = p.color
+      ctx.beginPath()
+      ctx.arc(p.x, p.y - p.z, p.size, 0, Math.PI * 2)
+      ctx.fill()
+    }
   }
   ctx.globalAlpha = 1
 
@@ -1018,7 +1036,9 @@ function drawHero(
       )
     } else {
       const hero = img(HERO_ART.qinglian!)
-      drawSprite(ctx, hero, hx, yy - bounce - hover, HERO_H, flip, 0, g.hitFlash > 0, 1, 0)
+      const breath = (Math.sin((g.time * Math.PI * 2) / 2.4) + 1) / 2
+      const sway = Math.sin((g.time * Math.PI * 2) / 2.4) * (Math.PI / 180)
+      drawSprite(ctx, hero, hx, yy - bounce - hover, HERO_H, flip, sway, g.hitFlash > 0, 1, 0, 1 - breath * 0.008, 1 + breath * 0.022)
     }
   } else {
     const hero = img(HERO_ART[g.save.sect]!)

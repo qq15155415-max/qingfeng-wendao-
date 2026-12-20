@@ -203,6 +203,7 @@ export class GameEngine {
   faceBlend = 1
   sash: { x: number; y: number; px: number; py: number }[] = []
   lastFootContact = 0
+  footDustAcc = 0
 
   combo = 0
   comboTimer = 0
@@ -1682,7 +1683,7 @@ export class GameEngine {
       this.px = next.x
       this.py = next.y
       const contact = Math.sin(this.stridePhase)
-      if (this.lastFootContact <= 0 && contact > 0) {
+      if (this.save.mounted && this.lastFootContact <= 0 && contact > 0) {
         this.particles.push({
           x: this.px + (this.faceRight ? 6 : -6),
           y: this.py + 3,
@@ -1692,12 +1693,32 @@ export class GameEngine {
           vz: rand(6, 14),
           life: 0.32,
           max: 0.32,
-          size: this.save.mounted ? 3.4 : 2.4,
+          size: 3.4,
           color: this.viewMapId() === 'desert' ? 'rgba(214,176,104,0.75)' : 'rgba(90,70,48,0.5)',
         })
       }
       this.lastFootContact = contact
-      if (Math.random() < 0.35) {
+      if (!this.save.mounted) {
+        this.footDustAcc += dt
+        if (this.footDustAcc >= 0.28) {
+          this.footDustAcc = 0
+          const backX = this.faceRight ? -1 : 1
+          for (let i = 0; i < 5; i++) {
+            this.particles.push({
+              x: this.px + backX * (5 + i * 2.4) + rand(-3, 3),
+              y: this.py + 3,
+              z: 0.8,
+              vx: backX * rand(14, 24) + rand(-3, 3),
+              vy: rand(-2, 2),
+              vz: rand(7, 13),
+              life: 0.35,
+              max: 0.35,
+              size: rand(7.2, 10.4),
+              color: i === 0 ? 'rgba(255, 244, 220, 0.9)' : 'rgba(236, 220, 188, 0.76)',
+            })
+          }
+        }
+      } else if (Math.random() < 0.35) {
         this.particles.push({
           x: this.px + rand(-6, 6),
           y: this.py + 2,
@@ -1707,7 +1728,7 @@ export class GameEngine {
           vz: rand(8, 18),
           life: 0.28,
           max: 0.28,
-          size: this.save.mounted ? 3.2 : 2.2,
+          size: 3.2,
           color: this.viewMapId() === 'desert' ? 'rgba(214,176,104,0.7)' : 'rgba(90,70,48,0.45)',
         })
       }
@@ -1720,6 +1741,8 @@ export class GameEngine {
           size: this.save.mountTier >= 3 ? 11 : 9,
         })
       }
+    } else if (!this.save.mounted) {
+      this.footDustAcc = 0.28
     }
     if (this.save.mounted && this.save.mountTier < 2) {
       if (wantMove) this.spawnHoofGallop(mx, my)
