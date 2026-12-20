@@ -123,14 +123,14 @@ function shouldFlip(naturalLeft: boolean, faceRight: boolean): boolean {
 }
 
 const MOUNT_SADDLE: { x: number; y: number }[] = [
-  { x: 0.22, y: 0.16 },
-  { x: 0.22, y: 0.16 },
-  { x: 0.26, y: 0.15 },
-  { x: 0.26, y: 0.15 },
-  { x: 0.4, y: 0.28 },
-  { x: 0.34, y: 0.18 },
-  { x: 0.26, y: 0.15 },
-  { x: 0.34, y: 0.18 },
+  { x: 0.36, y: 0.24 },
+  { x: 0.36, y: 0.24 },
+  { x: 0.38, y: 0.2 },
+  { x: 0.38, y: 0.2 },
+  { x: 0.48, y: 0.36 },
+  { x: 0.42, y: 0.24 },
+  { x: 0.38, y: 0.2 },
+  { x: 0.42, y: 0.24 },
 ]
 
 function mountSaddle(tier: number): { x: number; y: number } {
@@ -206,15 +206,8 @@ function drawMountedPair(
   drawMountBody(ctx, mountImage, x, mountY, mountH, mountFlip, look.anim, phase, Math.max(0.2, moveBlend), flash)
   const seat = saddleWorld(mountImage, tier, x, y, mountH, mountFlip, bob + plant)
   saddleContactShadow(ctx, seat.x, seat.y)
-  const back = faceRight ? -16 : 16
-  ctx.save()
-  ctx.beginPath()
-  if (faceRight) ctx.rect(seat.x + back - 42, seat.y - 74, 62, 78)
-  else ctx.rect(seat.x + back - 20, seat.y - 74, 62, 78)
-  ctx.clip()
-  drawSeatedRider(ctx, riderImage, seat.x + back, seat.y - 4, RIDER_H, riderFlip, flash)
-  ctx.restore()
-  return { saddleX: seat.x + back, saddleY: seat.y - 4, riderFlip }
+  drawSeatedRider(ctx, riderImage, seat.x, seat.y, RIDER_H, riderFlip, flash)
+  return { saddleX: seat.x, saddleY: seat.y, riderFlip }
 }
 
 function drawSprite(
