@@ -1,4 +1,4 @@
-import { drawBiped, drawMountBody, drawSash, drawSheetFrame, sashColor } from './animator'
+import { drawBiped, drawMountBody, drawSash, drawSheet12, drawSheetFrame, sashColor } from './animator'
 import { img, type AssetPath } from './assets'
 import { CART_COLORS, CART_NAMES, MAPS, MOUNTS, REALM_NAMES, SECTS } from './data'
 import { clamp } from './formulas'
@@ -22,12 +22,13 @@ const PROP_ART: Record<WorldProp['kind'], AssetPath> = {
   archway: 'v3/prop_archway_occlusion.webp',
 }
 
-const WALK_FOOT_X = [188, 144, 178, 159]
 const ATTACK_FOOT_X = [84, 46, 73, 72]
 const GALLOP_FOOT_X = [194, 201, 187, 129]
-const RIDER_GALLOP_FOOT_X = [193, 209, 188, 146]
 const RIDER_IDLE_FOOT_X = 167
 const MOUNTED_H = 140
+const WALK12_FOOT = [124, 55, 126, 125, 89, 89, 89, 89, 123, 123, 122, 125]
+const BACK12_FOOT = [101, 101, 101, 65, 105, 103, 103, 102, 65, 63, 64, 65]
+const GALLOP12_FOOT = [135, 134, 164, 143, 92, 93, 89, 90, 150, 147, 152, 152]
 const HERO_H = 88
 const MOUNT_H = 124
 const NPC_H = 86
@@ -277,7 +278,7 @@ export function drawWorld(g: GameEngine): void {
       y: a.y - 0.1,
       draw: () => {
         ctx.save()
-        ctx.globalAlpha = Math.min(0.55, a.life * 2.2)
+        ctx.globalAlpha = Math.min(0.62, a.life * 1.8)
         drawHero(ctx, a.x, a.y, a.z, a.faceRight, g, true, a.color)
         ctx.restore()
       },
@@ -297,8 +298,6 @@ export function drawWorld(g: GameEngine): void {
     ctx.fill()
     ctx.restore()
   }
-
-  for (const fx of g.skillFx) drawSkillFx(ctx, fx)
 
   for (const p of g.projectiles) {
     ctx.save()
@@ -383,6 +382,8 @@ export function drawWorld(g: GameEngine): void {
     ctx.fillText(b.text, 0, 0)
     ctx.restore()
   }
+
+  for (const fx of g.skillFx) drawSkillFx(ctx, fx)
 
   if (g.autoQuest || g.autoPathing) {
     ctx.save()
@@ -665,6 +666,151 @@ function drawSkillFx(ctx: CanvasRenderingContext2D, fx: SkillFx): void {
     ctx.beginPath()
     ctx.ellipse(0, 8, 28 + t * 10, 12 + t * 4, 0, 0, Math.PI * 2)
     ctx.stroke()
+  } else if (fx.kind === 'crescent' || fx.kind === 'cross' || fx.kind === 'whirl') {
+    ctx.rotate(fx.facing)
+    ctx.lineCap = 'round'
+    if (fx.kind === 'crescent') {
+      ctx.strokeStyle = '#7ef0ff'
+      ctx.lineWidth = 9
+      ctx.beginPath()
+      ctx.arc(8, 0, fx.size * 0.4, -1.15, 1.2)
+      ctx.stroke()
+      ctx.strokeStyle = '#f4ffff'
+      ctx.lineWidth = 3
+      ctx.stroke()
+    } else if (fx.kind === 'cross') {
+      ctx.strokeStyle = '#9dffd0'
+      ctx.lineWidth = 6
+      ctx.beginPath()
+      ctx.moveTo(-28, 24)
+      ctx.lineTo(40, -32)
+      ctx.moveTo(-16, -30)
+      ctx.lineTo(38, 26)
+      ctx.stroke()
+      ctx.strokeStyle = '#f4fff8'
+      ctx.lineWidth = 2.2
+      ctx.stroke()
+    } else {
+      ctx.rotate(t * 7)
+      ctx.strokeStyle = '#ffe08a'
+      ctx.lineWidth = 6
+      ctx.beginPath()
+      ctx.arc(0, 0, fx.size * 0.34, 0, Math.PI * 1.85)
+      ctx.stroke()
+      ctx.strokeStyle = '#7ef0ff'
+      ctx.lineWidth = 3.4
+      ctx.beginPath()
+      ctx.arc(0, 0, fx.size * 0.24, 0.4, Math.PI * 1.9)
+      ctx.stroke()
+    }
+  } else if (fx.kind === 'beams') {
+    ctx.rotate(fx.facing)
+    for (let i = -1; i <= 1; i++) {
+      ctx.strokeStyle = i === 0 ? '#f4fff8' : '#7dffc8'
+      ctx.lineWidth = i === 0 ? 6 : 3.4
+      ctx.beginPath()
+      ctx.moveTo(10, i * 12)
+      ctx.lineTo(fx.size * 0.82, i * 18)
+      ctx.stroke()
+      ctx.fillStyle = '#eafff6'
+      for (let s = 0; s < 5; s++) {
+        const u = 0.2 + s * 0.14 + t * 0.2
+        ctx.fillRect(10 + u * fx.size * 0.7, i * (12 + u * 6) - 2, 3.2, 3.2)
+      }
+    }
+  } else if (fx.kind === 'firedragon') {
+    ctx.rotate(t * 6)
+    const radius = fx.size * 0.34
+    ctx.strokeStyle = 'rgba(255, 90, 30, 0.55)'
+    ctx.lineWidth = 10
+    ctx.beginPath()
+    ctx.ellipse(0, 8, radius, radius * 0.48, 0, 0, Math.PI * 2)
+    ctx.stroke()
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2
+      ctx.strokeStyle = i % 2 ? '#ffd27a' : '#ff4d1a'
+      ctx.lineWidth = 5
+      ctx.beginPath()
+      ctx.arc(Math.cos(a) * radius * 0.72, 8 + Math.sin(a) * radius * 0.34, 16, a, a + 1.15)
+      ctx.stroke()
+    }
+  } else if (fx.kind === 'lightning') {
+    ctx.strokeStyle = '#f3e8ff'
+    ctx.lineWidth = 4.5
+    ctx.beginPath()
+    ctx.moveTo(0, -fx.size * 0.95)
+    ctx.lineTo(-12, -fx.size * 0.55)
+    ctx.lineTo(10, -fx.size * 0.32)
+    ctx.lineTo(-8, -fx.size * 0.12)
+    ctx.lineTo(4, 10)
+    ctx.stroke()
+    ctx.strokeStyle = '#c9a0ff'
+    ctx.lineWidth = 2
+    ctx.stroke()
+    ctx.strokeStyle = 'rgba(190, 130, 255, 0.9)'
+    ctx.lineWidth = 3
+    ctx.beginPath()
+    ctx.ellipse(0, 12, 28 + t * 22, 10 + t * 8, 0, 0, Math.PI * 2)
+    ctx.stroke()
+  } else if (fx.kind === 'frost') {
+    ctx.rotate(t * 2.8)
+    ctx.strokeStyle = '#d8f6ff'
+    ctx.lineWidth = 3.2
+    ctx.beginPath()
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2
+      const r = fx.size * 0.36
+      const x = Math.cos(a) * r
+      const y = Math.sin(a) * r * 0.55
+      if (i === 0) ctx.moveTo(x, y)
+      else ctx.lineTo(x, y)
+    }
+    ctx.closePath()
+    ctx.stroke()
+    ctx.strokeStyle = '#f4ffff'
+    ctx.lineWidth = 2
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2
+      const r = fx.size * 0.36
+      ctx.beginPath()
+      ctx.moveTo(Math.cos(a) * r * 0.72, Math.sin(a) * r * 0.4)
+      ctx.lineTo(Math.cos(a) * (r + 16), Math.sin(a) * (r * 0.55 + 8))
+      ctx.stroke()
+    }
+  } else if (fx.kind === 'swordrain') {
+    ctx.shadowColor = '#bff6ff'
+    ctx.shadowBlur = 10
+    for (let i = 0; i < 16; i++) {
+      const px = -112 + (i % 8) * 30
+      const py = -156 + t * 176 + (i % 4) * 8
+      ctx.save()
+      ctx.translate(px, py)
+      ctx.rotate(0.72)
+      ctx.fillStyle = '#ffffff'
+      ctx.fillRect(-3, -26, 6, 46)
+      ctx.fillStyle = '#7fe7ff'
+      ctx.fillRect(-1.4, -26, 2.8, 46)
+      ctx.fillStyle = '#ffe08a'
+      ctx.fillRect(-5, 16, 10, 4)
+      ctx.restore()
+    }
+    ctx.shadowBlur = 0
+    ctx.strokeStyle = 'rgba(216, 243, 228, 0.85)'
+    ctx.lineWidth = 3
+    ctx.beginPath()
+    ctx.ellipse(0, 16, 40 + t * 50, 14 + t * 16, 0, 0, Math.PI * 2)
+    ctx.stroke()
+  } else if (fx.kind === 'shock') {
+    ctx.strokeStyle = 'rgba(231, 255, 244, 0.95)'
+    ctx.lineWidth = 4
+    ctx.beginPath()
+    ctx.ellipse(0, 6, 18 + t * fx.size * 0.36, 8 + t * fx.size * 0.16, 0, 0, Math.PI * 2)
+    ctx.stroke()
+    ctx.strokeStyle = 'rgba(214, 196, 160, 0.7)'
+    ctx.lineWidth = 2.4
+    ctx.beginPath()
+    ctx.ellipse(0, 8, 10 + t * fx.size * 0.28, 5 + t * fx.size * 0.12, 0, 0, Math.PI * 2)
+    ctx.stroke()
   } else {
     ctx.rotate(fx.spin * t)
     ctx.strokeStyle = '#ffd36a'
@@ -744,8 +890,8 @@ function drawJianghu(ctx: CanvasRenderingContext2D, p: JianghuActor, time: numbe
     if (p.sect === 'qinglian' && p.mountTier < 2) {
       const moving = Math.hypot(p.destX - p.x, p.destY - p.y) > 8
       if (moving) {
-        const frame = Math.floor(time * 9.5 + p.id) % 4
-        drawSheetFrame(ctx, img('anim/hero_qinglian_mounted_horse_gallop.webp'), frame, p.x, p.y, MOUNTED_H, flip, false, 1, RIDER_GALLOP_FOOT_X[frame]!)
+        const frame = Math.floor(time * 14 + p.id) % 12
+        drawSheet12(ctx, img('anim/hero_qinglian_mounted_horse_12f.webp'), frame, p.x, p.y, MOUNTED_H, flip, false, 1, GALLOP12_FOOT[frame])
       } else {
         const breath = Math.sin(time * 2.2 + p.id) * 1.2
         drawSheetFrame(ctx, img('anim/hero_qinglian_mounted_horse_idle.webp'), 0, p.x, p.y - breath, MOUNTED_H, flip, false, 1, RIDER_IDLE_FOOT_X)
@@ -779,7 +925,7 @@ function drawHero(
   const sect = SECTS[g.save.sect]
   const mounted = g.save.mounted && g.save.mountUnlocked && !ghost
   const yy = y - z
-  const sheetHero = !ghost && g.save.sect === 'qinglian'
+  const sheetHero = g.save.sect === 'qinglian'
   const lunge = g.attackAnim > 0 && !sheetHero ? (g.attackAnim / 0.34) * 16 : 0
   const rot = g.attackAnim > 0 ? (faceRight ? 0.18 : -0.18) * (g.attackAnim / 0.28) : 0
   const dir = faceRight ? 1 : -1
@@ -804,11 +950,10 @@ function drawHero(
   if (mounted) {
     if (sheetHorse && g.save.sect === 'qinglian') {
       if (speed > 5) {
-        const fps = 9.5 * Math.max(0.75, Math.min(1.3, speed / 140))
-        const frame = Math.floor(g.time * fps) % 4
-        drawSheetFrame(
+        const frame = Math.floor(g.time * 14) % 12
+        drawSheet12(
           ctx,
-          img('anim/hero_qinglian_mounted_horse_gallop.webp'),
+          img('anim/hero_qinglian_mounted_horse_12f.webp'),
           frame,
           hx,
           yy - hover,
@@ -816,7 +961,7 @@ function drawHero(
           flip,
           g.hitFlash > 0 && !ghost,
           1,
-          RIDER_GALLOP_FOOT_X[frame],
+          GALLOP12_FOOT[frame],
         )
       } else {
         const breath = Math.sin(g.time * 2.2) * 1.2
@@ -847,15 +992,29 @@ function drawHero(
       drawSeatedRider(ctx, img(HERO_ART[g.save.sect]!), hx + back, yy - 56 - hover, 62, flip, g.hitFlash > 0)
     }
   } else if (sheetHero) {
-    const bounce = speed > 5 ? Math.abs(Math.sin(g.time * 9.5)) * 2.6 : Math.sin(g.time * 2.2) * 1.1
-    if (g.attackAnim > 0) {
+    const bounce = speed > 5 ? Math.abs(Math.sin(g.time * 14)) * 2.2 : Math.sin(g.time * 2.2) * 1.1
+    const pitch = g.qgTime > 0 ? 0.18 : 0
+    if (g.attackAnim > 0 && g.qgTime <= 0) {
       const t = 1 - g.attackAnim / 0.34
       const frame = Math.min(3, Math.floor(t * 4))
       drawSheetFrame(ctx, img('anim/hero_qinglian_attack_sheet.webp'), frame, hx, yy - hover, 124, flip, g.hitFlash > 0, 1, ATTACK_FOOT_X[frame])
-    } else if (speed > 5) {
-      const fps = 9.5 * Math.max(0.75, Math.min(1.35, speed / 120))
-      const frame = Math.floor(g.time * fps) % 4
-      drawSheetFrame(ctx, img('anim/hero_qinglian_walk_sheet.webp'), frame, hx, yy - bounce - hover, 118, flip, g.hitFlash > 0, 1, WALK_FOOT_X[frame])
+    } else if (speed > 5 || g.qgTime > 0 || ghost) {
+      const frame = Math.floor(g.time * 14) % 12
+      const back = g.moveVy < -15
+      const mirror = g.moveVx < 0
+      drawSheet12(
+        ctx,
+        img(back ? 'anim/hero_qinglian_walk_back_12f.webp' : 'anim/hero_qinglian_walk_12f.webp'),
+        frame,
+        hx,
+        yy - bounce - hover,
+        122,
+        mirror,
+        g.hitFlash > 0 && !ghost,
+        ghost ? 0.7 : 1,
+        back ? BACK12_FOOT[frame] : WALK12_FOOT[frame],
+        pitch,
+      )
     } else {
       const hero = img(HERO_ART.qinglian!)
       drawSprite(ctx, hero, hx, yy - bounce - hover, HERO_H, flip, 0, g.hitFlash > 0, 1, 0)

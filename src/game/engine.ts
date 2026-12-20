@@ -187,12 +187,15 @@ export class GameEngine {
   qgDur = 0.34
   qgDx = 0
   qgDy = 0
+  qgGhostAcc = 0
   stamina = 100
   hitFlash = 0
   shake = 0
   moving = false
   moveBlend = 0
   moveSpeed = 0
+  moveVx = 0
+  moveVy = 0
   stridePhase = 0
   faceBlend = 1
   sash: { x: number; y: number; px: number; py: number }[] = []
@@ -1585,22 +1588,32 @@ export class GameEngine {
     if (this.qgTime > 0) {
       this.qgTime -= dt
       const t = 1 - this.qgTime / this.qgDur
-      this.z = Math.sin(t * Math.PI) * qg.jump
+      this.z = Math.sin(t * Math.PI) * (qg.jump + 22)
       const stepped = resolveMove(this.obstacles, this.px, this.py, this.px + this.qgDx * dt, this.py + this.qgDy * dt, 10, !!this.dungeon)
       this.px = stepped.x
       this.py = stepped.y
-      this.afterimages.push({
-        x: this.px,
-        y: this.py,
-        z: this.z,
-        facing: this.facing,
-        faceRight: this.faceRight,
-        life: 0.42,
-        color: this.save.qinggongTier >= 2 ? '#f0d9a0' : '#7fe7ff',
-      })
-      if (this.afterimages.length > 4) this.afterimages.splice(0, this.afterimages.length - 4)
+      this.qgGhostAcc += dt
+      if (this.qgGhostAcc >= 0.07) {
+        this.qgGhostAcc = 0
+        this.afterimages.push({
+          x: this.px,
+          y: this.py,
+          z: this.z,
+          facing: this.facing,
+          faceRight: this.faceRight,
+          life: 0.46,
+          color: '#e7fff4',
+        })
+        if (this.afterimages.length > 5) this.afterimages.splice(0, this.afterimages.length - 5)
+      }
       this.clampPlayer()
-      if (this.qgTime <= 0) this.z = 0
+      if (this.qgTime <= 0) {
+        this.z = 0
+        this.spawnFx('shock', this.px, this.py, 210, 0.5, 0)
+        this.ring(this.px, this.py, 92, '#e7fff4')
+        this.burst(this.px, this.py, 'rgba(214,196,160,0.95)', 18)
+        this.burst(this.px, this.py, '#d8f3e4', 12)
+      }
       this.updateCamera(dt)
       return
     }
@@ -1691,17 +1704,45 @@ export class GameEngine {
         })
       }
       if (this.save.mounted) {
+        for (let i = 0; i < 2; i++) {
+          this.particles.push({
+            x: this.px - mx * (14 + i * 8) + rand(-6, 6),
+            y: this.py + 5,
+            z: 4,
+            vx: -mx * 50 + rand(-18, 18),
+            vy: -my * 24 + rand(-10, 10),
+            vz: rand(12, 32),
+            life: 0.34,
+            max: 0.34,
+            size: i === 0 ? 7.2 : 5.4,
+            color: i === 0 ? '#ff4a18' : '#ffd27a',
+          })
+        }
+        this.particles.push({
+          x: this.px - mx * 20,
+          y: this.py + 6,
+          z: 2,
+          vx: -mx * 18 + rand(-10, 10),
+          vy: rand(-6, 4),
+          vz: rand(6, 14),
+          life: 0.4,
+          max: 0.4,
+          size: 6.2,
+          color: 'rgba(214,176,104,0.9)',
+        })
         this.mountTrails.push({
           x: this.px - mx * 18,
           y: this.py + 6,
-          life: 0.38,
-          color: this.save.mountTier >= 2 ? '#7dcea0' : '#ffd36a',
-          size: this.save.mountTier >= 3 ? 8 : 6,
+          life: 0.46,
+          color: this.save.mountTier >= 2 ? '#7dcea0' : '#ff5a22',
+          size: this.save.mountTier >= 3 ? 11 : 9,
         })
       }
     }
     const traveled = dt > 0 ? Math.hypot(this.px - ox, this.py - oy) / dt : 0
     this.moveSpeed += (traveled - this.moveSpeed) * Math.min(1, dt * 10)
+    this.moveVx = dt > 0 ? (this.px - ox) / dt : 0
+    this.moveVy = dt > 0 ? (this.py - oy) / dt : 0
     this.clampPlayer()
     this.updateCamera(dt)
   }
@@ -1761,8 +1802,9 @@ export class GameEngine {
     dx /= len
     dy /= len
     this.stamina -= cost
-    this.qgDur = 0.28 + this.save.qinggongTier * 0.03
+    this.qgDur = 0.46 + this.save.qinggongTier * 0.03
     this.qgTime = this.qgDur
+    this.qgGhostAcc = 0.07
     this.qgDx = (dx * qg.dist) / this.qgDur
     this.qgDy = (dy * qg.dist) / this.qgDur
     this.iframe = qg.iframe
@@ -1785,7 +1827,12 @@ export class GameEngine {
     this.audio.slash()
     this.slashFx(reach, sect.color)
     this.spawnAttackAfterimages()
-    this.spawnFx('blade', this.px + Math.cos(this.facing) * 36, this.py - 22 + Math.sin(this.facing) * 18, 156, 0.28, this.facing)
+    const slashKind = this.comboStep === 1 ? 'crescent' : this.comboStep === 2 ? 'cross' : 'whirl'
+    this.spawnFx(slashKind, this.px + Math.cos(this.facing) * 28, this.py - 18, this.comboStep === 0 ? 190 : 168, 0.32, this.facing)
+    if (this.comboStep === 0) {
+      this.hitStop = Math.max(this.hitStop, 0.035)
+      this.shake = Math.max(this.shake, 4.5)
+    }
     const locked = this.enemies.find((e) => e.alive && e.id === this.targetId)
     if (locked && dist(locked.x, locked.y, this.px, this.py) <= reach + locked.radius + 10) {
       this.hurtEnemy(locked, mul, false)
@@ -1817,6 +1864,7 @@ export class GameEngine {
     }
     if (def.shape === 'strike' || skillId === BASIC_STRIKE_ID) {
       this.tryAttack()
+      this.emitSlotFx(index)
       return
     }
     const skill = scaledSkill(def, skillRank(this.save, skillId), this.save.sect)
@@ -1887,6 +1935,19 @@ export class GameEngine {
         }
       }
     }
+    this.emitSlotFx(index)
+  }
+
+  private emitSlotFx(index: number): void {
+    const slotFx = (['beams', 'firedragon', 'lightning', 'frost', 'swordrain'] as const)[index] ?? 'beams'
+    this.spawnFx(slotFx, this.px, this.py - 8, slotFx === 'swordrain' ? 280 : 250, 0.95, this.facing)
+    if (slotFx === 'lightning' || slotFx === 'swordrain') {
+      for (const e of this.enemies) {
+        if (e.alive && dist(e.x, e.y, this.px, this.py) < 200) {
+          this.spawnFx(slotFx === 'lightning' ? 'lightning' : 'shock', e.x, e.y, 140, 0.5, 0)
+        }
+      }
+    }
     this.shake = Math.max(this.shake, 5)
     this.hitStop = Math.max(this.hitStop, 0.045)
   }
@@ -1914,10 +1975,10 @@ export class GameEngine {
     if (crit) dmg *= 1.85
     if ((e.elite || e.boss) && this.stats.comboEliteMul > 1) dmg *= this.stats.comboEliteMul
     e.hp -= dmg
-    e.hitFlash = 0.14
+    e.hitFlash = 0.2
     const ang = Math.atan2(e.y - this.py, e.x - this.px)
-    e.x += Math.cos(ang) * (e.boss ? 8 : 16)
-    e.y += Math.sin(ang) * (e.boss ? 8 : 16)
+    e.x += Math.cos(ang) * (e.boss ? 10 : 22)
+    e.y += Math.sin(ang) * (e.boss ? 10 : 22)
     e.lean = (e.faceRight ? -1 : 1) * 0.18
     this.floats.push({
       x: e.x,
@@ -1933,9 +1994,12 @@ export class GameEngine {
     if (crit) {
       this.audio.crit()
       this.popBrush(e.x, e.y - 58, Math.random() < 0.5 ? '「暴」' : '「斬」', '#ffb347')
-      this.hitStop = Math.max(this.hitStop, 0.05)
-      this.shake = Math.max(this.shake, 6)
-    } else this.audio.hit()
+      this.hitStop = Math.max(this.hitStop, 0.035)
+      this.shake = Math.max(this.shake, 4.5)
+    } else {
+      this.audio.hit()
+      this.shake = Math.max(this.shake, 3)
+    }
     if (e.hp <= 0) this.killEnemy(e, true)
   }
 
@@ -2845,7 +2909,7 @@ export class GameEngine {
     for (const a of this.afterimages) a.life -= dt
     this.afterimages = this.afterimages.filter((a) => a.life > 0).slice(-18)
     for (const fx of this.skillFx) fx.life -= dt
-    this.skillFx = this.skillFx.filter((fx) => fx.life > 0).slice(-24)
+    this.skillFx = this.skillFx.filter((fx) => fx.life > 0).slice(-40)
     for (const b of this.brushPops) b.life -= dt
     this.brushPops = this.brushPops.filter((b) => b.life > 0).slice(-12)
     for (const t of this.mountTrails) t.life -= dt
@@ -3035,7 +3099,7 @@ export class GameEngine {
       facing,
       life,
       max: life,
-      size: clamp(size, 90, 200),
+      size: clamp(size, 90, 280),
       rot: kind === 'blade' ? facing - 0.4 : 0,
       spin: kind === 'blade' ? 1.8 : kind === 'seal' ? 0.8 : 0.35,
     })

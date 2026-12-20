@@ -69,6 +69,46 @@ export function drawSheetFrame(
   ctx.restore()
 }
 
+export function drawSheet12(
+  ctx: CanvasRenderingContext2D,
+  image: HTMLImageElement,
+  frame: number,
+  x: number,
+  y: number,
+  height: number,
+  flip: boolean,
+  flash = false,
+  alpha = 1,
+  footX = 96,
+  rot = 0,
+): void {
+  const cell = 192
+  const index = ((Math.floor(frame) % 12) + 12) % 12
+  const scale = height / cell
+  const foot = 187
+  ctx.save()
+  ctx.translate(x, y)
+  if (flip) ctx.scale(-1, 1)
+  if (rot) ctx.rotate(flip ? -rot : rot)
+  ctx.globalAlpha *= alpha
+  ctx.shadowColor = 'rgba(255, 214, 140, 0.35)'
+  ctx.shadowBlur = 6
+  if (flash) ctx.filter = 'brightness(2.8) saturate(0.12)'
+  ctx.drawImage(
+    image,
+    index * cell,
+    0,
+    cell,
+    cell,
+    (-cell * scale) / 2 - (footX - cell / 2) * scale,
+    -foot * scale,
+    cell * scale,
+    cell * scale,
+  )
+  ctx.filter = 'none'
+  ctx.restore()
+}
+
 export function drawBiped(
   ctx: CanvasRenderingContext2D,
   image: HTMLImageElement,

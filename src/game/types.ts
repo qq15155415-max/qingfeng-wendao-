@@ -479,7 +479,21 @@ export interface Afterimage {
   color: string
 }
 
-export type SkillFxKind = 'blade' | 'fire' | 'ice' | 'shield' | 'seal'
+export type SkillFxKind =
+  | 'blade'
+  | 'fire'
+  | 'ice'
+  | 'shield'
+  | 'seal'
+  | 'crescent'
+  | 'cross'
+  | 'whirl'
+  | 'beams'
+  | 'firedragon'
+  | 'lightning'
+  | 'frost'
+  | 'swordrain'
+  | 'shock'
 
 export interface SkillFx {
   kind: SkillFxKind
