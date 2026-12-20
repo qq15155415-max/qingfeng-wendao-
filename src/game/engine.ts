@@ -89,7 +89,8 @@ import {
   questViews,
   titleBadge,
 } from './quests'
-import { makeSash, stepSash } from './animator'
+import { makeRibbons, stepRibbon } from './animator'
+import { dustColors } from './gearLook'
 import { findPath, isBlocked, nearestWalkable, obstaclesFor, occlusionProps, resolveMove, type Rect } from './nav'
 import { drawWorld } from './render'
 import { writeSave } from './save'
@@ -201,7 +202,7 @@ export class GameEngine {
   gallopAnim = 0
   stridePhase = 0
   faceBlend = 1
-  sash: { x: number; y: number; px: number; py: number }[] = []
+  ribbons: { x: number; y: number; px: number; py: number }[][] = []
   lastFootContact = 0
   footDustAcc = 0
 
@@ -291,7 +292,7 @@ export class GameEngine {
     this.py = save.py ?? layout.spawnY
     this.mouseWorld = { x: this.px, y: this.py }
     this.loadMapActors()
-    this.sash = makeSash(this.px, this.py)
+    this.ribbons = makeRibbons(this.px, this.py)
     this.pushLog(`踏入${MAPS[this.save.mapId].name}，江湖路遠。`, 'info')
     this.exposeDebug()
   }
@@ -1580,8 +1581,21 @@ export class GameEngine {
     this.iframe = Math.max(0, this.iframe - dt)
     this.attackCd = Math.max(0, this.attackCd - dt)
     this.attackAnim = Math.max(0, this.attackAnim - dt)
-    if (!this.sash.length) this.sash = makeSash(this.px, this.py)
-    stepSash(this.sash, this.px, this.py - (this.save.mounted ? 62 : 48) - this.z, this.faceRight, this.moving, this.time)
+    if (this.ribbons.length < 3) this.ribbons = makeRibbons(this.px, this.py)
+    const mounted = this.save.mounted && this.save.mountUnlocked
+    const back = this.faceRight ? -1 : 1
+    const trailX = this.moving ? this.moveVx : back
+    const trailY = this.moving ? this.moveVy : 0
+    const baseY = this.py - (mounted ? 78 : 58) - this.z
+    const anchors = [
+      [this.px + back * (mounted ? 8 : 5), baseY - 16],
+      [this.px + back * (mounted ? 4 : 2), baseY - 4],
+      [this.px + back * (mounted ? 10 : 6), baseY + 8],
+    ] as const
+    this.ribbons.forEach((nodes, i) => {
+      const anchor = anchors[i] ?? anchors[0]!
+      stepRibbon(nodes, anchor[0], anchor[1], trailX, trailY, this.moving, this.time, i * 1.3)
+    })
     this.hitFlash = Math.max(0, this.hitFlash - dt)
     this.shake = Math.max(0, this.shake - dt * 8)
     this.skillCd = this.skillCd.map((c) => Math.max(0, c - dt)) as [number, number, number, number, number]
@@ -1703,6 +1717,7 @@ export class GameEngine {
         if (this.footDustAcc >= 0.28) {
           this.footDustAcc = 0
           const backX = this.faceRight ? -1 : 1
+          const dust = dustColors(this.save)
           for (let i = 0; i < 5; i++) {
             this.particles.push({
               x: this.px + backX * (5 + i * 2.4) + rand(-3, 3),
@@ -1714,7 +1729,7 @@ export class GameEngine {
               life: 0.35,
               max: 0.35,
               size: rand(7.2, 10.4),
-              color: i === 0 ? 'rgba(255, 244, 220, 0.9)' : 'rgba(236, 220, 188, 0.76)',
+              color: i === 0 ? dust[0] : dust[1],
             })
           }
         }

@@ -17,7 +17,7 @@ export interface SashNode {
 
 function blit(
   ctx: CanvasRenderingContext2D,
-  image: HTMLImageElement,
+  image: SpriteSource,
   sx: number,
   sy: number,
   sw: number,
@@ -31,9 +31,11 @@ function blit(
   ctx.drawImage(image, sx, sy, sw, sh, dx, dy, dw, dh)
 }
 
+export type SpriteSource = HTMLImageElement | HTMLCanvasElement
+
 export function drawSheetFrame(
   ctx: CanvasRenderingContext2D,
-  image: HTMLImageElement,
+  image: SpriteSource,
   frame: number,
   x: number,
   y: number,
@@ -71,7 +73,7 @@ export function drawSheetFrame(
 
 export function drawSheet12(
   ctx: CanvasRenderingContext2D,
-  image: HTMLImageElement,
+  image: SpriteSource,
   frame: number,
   x: number,
   y: number,
@@ -111,7 +113,7 @@ export function drawSheet12(
 
 export function drawSheet12Blend(
   ctx: CanvasRenderingContext2D,
-  image: HTMLImageElement,
+  image: SpriteSource,
   animTime: number,
   x: number,
   y: number,
@@ -138,7 +140,7 @@ export function drawSheet12Blend(
 
 export function drawBiped(
   ctx: CanvasRenderingContext2D,
-  image: HTMLImageElement,
+  image: SpriteSource,
   x: number,
   y: number,
   height: number,
@@ -287,69 +289,80 @@ export function drawMountBody(
   ctx.restore()
 }
 
-export function makeSash(x: number, y: number): SashNode[] {
-  return Array.from({ length: 6 }, (_, i) => ({
-    x: x - i * 6,
-    y: y - 40 + i * 2,
-    px: x - i * 6,
-    py: y - 40 + i * 2,
+export function makeRibbon(x: number, y: number, segs = 7, rest = 7.2): SashNode[] {
+  return Array.from({ length: segs }, (_, i) => ({
+    x: x - i * rest,
+    y: y + i * 1.4,
+    px: x - i * rest,
+    py: y + i * 1.4,
   }))
 }
 
-export function stepSash(
+export function makeRibbons(x: number, y: number): SashNode[][] {
+  return [makeRibbon(x, y - 28, 8, 7.4), makeRibbon(x, y - 16, 7, 6.8), makeRibbon(x, y - 6, 7, 6.4)]
+}
+
+export function stepRibbon(
   nodes: SashNode[],
   anchorX: number,
   anchorY: number,
-  faceRight: boolean,
+  trailX: number,
+  trailY: number,
   moving: boolean,
   time: number,
+  phase: number,
 ): void {
-  const dir = faceRight ? -1 : 1
   nodes[0]!.x = anchorX
   nodes[0]!.y = anchorY
+  const speed = Math.hypot(trailX, trailY)
+  const dirX = speed > 8 ? -trailX / speed : trailX
+  const dirY = speed > 8 ? -trailY / speed : 0.15
   for (let i = 1; i < nodes.length; i++) {
     const n = nodes[i]!
-    const vx = (n.x - n.px) * 0.82
-    const vy = (n.y - n.py) * 0.82
+    const vx = (n.x - n.px) * 0.78
+    const vy = (n.y - n.py) * 0.78
     n.px = n.x
     n.py = n.y
-    const breeze = Math.sin(time * 2.2 + i) * (moving ? 0.4 : 1.1)
-    n.x += vx + dir * (moving ? 1.8 : 0.35) + breeze
-    n.y += vy + 0.55
+    const flutter = Math.sin(time * 3.4 + i * 0.7 + phase) * (moving ? 0.85 : 1.45)
+    const lift = Math.cos(time * 2.6 + i * 0.55 + phase) * (moving ? 0.45 : 0.9)
+    n.x += vx + dirX * (moving ? 2.35 : 0.42) + flutter
+    n.y += vy + dirY * (moving ? 0.7 : 0.12) + 0.42 + lift
     const prev = nodes[i - 1]!
     const dx = n.x - prev.x
     const dy = n.y - prev.y
     const dist = Math.hypot(dx, dy) || 1
-    const rest = 7.5
+    const rest = 7.1
     n.x = prev.x + (dx / dist) * rest
     n.y = prev.y + (dy / dist) * rest
   }
 }
 
-export function drawSash(ctx: CanvasRenderingContext2D, nodes: SashNode[], color: string): void {
+export function drawRibbon(
+  ctx: CanvasRenderingContext2D,
+  nodes: SashNode[],
+  color: string,
+  edge: string,
+  width: number,
+): void {
   if (nodes.length < 2) return
   ctx.save()
-  ctx.globalAlpha = 0.72
-  ctx.strokeStyle = color
-  ctx.lineWidth = 3.2
   ctx.lineCap = 'round'
+  ctx.lineJoin = 'round'
+  ctx.globalAlpha = 0.84
+  ctx.strokeStyle = color
+  ctx.lineWidth = width
   ctx.beginPath()
   ctx.moveTo(nodes[0]!.x, nodes[0]!.y)
-  for (let i = 1; i < nodes.length; i++) {
-    const prev = nodes[i - 1]!
+  for (let i = 1; i < nodes.length - 1; i++) {
     const n = nodes[i]!
-    ctx.quadraticCurveTo(prev.x, prev.y, (prev.x + n.x) / 2, (prev.y + n.y) / 2)
+    const next = nodes[i + 1]!
+    ctx.quadraticCurveTo(n.x, n.y, (n.x + next.x) / 2, (n.y + next.y) / 2)
   }
+  const last = nodes[nodes.length - 1]!
+  ctx.lineTo(last.x, last.y)
   ctx.stroke()
-  ctx.strokeStyle = 'rgba(255, 244, 214, 0.55)'
-  ctx.lineWidth = 1.2
+  ctx.strokeStyle = edge
+  ctx.lineWidth = Math.max(1.1, width * 0.38)
   ctx.stroke()
   ctx.restore()
-}
-
-export function sashColor(sect: string): string {
-  if (sect === 'cangming') return '#b08cff'
-  if (sect === 'xuanyang') return '#ff8a4c'
-  if (sect === 'hanshuang') return '#8fd4ff'
-  return '#d8f3e4'
 }

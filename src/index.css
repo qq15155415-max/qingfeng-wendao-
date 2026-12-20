@@ -614,6 +614,23 @@ img { display: block; max-width: 100%; }
 .panel h2 { margin: 0; font-family: "Noto Serif TC", serif; color: var(--gold-2); }
 .panel-body { display: grid; gap: 10px; margin-top: 10px; }
 .row-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.gear-preview-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #1a140f;
+}
+.gear-preview { width: 92px; height: 92px; border-radius: 8px; background: #120e0a; }
+.gear-preview-copy { display: grid; gap: 4px; }
+.gear-preview-copy b { color: var(--gold-2); }
+.gear-preview-copy small { color: var(--muted); line-height: 1.4; }
+.portrait-v3-frame.gear-green { box-shadow: 0 0 0 2px rgba(90, 196, 130, 0.7); }
+.portrait-v3-frame.gear-blue { box-shadow: 0 0 0 2px rgba(90, 140, 220, 0.75); }
+.portrait-v3-frame.gear-purple { box-shadow: 0 0 0 2px rgba(196, 132, 252, 0.8), 0 0 12px rgba(232, 196, 96, 0.35); }
+.portrait-v3-frame.gear-orange, .portrait-v3-frame.gear-red { box-shadow: 0 0 0 2px rgba(255, 180, 72, 0.9), 0 0 14px rgba(220, 64, 48, 0.4); }
 .equip-grid, .bag-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
 .equip-slot, .bag-item, .enhance-row, .map-card {
   background: #1a140f;

@@ -150,7 +150,7 @@ export function GameScreen({ save, onReset }: Props) {
       {hud && (
         <>
           <div className="hud-portrait-v3">
-            <div className="portrait-v3-frame">
+            <div className={`portrait-v3-frame gear-${hud.equipment.armor?.rarity ?? 'white'}`}>
               <img className="portrait-v3-art" src={assetUrl('v3/ui_portrait_frame.webp')} alt="" />
               <img className="portrait-v3-face" src={assetUrl(`portraits/portrait_${hud.sect}.webp`)} alt={hud.sectName} />
               <b className="lv-badge">{hud.level}</b>

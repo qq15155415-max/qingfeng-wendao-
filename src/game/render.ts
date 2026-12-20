@@ -1,5 +1,15 @@
-import { drawBiped, drawMountBody, drawSash, drawSheet12Blend, drawSheetFrame, sashColor } from './animator'
+import { drawBiped, drawMountBody, drawRibbon, drawSheet12Blend, drawSheetFrame, type SpriteSource } from './animator'
 import { img, type AssetPath } from './assets'
+import {
+  accessoryRank,
+  armorLook,
+  armorRarity,
+  enhanceGlow,
+  tintedSprite,
+  weaponEnhance,
+  weaponLook,
+  weaponRarity,
+} from './gearLook'
 import { CART_COLORS, CART_NAMES, MAPS, MOUNTS, REALM_NAMES, SECTS } from './data'
 import { clamp } from './formulas'
 import { npcMark, titleBadge } from './quests'
@@ -66,7 +76,7 @@ function shouldFlip(naturalLeft: boolean, faceRight: boolean): boolean {
 
 function drawSeatedRider(
   ctx: CanvasRenderingContext2D,
-  image: HTMLImageElement,
+  image: SpriteSource,
   x: number,
   y: number,
   height: number,
@@ -88,7 +98,7 @@ function drawSeatedRider(
 
 function drawSprite(
   ctx: CanvasRenderingContext2D,
-  image: HTMLImageElement,
+  image: SpriteSource,
   x: number,
   y: number,
   height: number,
@@ -345,13 +355,21 @@ export function drawWorld(g: GameEngine): void {
 
   for (const p of g.particles) {
     const fade = clamp(p.life / p.max, 0, 1)
-    const dust = p.color.includes('255, 244, 220') || p.color.includes('236, 220, 188')
+    const dust =
+      p.color.includes('255, 244, 220') ||
+      p.color.includes('236, 220, 188') ||
+      p.color.includes('186, 236, 206') ||
+      p.color.includes('150, 214, 184') ||
+      p.color.includes('255, 226, 150') ||
+      p.color.includes('255, 206, 120')
     if (dust) {
       const py = p.y - p.z
       const puff = ctx.createRadialGradient(p.x, py, 0.4, p.x, py, p.size)
-      puff.addColorStop(0, `rgba(255, 248, 230, ${0.88 * fade})`)
-      puff.addColorStop(0.45, `rgba(232, 210, 168, ${0.5 * fade})`)
-      puff.addColorStop(1, 'rgba(214, 188, 142, 0)')
+      const jade = p.color.includes('186, 236, 206') || p.color.includes('150, 214, 184')
+      const gold = p.color.includes('255, 226, 150') || p.color.includes('255, 206, 120')
+      puff.addColorStop(0, jade ? `rgba(214, 255, 230, ${0.88 * fade})` : gold ? `rgba(255, 240, 190, ${0.9 * fade})` : `rgba(255, 248, 230, ${0.88 * fade})`)
+      puff.addColorStop(0.45, jade ? `rgba(150, 214, 184, ${0.5 * fade})` : gold ? `rgba(232, 184, 84, ${0.5 * fade})` : `rgba(232, 210, 168, ${0.5 * fade})`)
+      puff.addColorStop(1, jade ? 'rgba(120, 180, 150, 0)' : gold ? 'rgba(196, 148, 64, 0)' : 'rgba(214, 188, 142, 0)')
       ctx.globalAlpha = 1
       ctx.fillStyle = puff
       ctx.beginPath()
@@ -931,6 +949,163 @@ function drawJianghu(ctx: CanvasRenderingContext2D, p: JianghuActor, time: numbe
   nameplate(ctx, p.x, p.y - (mounted ? 150 : 102), p.title.replace(/[【】]/g, ''), '#ffe08a')
 }
 
+const FRONT_SWORD: [number, number, number, number][] = [
+  [124, 110, 174, 158],
+  [126, 112, 168, 162],
+  [128, 116, 160, 168],
+  [128, 118, 156, 172],
+  [126, 116, 162, 168],
+  [124, 112, 170, 162],
+  [124, 110, 174, 158],
+  [126, 108, 180, 148],
+  [128, 104, 186, 140],
+  [130, 102, 188, 136],
+  [128, 106, 182, 144],
+  [126, 108, 176, 152],
+]
+const BACK_SWORD: [number, number, number, number][] = [
+  [108, 96, 148, 58],
+  [110, 98, 150, 62],
+  [112, 100, 146, 70],
+  [110, 102, 142, 78],
+  [108, 100, 146, 72],
+  [106, 98, 150, 64],
+  [108, 96, 148, 58],
+  [110, 94, 152, 54],
+  [112, 92, 154, 50],
+  [110, 94, 152, 54],
+  [108, 96, 150, 58],
+  [108, 98, 148, 62],
+]
+const ATTACK_SWORD: [number, number, number, number][] = [
+  [118, 128, 176, 176],
+  [132, 150, 196, 168],
+  [120, 142, 188, 92],
+  [128, 148, 198, 160],
+]
+const HORSE_SWORD: [number, number, number, number][] = [
+  [78, 62, 52, 118],
+  [80, 64, 50, 122],
+  [76, 66, 48, 124],
+  [78, 62, 54, 116],
+  [74, 66, 46, 126],
+  [76, 64, 50, 120],
+  [80, 60, 54, 114],
+  [78, 64, 50, 120],
+  [82, 62, 52, 118],
+  [76, 66, 48, 124],
+  [78, 64, 50, 120],
+  [80, 62, 52, 116],
+]
+
+function sheetPoint(
+  localX: number,
+  localY: number,
+  x: number,
+  y: number,
+  height: number,
+  cell: number,
+  footX: number,
+  foot: number,
+  flip: boolean,
+): { x: number; y: number } {
+  const scale = height / cell
+  const dx = (-cell * scale) / 2 - (footX - cell / 2) * scale
+  const dy = -foot * scale
+  const lx = dx + localX * scale
+  const ly = dy + localY * scale
+  return { x: x + (flip ? -lx : lx), y: y + ly }
+}
+
+function drawHeroRibbons(ctx: CanvasRenderingContext2D, g: GameEngine): void {
+  const look = armorLook(armorRarity(g.save))
+  const width = look.goldEdge ? 4.4 : 3.5
+  g.ribbons.forEach((nodes, i) => {
+    drawRibbon(ctx, nodes, look.sash, look.sashEdge, width - i * 0.35)
+  })
+}
+
+function drawShoulderTrim(ctx: CanvasRenderingContext2D, x: number, y: number, mounted: boolean, g: GameEngine): void {
+  const look = armorLook(armorRarity(g.save))
+  if (!look.robe && !look.goldEdge) return
+  ctx.save()
+  ctx.strokeStyle = look.trim
+  ctx.lineWidth = look.goldEdge ? 2.2 : 1.5
+  ctx.globalAlpha = 0.8
+  const lift = mounted ? 92 : 70
+  ctx.beginPath()
+  ctx.ellipse(x - 10, y - lift, 7, 3.2, -0.4, 0, Math.PI * 2)
+  ctx.ellipse(x + 10, y - lift, 7, 3.2, 0.4, 0, Math.PI * 2)
+  ctx.stroke()
+  ctx.restore()
+}
+
+function drawQiHalo(ctx: CanvasRenderingContext2D, x: number, y: number, g: GameEngine): void {
+  const rank = accessoryRank(g.save)
+  if (rank < 2) return
+  const gold = rank >= 4
+  const color = gold ? '#ffd978' : rank >= 3 ? '#d7a6ff' : '#8fe0c0'
+  ctx.save()
+  ctx.globalCompositeOperation = 'lighter'
+  for (let i = 0; i < 3; i++) {
+    const a = g.time * (1.4 + i * 0.15) + (i * Math.PI * 2) / 3
+    const ox = Math.cos(a) * (18 + i * 2)
+    const oy = Math.sin(a * 1.3) * 6 - 36 - i * 2
+    ctx.globalAlpha = 0.55
+    ctx.fillStyle = color
+    ctx.beginPath()
+    ctx.ellipse(x + ox, y + oy, 3.2, 2.1, a, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  ctx.globalAlpha = 0.28
+  ctx.strokeStyle = color
+  ctx.lineWidth = 1.4
+  ctx.beginPath()
+  ctx.ellipse(x, y - 34, 22, 8, 0, 0, Math.PI * 2)
+  ctx.stroke()
+  ctx.restore()
+}
+
+function drawWeaponAura(
+  ctx: CanvasRenderingContext2D,
+  hilt: { x: number; y: number },
+  tip: { x: number; y: number },
+  g: GameEngine,
+): void {
+  if (!g.save.equipment.weapon) return
+  const look = weaponLook(weaponRarity(g.save))
+  const enhance = weaponEnhance(g.save)
+  const glow = enhanceGlow(enhance)
+  ctx.save()
+  ctx.globalCompositeOperation = 'lighter'
+  ctx.lineCap = 'round'
+  ctx.strokeStyle = look.glow
+  ctx.lineWidth = look.width * glow * 2.4
+  ctx.globalAlpha = 0.55
+  ctx.beginPath()
+  ctx.moveTo(hilt.x, hilt.y)
+  ctx.lineTo(tip.x, tip.y)
+  ctx.stroke()
+  ctx.strokeStyle = look.core
+  ctx.lineWidth = look.width * glow
+  ctx.globalAlpha = 0.9
+  ctx.stroke()
+  if (enhance >= 3) {
+    const sparks = enhance >= 9 ? 5 : enhance >= 6 ? 4 : 3
+    for (let i = 0; i < sparks; i++) {
+      const t = (g.time * 1.7 + i * 0.23) % 1
+      const sx = hilt.x + (tip.x - hilt.x) * t
+      const sy = hilt.y + (tip.y - hilt.y) * t - Math.sin(g.time * 6 + i) * 3
+      ctx.globalAlpha = 0.75 * (1 - t * 0.35)
+      ctx.fillStyle = look.spark
+      ctx.beginPath()
+      ctx.arc(sx, sy, enhance >= 9 ? 1.8 : 1.3, 0, Math.PI * 2)
+      ctx.fill()
+    }
+  }
+  ctx.restore()
+}
+
 function drawHero(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -955,7 +1130,7 @@ function drawHero(
   const blend = ghost ? 0.7 : g.moveBlend
 
   shadow(ctx, hx, y, mounted ? 34 : 16, mounted ? 11 : 6, z + hover)
-  if (!ghost) drawSash(ctx, g.sash, sashColor(g.save.sect))
+  if (!ghost) drawHeroRibbons(ctx, g)
   if (!ghost && mounted) {
     auraRing(ctx, x, y, 32 + Math.sin(g.time * 8) * 2, g.save.mountTier >= 2 ? '#7dcea0' : '#f0d9a0', g.time)
     auraRing(ctx, x, y, 22, '#ffe08a', g.time + 0.6)
@@ -965,13 +1140,18 @@ function drawHero(
   const speed = ghost ? 40 : g.moveSpeed
   const sheetHorse = mounted && g.save.mountTier < 2
   const flip = !faceRight
+  const rarity = armorRarity(g.save)
+  let sword: { hilt: { x: number; y: number }; tip: { x: number; y: number } } | null = null
 
   if (mounted) {
     if (sheetHorse && g.save.sect === 'qinglian') {
+      const horseArt = tintedSprite(img('sprites/hero_qinglian_mounted_horse_12f.webp'), 'horse12', rarity, 'rider')
+      const idleArt = tintedSprite(img('anim/hero_qinglian_mounted_horse_idle.webp'), 'horseIdle', rarity, 'rider')
       if (speed > 5) {
+        const frame = Math.floor(((g.gallopAnim % 12) + 12) % 12)
         drawSheet12Blend(
           ctx,
-          img('sprites/hero_qinglian_mounted_horse_12f.webp'),
+          horseArt,
           g.gallopAnim,
           hx,
           yy - hover,
@@ -981,10 +1161,15 @@ function drawHero(
           1,
           GALLOP12_ANCHOR,
         )
+        const pose = HORSE_SWORD[frame]!
+        sword = {
+          hilt: sheetPoint(pose[0], pose[1], hx, yy - hover, MOUNTED_H, 192, GALLOP12_ANCHOR, 180, flip),
+          tip: sheetPoint(pose[2], pose[3], hx, yy - hover, MOUNTED_H, 192, GALLOP12_ANCHOR, 180, flip),
+        }
       } else {
         drawSheetFrame(
           ctx,
-          img('anim/hero_qinglian_mounted_horse_idle.webp'),
+          idleArt,
           0,
           hx,
           yy - hover,
@@ -995,6 +1180,10 @@ function drawHero(
           RIDER_IDLE_FOOT_X,
           249,
         )
+        sword = {
+          hilt: sheetPoint(150, 78, hx, yy - hover, MOUNTED_H, 256, RIDER_IDLE_FOOT_X, 249, flip),
+          tip: sheetPoint(118, 150, hx, yy - hover, MOUNTED_H, 256, RIDER_IDLE_FOOT_X, 249, flip),
+        }
       }
     } else {
       const mart = img(mountArt(g.save.mountTier))
@@ -1007,7 +1196,8 @@ function drawHero(
         drawMountBody(ctx, mart, hx, yy, MOUNT_H, mflip, g.save.mountTier, phase, Math.max(0.2, blend), g.hitFlash > 0 && !ghost)
       }
       const back = faceRight ? -10 : 10
-      drawSeatedRider(ctx, img(HERO_ART[g.save.sect]!), hx + back, yy - 56 - hover, 62, flip, g.hitFlash > 0)
+      const rider = tintedSprite(img(HERO_ART[g.save.sect]!), `rider-${g.save.sect}`, rarity)
+      drawSeatedRider(ctx, rider, hx + back, yy - 56 - hover, 62, flip, g.hitFlash > 0)
     }
   } else if (sheetHero) {
     const bounce = 0
@@ -1015,13 +1205,22 @@ function drawHero(
     if (g.attackAnim > 0 && g.qgTime <= 0) {
       const t = 1 - g.attackAnim / 0.34
       const frame = Math.min(3, Math.floor(t * 4))
-      drawSheetFrame(ctx, img('anim/hero_qinglian_attack_sheet.webp'), frame, hx, yy - hover, 124, flip, g.hitFlash > 0, 1, ATTACK_FOOT_X[frame])
+      const attack = tintedSprite(img('anim/hero_qinglian_attack_sheet.webp'), 'attack', rarity)
+      drawSheetFrame(ctx, attack, frame, hx, yy - hover, 124, flip, g.hitFlash > 0, 1, ATTACK_FOOT_X[frame])
+      const pose = ATTACK_SWORD[frame]!
+      sword = {
+        hilt: sheetPoint(pose[0], pose[1], hx, yy - hover, 124, 256, ATTACK_FOOT_X[frame]!, 247, flip),
+        tip: sheetPoint(pose[2], pose[3], hx, yy - hover, 124, 256, ATTACK_FOOT_X[frame]!, 247, flip),
+      }
     } else if (speed > 5 || g.qgTime > 0 || ghost) {
       const back = g.moveVy < -15
       const mirror = g.moveVx < 0
+      const path = back ? 'sprites/hero_qinglian_walk_back_12f.webp' : 'sprites/hero_qinglian_walk_12f.webp'
+      const sheet = tintedSprite(img(path), back ? 'walkBack' : 'walk', rarity)
+      const frame = Math.floor(((g.runAnim % 12) + 12) % 12)
       drawSheet12Blend(
         ctx,
-        img(back ? 'sprites/hero_qinglian_walk_back_12f.webp' : 'sprites/hero_qinglian_walk_12f.webp'),
+        sheet,
         g.runAnim,
         hx,
         yy - bounce - hover,
@@ -1034,14 +1233,26 @@ function drawHero(
         0,
         183,
       )
+      const pose = (back ? BACK_SWORD : FRONT_SWORD)[frame]!
+      sword = {
+        hilt: sheetPoint(pose[0], pose[1], hx, yy - bounce - hover, 122, 192, back ? BACK12_ANCHOR : WALK12_ANCHOR, 183, mirror),
+        tip: sheetPoint(pose[2], pose[3], hx, yy - bounce - hover, 122, 192, back ? BACK12_ANCHOR : WALK12_ANCHOR, 183, mirror),
+      }
     } else {
-      const hero = img(HERO_ART.qinglian!)
+      const hero = tintedSprite(img(HERO_ART.qinglian!), 'idle', rarity)
       const breath = (Math.sin((g.time * Math.PI * 2) / 2.4) + 1) / 2
       const sway = Math.sin((g.time * Math.PI * 2) / 2.4) * (Math.PI / 180)
       drawSprite(ctx, hero, hx, yy - bounce - hover, HERO_H, flip, sway, g.hitFlash > 0, 1, 0, 1 - breath * 0.008, 1 + breath * 0.022)
+      const idle = img(HERO_ART.qinglian!)
+      const scale = HERO_H / idle.height
+      const mapIdle = (lx: number, ly: number) => ({
+        x: hx + (flip ? -1 : 1) * (lx - idle.width / 2) * scale,
+        y: yy - bounce - hover - HERO_H + ly * scale,
+      })
+      sword = { hilt: mapIdle(128, 148), tip: mapIdle(168, 228) }
     }
   } else {
-    const hero = img(HERO_ART[g.save.sect]!)
+    const hero = tintedSprite(img(HERO_ART[g.save.sect]!), `sect-${g.save.sect}`, rarity)
     drawBiped(ctx, hero, hx, yy - hover, HERO_H, {
       phase,
       moveBlend: blend,
@@ -1051,6 +1262,12 @@ function drawHero(
       rot,
       shear: lean,
     })
+  }
+
+  if (!ghost) {
+    drawShoulderTrim(ctx, hx, yy - hover, !!mounted, g)
+    drawQiHalo(ctx, hx, yy - hover, g)
+    if (sword) drawWeaponAura(ctx, sword.hilt, sword.tip, g)
   }
 
   if (ghost && ghostColor) {
