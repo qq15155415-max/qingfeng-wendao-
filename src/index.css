@@ -175,7 +175,7 @@ img { display: block; max-width: 100%; }
 .game-root { position: relative; width: 100%; height: 100%; background: #0b0907; }
 .game-canvas { width: 100%; height: 100%; display: block; touch-action: none; }
 
-.hud-portrait, .hud-tr, .quest-panel, .chat-panel, .hotbar, .joystick, .boss-bar, .combo-box, .toast, .panel, .sys-btn, .fold-btn {
+.hud-portrait, .hud-tr, .quest-panel, .chat-panel, .hotbar, .joystick, .boss-bar, .combo-box, .toast, .panel, .sys-btn, .fold-btn, .auto-quest-btn, .quest-chip, .auto-quest-banner, .target-frame {
   pointer-events: auto;
 }
 
@@ -268,7 +268,7 @@ img { display: block; max-width: 100%; }
 }
 .sys-grid {
   display: grid;
-  grid-template-columns: repeat(3, 52px);
+  grid-template-columns: repeat(5, 48px);
   gap: 5px;
   padding: 6px;
   border-radius: 10px;
@@ -315,9 +315,76 @@ img { display: block; max-width: 100%; }
 .minimap-view .mob { background: #e25b45; }
 .minimap-view .boss { background: #ffd36a; width: 9px; height: 9px; box-shadow: 0 0 8px #ffd36a; }
 
-.target-frame, .boss-bar {
+.auto-quest-dock {
   position: absolute;
-  top: 10px;
+  top: max(10px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  pointer-events: none;
+  width: min(420px, calc(100% - 24px));
+}
+.auto-quest-dock > * { pointer-events: auto; }
+.auto-quest-btn {
+  min-width: 132px;
+  height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  color: #fff6de;
+  font-family: "Noto Serif TC", serif;
+  font-size: 18px;
+  letter-spacing: 0.18em;
+  background: linear-gradient(180deg, #d4b06a, #7a5418 58%, #3d6b52);
+  box-shadow:
+    0 0 18px rgba(255, 206, 110, 0.55),
+    0 0 28px rgba(125, 206, 160, 0.28),
+    inset 0 1px 0 rgba(255, 244, 210, 0.45);
+  animation: auto-quest-glow 1.8s ease-in-out infinite;
+}
+.auto-quest-btn small {
+  display: block;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: #f4ead4;
+  opacity: 0.85;
+}
+.auto-quest-btn.on {
+  background: linear-gradient(180deg, #3f9a72, #1d4d38 60%, #8a6a32);
+  box-shadow:
+    0 0 22px rgba(125, 206, 160, 0.7),
+    0 0 18px rgba(255, 206, 110, 0.35);
+}
+.auto-quest-banner {
+  max-width: min(92vw, 460px);
+  padding: 6px 12px;
+  border-radius: 999px;
+  color: #ffe7a8;
+  font-size: 13px;
+  text-align: center;
+}
+.quest-chip {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  max-width: min(92vw, 420px);
+  padding: 5px 10px;
+  border-radius: 999px;
+  color: var(--paper);
+  font-size: 12px;
+}
+.quest-chip strong { color: var(--gold-2); font-weight: 700; }
+.quest-chip.done strong { color: #9be7c4; }
+@keyframes auto-quest-glow {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.12); }
+}
+
+.boss-bar, .target-frame {
+  position: absolute;
+  top: 118px;
   left: 50%;
   transform: translateX(-50%);
   width: min(420px, 46vw);
@@ -337,7 +404,7 @@ img { display: block; max-width: 100%; }
 
 .combo-box {
   position: absolute;
-  top: 92px;
+  top: 196px;
   left: 50%;
   transform: translateX(-50%) scale(0.92);
   display: flex;
@@ -569,6 +636,29 @@ img { display: block; max-width: 100%; }
 .map-list { display: grid; gap: 8px; }
 .map-card.on { border-color: var(--gold); }
 .help { color: var(--muted); font-size: 13px; display: grid; gap: 6px; }
+.martial-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: flex-start;
+  background: #1a140f;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px;
+}
+.martial-row.locked { opacity: 0.78; }
+.martial-row small { display: block; color: var(--muted); font-size: 12px; }
+.martial-row strong { color: var(--gold-2); }
+.vfx-preview {
+  margin-top: 6px;
+  padding: 8px;
+  border-radius: 8px;
+  border: 1px solid var(--vfx, var(--gold));
+  color: var(--vfx, var(--gold-2));
+  text-align: center;
+  box-shadow: 0 0 16px color-mix(in srgb, var(--vfx, gold) 35%, transparent);
+}
+.skill-book-detail { display: grid; gap: 6px; }
 .inv-grid { display: grid; gap: 6px; }
 .inv-cell {
   aspect-ratio: 1;
@@ -648,12 +738,20 @@ img { display: block; max-width: 100%; }
   .potion { width: 40px; height: 40px; }
   .minimap { width: 132px; }
   .minimap-view { height: 78px; }
-  .sys-grid { grid-template-columns: repeat(3, 44px); }
+  .sys-grid { grid-template-columns: repeat(5, 40px); }
   .sys-btn { height: 30px; font-size: 11px; }
   .boss-bar, .target-frame { top: 86px; width: min(280px, 70vw); }
+  .auto-quest-dock {
+    top: auto;
+    bottom: 118px;
+    width: min(360px, calc(100% - 16px));
+  }
+  .auto-quest-btn { min-width: 132px; height: 44px; font-size: 16px; }
+  .quest-chip { font-size: 11px; }
+  .quest-fold { top: 168px; }
   .dialog { grid-template-columns: 1fr; }
   .inv-grid { grid-template-columns: repeat(6, 1fr) !important; }
-  .combo-box { top: 148px; }
+  .combo-box { top: 228px; }
   .joystick { width: 96px; height: 96px; }
   .meridian-chart, .equip-grid, .bag-grid { grid-template-columns: 1fr 1fr; }
 }
@@ -665,5 +763,9 @@ img { display: block; max-width: 100%; }
   .fold-btn { display: block; }
   .hotbar { bottom: 14px; }
   .joystick { width: 84px; height: 84px; bottom: 16px; }
-  .boss-bar { top: 8px; }
+  .boss-bar, .target-frame { top: 78px; }
+  .auto-quest-dock { top: 6px; }
+  .combo-box { top: 118px; }
+  .auto-quest-btn { height: 36px; min-width: 112px; font-size: 15px; }
+  .auto-quest-btn small { display: none; }
 }

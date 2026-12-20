@@ -10,6 +10,7 @@ import {
   MAPS,
   MELEE_RANGE,
   MERIDIAN_NODES,
+  SLOT_ORDER,
   MOB_RESPAWN_MAX,
   MOB_RESPAWN_MIN,
   MOUNT_BLESSING_MAX,
@@ -38,14 +39,33 @@ import {
 } from './formulas'
 import { makeItem, rollRarity, sectWeaponName, strongerThanEquipped } from './loot'
 import {
+  BASIC_STRIKE_ID,
+  MAX_SKILL_RANK,
+  SECT_STARTER_ID,
+  ensureSkillSave,
+  isLearned,
+  isSkillBook,
+  makeSkillBook,
+  martialById,
+  passiveBonuses,
+  pickDropSkill,
+  rankLabel,
+  scaledSkill,
+  skillRank,
+  upgradeCost,
+} from './skills'
+import {
   DAILY_QUEST,
   activeQuestHud,
-  autoPathTarget,
+  autoQuestPlan,
   currentMain,
   dialogueFor,
   grantQuestRewards,
   isQuestDone,
+  maxEnhance,
+  nextMapHop,
   npcMark,
+  npcMatchesKey,
   questViews,
   titleBadge,
 } from './quests'
@@ -134,7 +154,7 @@ export class GameEngine {
   attackCd = 0
   comboStep = 0
   attackAnim = 0
-  skillCd: [number, number, number] = [0, 0, 0]
+  skillCd: [number, number, number, number] = [0, 0, 0, 0]
   iframe = 0
   qgTime = 0
   qgDur = 0.34
@@ -149,6 +169,8 @@ export class GameEngine {
   comboTimer = 0
   autoBattle = false
   autoPathing = false
+  autoQuest = false
+  autoQuestStatus = ''
   meditating = false
   nextId = 1
   bossTimer = 0
@@ -208,6 +230,7 @@ export class GameEngine {
     this.ctx = ctx
     this.save = save
     this.audio.setMuted(save.muted)
+    ensureSkillSave(this.save)
     this.stats = computeStats(save, 0)
     this.save.hp = clamp(this.save.hp, 1, this.stats.maxHp)
     this.save.mp = clamp(this.save.mp, 0, this.stats.maxMp)
@@ -261,6 +284,7 @@ export class GameEngine {
       this.pending = null
       this.autoPathing = false
       this.meditating = false
+      this.pauseAutoQuest('自動任務已暫停')
     }
   }
 
@@ -316,6 +340,7 @@ export class GameEngine {
     this.mouseWorld = { x, y }
     this.meditating = false
     this.autoPathing = false
+    this.pauseAutoQuest('自動任務已暫停')
     const loot = this.loot.find((d) => d.settled && dist(d.x, d.y, x, y) < 34)
     if (loot) {
       this.pending = { kind: 'loot', id: loot.id, x: loot.x, y: loot.y }
@@ -364,6 +389,7 @@ export class GameEngine {
   }
 
   toggleAuto(): void {
+    this.pauseAutoQuest('自動任務已暫停')
     this.autoBattle = !this.autoBattle
     if (this.autoBattle) {
       this.meditating = false
@@ -371,6 +397,42 @@ export class GameEngine {
     }
     this.note(this.autoBattle ? '掛機開啟：鎖定營地妖邪、施展武學、拾取戰利品' : '掛機關閉')
     this.audio.ui()
+  }
+
+  toggleAutoQuest(): void {
+    if (this.autoQuest) {
+      this.pauseAutoQuest('自動任務已暫停')
+      this.audio.ui()
+      return
+    }
+    this.startAutoQuest()
+  }
+
+  startAutoQuest(): void {
+    this.autoQuest = true
+    this.meditating = false
+    this.dialogueNpc = null
+    this.autoBattle = false
+    this.autoPathing = true
+    if (this.save.mountUnlocked && this.save.autoMount) {
+      this.save.mounted = true
+      this.refreshStatsSoft()
+    }
+    const plan = autoQuestPlan(this.save)
+    this.autoQuestStatus = plan?.status ?? '自動任務中'
+    this.note(this.autoQuestStatus)
+    this.pushLog('開啟一鍵自動任務', 'quest')
+    this.audio.ui()
+  }
+
+  pauseAutoQuest(reason = '自動任務已暫停'): void {
+    if (!this.autoQuest) return
+    this.autoQuest = false
+    this.autoBattle = false
+    this.autoPathing = false
+    this.autoQuestStatus = ''
+    this.pending = null
+    this.note(reason)
   }
 
   toggleMeditate(): void {
@@ -441,19 +503,32 @@ export class GameEngine {
   acceptQuest(): void {
     const npc = this.dialogueNpc
     if (!npc) return
+    this.acceptQuestFrom(npc, false)
+  }
+
+  turnInQuest(): void {
+    const npc = this.dialogueNpc
+    if (!npc) return
+    this.turnInQuestFrom(npc, false)
+  }
+
+  private acceptQuestFrom(npc: NpcActor, silent: boolean): boolean {
+    const dlg = dialogueFor(this.save, npc)
+    if (!dlg.canAccept) return false
     const step = this.save.mainQuest ?? 1
     if (step > 10) {
       this.save.dailyDone = false
       this.save.dailyKills = 0
       this.note('接下日常除魔懸賞')
       this.pushLog('接下日常除魔懸賞', 'quest')
-      this.dialogueNpc = npc
       this.audio.success()
       this.persist()
-      return
+      if (!silent) this.openDialogue(npc)
+      else this.dialogueNpc = null
+      return true
     }
     const def = currentMain(this.save)
-    if (!def) return
+    if (!def) return false
     this.save.questAccepted = true
     this.save.questKills = 0
     this.save.questLooted = false
@@ -465,17 +540,22 @@ export class GameEngine {
     this.pushLog(`接受任務：${def.title}`, 'quest')
     this.audio.ui()
     this.persist()
-    this.openDialogue(npc)
+    if (!silent) this.openDialogue(npc)
+    else this.dialogueNpc = null
+    return true
   }
 
-  turnInQuest(): void {
-    const npc = this.dialogueNpc
-    if (!npc) return
+  private turnInQuestFrom(npc: NpcActor, silent: boolean): boolean {
+    const dlg = dialogueFor(this.save, npc)
+    if (!dlg.canTurnIn) {
+      if (!silent) this.note('任務尚未完成')
+      return false
+    }
     const step = this.save.mainQuest ?? 1
     if (step > 10) {
       if ((this.save.dailyKills ?? 0) < DAILY_QUEST.need) {
         this.note('懸賞尚未完成')
-        return
+        return false
       }
       this.save.gold += DAILY_QUEST.gold
       this.save.qi += DAILY_QUEST.qi
@@ -486,13 +566,14 @@ export class GameEngine {
       this.pushLog('完成日常除魔懸賞', 'quest')
       this.audio.success()
       this.persist()
-      this.openDialogue(npc)
-      return
+      if (!silent) this.openDialogue(npc)
+      else this.dialogueNpc = null
+      return true
     }
     const def = currentMain(this.save)
     if (!def || !isQuestDone(this.save, def)) {
       this.note('任務尚未完成')
-      return
+      return false
     }
     grantQuestRewards(this.save, def)
     this.gainExp(0)
@@ -513,56 +594,39 @@ export class GameEngine {
       this.note('獲得坐騎：棗紅駿馬！')
     }
     if (def.step === 4) this.save.snakeGalls = 0
+    if (def.step === 1) this.grantSkillBook('earth-slash', true)
+    if (def.step === 2) this.grantSkillBook('vajra-shield', true)
     this.save.mainQuest = def.step + 1
     this.save.questAccepted = def.step + 1 > 10
     this.save.questKills = 0
     this.save.questLooted = false
     this.unlockMaps()
+    this.autoEquipSilent()
     this.note(`完成任務：${def.title}`)
     this.pushLog(`完成主線：${def.title}`, 'quest')
     this.audio.success()
     this.persist()
-    this.openDialogue(npc)
+    if (!silent) this.openDialogue(npc)
+    else this.dialogueNpc = null
+    return true
   }
 
   autoPathQuest(): void {
-    const dest = autoPathTarget(this.save)
-    if (!dest) {
-      this.note('暫無追蹤目標')
-      return
-    }
-    this.autoBattle = false
-    this.autoPathing = true
-    this.meditating = false
-    if (this.save.mountUnlocked && this.save.autoMount) {
-      this.save.mounted = true
-      this.refreshStatsSoft()
-    }
-    if (dest.mapId !== this.save.mapId) {
-      const portal = this.portals.find((p) => p.dest === dest.mapId) ?? this.portals[0]
-      if (portal) {
-        this.pointerTarget = { x: portal.x, y: portal.y }
-        this.pending = { kind: 'portal', id: portal.id, x: portal.x, y: portal.y }
-        this.destRing = { x: portal.x, y: portal.y, life: 1.2 }
-        this.note(`自動尋路中：先往傳送陣`)
-        return
-      }
-    }
-    this.pointerTarget = { x: dest.x, y: dest.y }
-    this.pending = { kind: 'move', x: dest.x, y: dest.y }
-    this.destRing = { x: dest.x, y: dest.y, life: 1.2 }
-    this.note(`自動尋路中：${dest.label}`)
-    this.audio.ui()
+    this.startAutoQuest()
   }
 
   claimQuestReward(_id: string): void {
-    this.autoPathQuest()
+    this.startAutoQuest()
   }
 
   equipItem(id: string): void {
     const idx = this.save.inventory.findIndex((i) => i.id === id)
     if (idx < 0) return
     const item = this.save.inventory[idx]!
+    if (isSkillBook(item)) {
+      this.note('秘笈需研習，不可當作裝備')
+      return
+    }
     const prev = this.save.equipment[item.slot]
     this.save.inventory.splice(idx, 1)
     this.save.equipment[item.slot] = item
@@ -624,6 +688,10 @@ export class GameEngine {
     let stones = 0
     let gold = 0
     for (const item of this.save.inventory) {
+      if (isSkillBook(item)) {
+        keep.push(item)
+        continue
+      }
       const low = item.rarity === 'white' || item.rarity === 'green'
       if (low && !strongerThanEquipped(item, this.save)) {
         stones += 1 + Math.floor(item.level / 4) + item.enhance
@@ -640,6 +708,10 @@ export class GameEngine {
     const idx = this.save.inventory.findIndex((i) => i.id === id)
     if (idx < 0) return
     const item = this.save.inventory[idx]!
+    if (isSkillBook(item)) {
+      this.note('秘笈不可出售，請研習或留作突破')
+      return
+    }
     this.save.inventory.splice(idx, 1)
     const stones = 1 + Math.floor(item.level / 4) + item.enhance
     const gold = 8 + item.level * 3
@@ -774,6 +846,169 @@ export class GameEngine {
     this.persist()
   }
 
+  learnSkillBook(itemId: string): boolean {
+    const idx = this.save.inventory.findIndex((i) => i.id === itemId)
+    if (idx < 0) return false
+    const item = this.save.inventory[idx]!
+    if (!isSkillBook(item) || !item.skillId) {
+      this.note('此物並非武學秘笈')
+      return false
+    }
+    return this.consumeSkillBook(idx, item.skillId)
+  }
+
+  upgradeSkill(skillId: string): boolean {
+    const def = martialById(skillId)
+    if (!def) return false
+    const rank = skillRank(this.save, skillId)
+    if (rank <= 0) {
+      this.note('尚未學會此武學')
+      return false
+    }
+    if (rank >= MAX_SKILL_RANK) {
+      this.note('此武學已至第十重')
+      return false
+    }
+    const dup = this.save.inventory.findIndex((i) => isSkillBook(i) && i.skillId === skillId)
+    if (dup >= 0) return this.consumeSkillBook(dup, skillId)
+    const cost = upgradeCost(rank)
+    if (this.save.qi < cost.qi || this.save.gold < cost.gold) {
+      this.note('真氣或銀兩不足，亦可使用重複秘笈突破')
+      this.audio.fail()
+      return false
+    }
+    this.save.qi -= cost.qi
+    this.save.gold -= cost.gold
+    this.save.learnedSkills = { ...(this.save.learnedSkills ?? {}), [skillId]: rank + 1 }
+    this.refreshStats()
+    this.note(`${def.name} 突破至${rankLabel(rank + 1)}`)
+    this.pushLog(`${def.name} 突破至${rankLabel(rank + 1)}`, 'quest')
+    this.audio.success()
+    this.persist()
+    return true
+  }
+
+  assignHotbar(slot: number, skillId: string | null): void {
+    if (slot < 0 || slot > 3) return
+    if (skillId && !isLearned(this.save, skillId)) {
+      this.note('尚未學會此武學')
+      return
+    }
+    if (skillId) {
+      const def = martialById(skillId)
+      if (!def || def.kind !== 'active') {
+        this.note('內功心法無法裝配至快捷欄')
+        return
+      }
+    }
+    const bar = [...(this.save.hotbarSkills ?? [SECT_STARTER_ID, null, null, BASIC_STRIKE_ID])] as [
+      string | null,
+      string | null,
+      string | null,
+      string | null,
+    ]
+    if (skillId) {
+      for (let i = 0; i < 4; i++) if (bar[i] === skillId) bar[i] = null
+    }
+    bar[slot] = skillId
+    this.save.hotbarSkills = bar
+    this.note(skillId ? `已將${martialById(skillId)?.name ?? '武學'}裝配至快捷欄${slot + 1}` : `快捷欄${slot + 1}已卸下`)
+    this.persist()
+    this.audio.ui()
+  }
+
+  buySkillBook(skillId: string): boolean {
+    const def = martialById(skillId)
+    if (!def || def.shopPrice <= 0) return false
+    if (this.save.gold < def.shopPrice) {
+      this.note('銀兩不足')
+      this.audio.fail()
+      return false
+    }
+    if (this.save.inventory.length >= BAG_CAP) {
+      this.note('背包已滿')
+      return false
+    }
+    this.save.gold -= def.shopPrice
+    this.save.inventory.push(makeSkillBook(skillId))
+    this.note(`購得${def.bookName}`)
+    this.pushLog(`購得${def.bookName}`, 'loot')
+    this.audio.success()
+    this.persist()
+    return true
+  }
+
+  grantSkillBook(skillId: string, toBag = true): void {
+    const def = martialById(skillId)
+    if (!def) return
+    if (this.save.inventory.length >= BAG_CAP) {
+      this.note('背包已滿，秘笈未能收入')
+      return
+    }
+    const book = makeSkillBook(skillId)
+    if (toBag) this.save.inventory.push(book)
+    this.note(`獲得${def.bookName}`)
+    this.pushLog(`獲得${def.bookName}`, 'loot')
+    if (this.autoQuest) this.autoLearnBooks()
+  }
+
+  private consumeSkillBook(idx: number, skillId: string): boolean {
+    const def = martialById(skillId)
+    if (!def) return false
+    this.save.inventory.splice(idx, 1)
+    const rank = skillRank(this.save, skillId)
+    if (rank <= 0) {
+      this.save.learnedSkills = { ...(this.save.learnedSkills ?? {}), [skillId]: 1 }
+      if (def.kind === 'active') this.autoAssignHotbar(skillId)
+      this.refreshStats()
+      this.note(`研習${def.bookName}，領悟${def.name}（第一重）`)
+      this.pushLog(`學會武學：${def.name}`, 'quest')
+      this.spawnFx(def.vfx, this.px, this.py - 20, 280, 0.55, 0)
+      this.audio.success()
+    } else if (rank < MAX_SKILL_RANK) {
+      this.save.learnedSkills = { ...(this.save.learnedSkills ?? {}), [skillId]: rank + 1 }
+      this.refreshStats()
+      this.note(`${def.name} 以秘笈突破至${rankLabel(rank + 1)}`)
+      this.pushLog(`${def.name} 突破至${rankLabel(rank + 1)}`, 'quest')
+      this.audio.success()
+    } else {
+      this.save.qi += 12
+      this.note(`${def.bookName}已臻化境，化為真氣`)
+    }
+    this.persist()
+    return true
+  }
+
+  private autoAssignHotbar(skillId: string): void {
+    const bar = [...(this.save.hotbarSkills ?? [SECT_STARTER_ID, null, null, BASIC_STRIKE_ID])] as [
+      string | null,
+      string | null,
+      string | null,
+      string | null,
+    ]
+    if (bar.includes(skillId)) return
+    const empty = bar.findIndex((s) => !s)
+    if (empty >= 0) {
+      bar[empty] = skillId
+      this.save.hotbarSkills = bar
+    }
+  }
+
+  private autoLearnBooks(): void {
+    const books = this.save.inventory.filter((i) => isSkillBook(i) && i.skillId && !isLearned(this.save, i.skillId))
+    for (const book of books) this.learnSkillBook(book.id)
+  }
+
+  private hotbarResolved() {
+    const bar = this.save.hotbarSkills ?? [SECT_STARTER_ID, null, null, BASIC_STRIKE_ID]
+    return bar.map((id) => {
+      if (!id) return null
+      const def = martialById(id)
+      if (!def) return null
+      return scaledSkill(def, skillRank(this.save, id), this.save.sect)
+    })
+  }
+
   persist(): void {
     this.save.px = this.px
     this.save.py = this.py
@@ -820,11 +1055,13 @@ export class GameEngine {
       unlockedMaps: [...this.save.unlockedMaps],
       combo: this.combo,
       comboTimer: this.comboTimer,
-      comboMax: COMBO_WINDOW,
+      comboMax: COMBO_WINDOW + passiveBonuses(this.save).combo,
       comboTier: tier,
       comboLabel: COMBO_TIERS[tier]!.label,
       autoBattle: this.autoBattle,
       autoPathing: this.autoPathing,
+      autoQuest: this.autoQuest,
+      autoQuestStatus: this.autoQuestStatus,
       meditating: this.meditating,
       muted: this.save.muted,
       mounted: this.save.mounted,
@@ -838,9 +1075,16 @@ export class GameEngine {
       qinggongTier: this.save.qinggongTier,
       stamina: this.stamina,
       maxStamina: qg.stamina,
-      skillCds: [...this.skillCd] as [number, number, number],
-      skillMax: [sect.skills[0].cd, sect.skills[1].cd, sect.skills[2].cd],
-      skillNames: [sect.skills[0].name, sect.skills[1].name, sect.skills[2].name],
+      skillCds: [...this.skillCd] as [number, number, number, number],
+      skillMax: this.hotbarResolved().map((s) => s?.cd ?? 1) as [number, number, number, number],
+      skillNames: this.hotbarResolved().map((s) => s?.name ?? '空') as [string, string, string, string],
+      hotbarSkills: [...(this.save.hotbarSkills ?? [SECT_STARTER_ID, null, null, BASIC_STRIKE_ID])] as [
+        string | null,
+        string | null,
+        string | null,
+        string | null,
+      ],
+      learnedSkills: { ...(this.save.learnedSkills ?? {}) },
       inventory: this.save.inventory.map((i) => ({ ...i })),
       equipment: {
         weapon: this.save.equipment.weapon ? { ...this.save.equipment.weapon } : null,
@@ -898,6 +1142,8 @@ export class GameEngine {
       targetId: this.targetId,
       autoPathing: this.autoPathing,
       autoBattle: this.autoBattle,
+      autoQuest: this.autoQuest,
+      autoQuestStatus: this.autoQuestStatus,
       mainQuest: this.save.mainQuest,
       questAccepted: this.save.questAccepted,
       questKills: this.save.questKills,
@@ -984,6 +1230,7 @@ export class GameEngine {
     this.refreshStatsSoft()
     this.updatePlayer(dt)
     this.updatePending()
+    this.updateAutoQuest(dt)
     this.updateAuto(dt)
     this.updateEnemies(dt)
     this.updateJianghu(dt)
@@ -1036,6 +1283,7 @@ export class GameEngine {
       this.pending = null
       this.autoPathing = false
       this.meditating = false
+      this.pauseAutoQuest('自動任務已暫停')
     }
   }
 
@@ -1047,9 +1295,10 @@ export class GameEngine {
     this.attackAnim = Math.max(0, this.attackAnim - dt)
     this.hitFlash = Math.max(0, this.hitFlash - dt)
     this.shake = Math.max(0, this.shake - dt * 8)
-    this.skillCd = this.skillCd.map((c) => Math.max(0, c - dt)) as [number, number, number]
+    this.skillCd = this.skillCd.map((c) => Math.max(0, c - dt)) as [number, number, number, number]
     this.save.mp = clamp(this.save.mp + dt * 4.5, 0, this.stats.maxMp)
-    if (this.save.hp < this.stats.maxHp) this.save.hp = clamp(this.save.hp + dt * 1.6, 0, this.stats.maxHp)
+    const regen = 1.6 + passiveBonuses(this.save).regen
+    if (this.save.hp < this.stats.maxHp) this.save.hp = clamp(this.save.hp + dt * regen, 0, this.stats.maxHp)
 
     if (this.input.potion) this.usePotion()
     if (this.input.mpPotion) this.useMpPotion()
@@ -1227,8 +1476,21 @@ export class GameEngine {
   }
 
   private trySkill(index: number): void {
-    const skill = SECTS[this.save.sect].skills[index]
-    if (!skill) return
+    const skillId = this.save.hotbarSkills?.[index]
+    if (!skillId) {
+      this.note('此快捷欄尚未裝配武學')
+      return
+    }
+    const def = martialById(skillId)
+    if (!def || !isLearned(this.save, skillId)) {
+      this.note('尚未學會此武學')
+      return
+    }
+    if (def.shape === 'strike' || skillId === BASIC_STRIKE_ID) {
+      this.tryAttack()
+      return
+    }
+    const skill = scaledSkill(def, skillRank(this.save, skillId), this.save.sect)
     if (this.skillCd[index]! > 0) return
     if (this.save.mp < skill.mp) {
       this.note('內力不足')
@@ -1246,7 +1508,12 @@ export class GameEngine {
       if (Math.abs(locked.x - this.px) > 4) this.faceRight = locked.x >= this.px
     }
 
-    if (skill.shape === 'dash') {
+    if (def.shape === 'shield' || skillId === 'vajra-shield') {
+      this.iframe = Math.max(this.iframe, 0.85)
+      this.hitArc(skill.radius, dmgMul, Math.PI)
+      this.ring(this.px, this.py, skill.radius, skill.color)
+      this.spawnFx('shield', this.px, this.py - 10, 320, 0.55, 0)
+    } else if (skill.shape === 'dash') {
       this.tryQinggong(Math.cos(this.facing), Math.sin(this.facing))
       this.hitArc(skill.radius, dmgMul, 1.4)
       this.spawnFx('blade', this.px, this.py - 24, 260, 0.38, this.facing)
@@ -1261,10 +1528,10 @@ export class GameEngine {
         damage: this.stats.atk * dmgMul,
         color: skill.color,
         fromPlayer: true,
-        slow: this.save.sect === 'hanshuang' ? 1.4 : 0,
+        slow: skillId === 'ice-art' || this.save.sect === 'hanshuang' ? 1.4 : 0,
       })
       this.burst(this.px, this.py, skill.color, 12)
-      this.spawnFx(this.save.sect === 'hanshuang' ? 'ice' : 'blade', this.px + Math.cos(this.facing) * 50, this.py - 20, 240, 0.4, this.facing)
+      this.spawnFx(def.vfx === 'ice' ? 'ice' : 'blade', this.px + Math.cos(this.facing) * 50, this.py - 20, 240, 0.4, this.facing)
     } else if (skill.shape === 'blink') {
       const target = locked ?? this.nearestEnemy(skill.radius + 40)
       if (target) {
@@ -1279,15 +1546,13 @@ export class GameEngine {
     } else if (skill.shape === 'cone') {
       this.hitArc(skill.radius, dmgMul, 0.9)
       this.burst(this.px + Math.cos(this.facing) * 50, this.py + Math.sin(this.facing) * 50, skill.color, 18)
-      this.spawnFx('fire', this.px + Math.cos(this.facing) * 40, this.py - 10, 300, 0.42, this.facing)
+      this.spawnFx(def.vfx === 'fire' ? 'fire' : 'blade', this.px + Math.cos(this.facing) * 40, this.py - 10, 300, 0.42, this.facing)
     } else if (skill.shape === 'nova' || skill.shape === 'rain') {
       this.hitArc(skill.radius, dmgMul, Math.PI)
       this.ring(this.px, this.py, skill.radius, skill.color)
-      const kind: SkillFxKind =
-        this.save.sect === 'hanshuang' ? 'ice' : this.save.sect === 'xuanyang' ? 'fire' : skill.shape === 'rain' ? 'seal' : 'ice'
-      this.spawnFx(kind, this.px, this.py - 8, skill.shape === 'rain' ? 400 : 320, 0.55, 0)
+      this.spawnFx(def.vfx, this.px, this.py - 8, skill.shape === 'rain' ? 400 : 320, 0.55, 0)
       this.spawnFx('seal', this.px, this.py, 360, 0.6, 0)
-      if (this.save.sect === 'hanshuang') {
+      if (skillId === 'ice-art' || this.save.sect === 'hanshuang') {
         for (const e of this.enemies) {
           if (e.alive && dist(e.x, e.y, this.px, this.py) < skill.radius + e.radius) e.slow = 1.8
         }
@@ -1353,7 +1618,7 @@ export class GameEngine {
     if (!byPlayer) return
     this.save.kills += 1
     this.combo += 1
-    this.comboTimer = COMBO_WINDOW
+    this.comboTimer = COMBO_WINDOW + passiveBonuses(this.save).combo
     this.save.bestCombo = Math.max(this.save.bestCombo ?? 0, this.combo)
     const prevTier = comboTier(this.combo - 1)
     const nowTier = comboTier(this.combo)
@@ -1444,6 +1709,19 @@ export class GameEngine {
     if (Math.random() < 0.18) {
       this.spawnLoot({ kind: 'potion', amount: 1, rarity: 'green', label: '金創藥', x: e.x, y: e.y })
     }
+    const bookId = pickDropSkill(e.boss, e.elite)
+    if (bookId) {
+      const book = makeSkillBook(bookId)
+      this.spawnLoot({
+        kind: 'skillbook',
+        item: book,
+        amount: 1,
+        rarity: book.rarity,
+        label: `【秘笈】${book.name}`,
+        x: e.x,
+        y: e.y,
+      })
+    }
   }
 
   private spawnLoot(partial: Omit<LootDrop, 'id' | 'z' | 'vx' | 'vy' | 'vz' | 'settled' | 'life'>): void {
@@ -1466,8 +1744,8 @@ export class GameEngine {
   private pickup(drop: LootDrop): void {
     if (drop.life <= 0) return
     drop.life = 0
-    if (drop.kind === 'item' && drop.item) {
-      if (this.save.inventory.length >= BAG_CAP && this.autoBattle) {
+    if ((drop.kind === 'item' || drop.kind === 'skillbook') && drop.item) {
+      if (this.save.inventory.length >= BAG_CAP && (this.autoBattle || this.autoQuest)) {
         this.autoEquipSilent()
         this.sellWeakSilent()
       }
@@ -1480,7 +1758,8 @@ export class GameEngine {
       this.note(`拾取 ${drop.label}`)
       this.pushLog(`拾取 ${drop.label}`, 'loot')
       const def = currentMain(this.save)
-      if (def?.step === 6 && this.save.questAccepted) this.save.questLooted = true
+      if (def?.step === 6 && this.save.questAccepted && drop.kind === 'item') this.save.questLooted = true
+      if (drop.kind === 'skillbook' && this.autoQuest) this.autoLearnBooks()
     } else if (drop.kind === 'stone') {
       this.save.stones += drop.amount
       this.note(`拾取強化石 ×${drop.amount}`)
@@ -1581,6 +1860,225 @@ export class GameEngine {
     }
   }
 
+  private updateAutoQuest(_dt: number): void {
+    if (!this.autoQuest || this.dead) return
+    this.autoLearnBooks()
+    this.dialogueNpc = null
+    if (this.save.mountUnlocked && !this.save.mounted) {
+      this.save.mounted = true
+      this.refreshStatsSoft()
+    }
+    if (this.save.hp < this.stats.maxHp * 0.42 && this.save.potions > 0) this.usePotion()
+    if (this.save.mp < this.stats.maxMp * 0.28 && (this.save.mpPotions ?? 0) > 0) this.useMpPotion()
+    const danger = this.telegraphs.find((t) => dist(t.x, t.y, this.px, this.py) < t.radius + 12)
+    if (danger) this.tryQinggong(this.px - danger.x, this.py - danger.y)
+
+    const plan = autoQuestPlan(this.save)
+    if (!plan) {
+      this.autoQuestStatus = '自動任務中：暫無追蹤目標'
+      this.autoBattle = false
+      return
+    }
+    this.autoQuestStatus = plan.status
+
+    const nearbyLoot = this.nearestLoot(plan.phase === 'boss' ? 280 : 150)
+    if (nearbyLoot?.settled) {
+      this.autoBattle = false
+      this.pathTo(nearbyLoot.x, nearbyLoot.y)
+      if (dist(nearbyLoot.x, nearbyLoot.y, this.px, this.py) < 36) this.pickup(nearbyLoot)
+      if (plan.phase === 'boss' || dist(nearbyLoot.x, nearbyLoot.y, this.px, this.py) > 40) return
+    }
+
+    if (plan.mapId !== this.save.mapId) {
+      this.autoBattle = !this.inSafeZone(this.px, this.py) && !!this.nearestEnemy(110)
+      this.travelTowardMap(plan.mapId)
+      return
+    }
+
+    if (plan.phase === 'accept' || plan.phase === 'turnin' || plan.phase === 'daily-accept' || plan.phase === 'daily-turnin') {
+      this.autoBattle = false
+      this.handleAutoTalk(plan.npcKey ?? 'chief', plan.x, plan.y)
+      return
+    }
+
+    if (plan.phase === 'enhance') {
+      this.handleAutoEnhance(plan.x, plan.y)
+      return
+    }
+
+    if (plan.phase === 'upgrade') {
+      this.handleAutoUpgrade(plan.x, plan.y)
+      return
+    }
+
+    if (plan.phase === 'boss') {
+      this.handleAutoBoss(plan.x, plan.y)
+      return
+    }
+
+    this.autoBattle = true
+    this.autoPathing = true
+    const campDist = dist(plan.x, plan.y, this.px, this.py)
+    if (campDist > 70 && !this.huntTarget()) this.pathTo(plan.x, plan.y)
+  }
+
+  private handleAutoTalk(npcKey: string, x: number, y: number): void {
+    const npc =
+      this.npcs.find((n) => npcMatchesKey(n, npcKey) || n.id === npcKey) ??
+      this.npcs.find((n) => dist(n.x, n.y, x, y) < 8)
+    if (!npc) {
+      this.pathTo(x, y)
+      return
+    }
+    if (dist(npc.x, npc.y, this.px, this.py) > 68) {
+      this.pathTo(npc.x, npc.y)
+      return
+    }
+    this.pointerTarget = null
+    this.pending = null
+    const dlg = dialogueFor(this.save, npc)
+    if (dlg.canTurnIn) {
+      this.turnInQuestFrom(npc, true)
+      const next = dialogueFor(this.save, npc)
+      if (next.canAccept) this.acceptQuestFrom(npc, true)
+      const after = currentMain(this.save)
+      if (after?.kind === 'talk' && this.save.questAccepted && isQuestDone(this.save, after)) {
+        this.turnInQuestFrom(npc, true)
+        const chained = dialogueFor(this.save, npc)
+        if (chained.canAccept) this.acceptQuestFrom(npc, true)
+      }
+      return
+    }
+    if (dlg.canAccept) {
+      this.acceptQuestFrom(npc, true)
+      const afterDlg = dialogueFor(this.save, npc)
+      if (afterDlg.canTurnIn) {
+        this.turnInQuestFrom(npc, true)
+        const chained = dialogueFor(this.save, npc)
+        if (chained.canAccept) this.acceptQuestFrom(npc, true)
+      }
+    }
+  }
+
+  private handleAutoEnhance(x: number, y: number): void {
+    this.autoEquipSilent()
+    if (maxEnhance(this.save) >= 1) {
+      this.autoBattle = false
+      return
+    }
+    const slot = SLOT_ORDER.find((s) => this.save.equipment[s])
+    const item = slot ? this.save.equipment[slot] : null
+    const cost = item ? enhanceCost(item.enhance) : { stones: 1, gold: 20 }
+    if (!item || this.save.stones < cost.stones || this.save.gold < cost.gold) {
+      this.autoQuestStatus = '自動任務中：籌備強化石與銅幣'
+      this.farmNearby()
+      return
+    }
+    if (dist(x, y, this.px, this.py) > 72) {
+      this.autoBattle = false
+      this.pathTo(x, y)
+      return
+    }
+    this.autoBattle = false
+    this.pointerTarget = null
+    if (slot) this.enhanceSlot(slot)
+  }
+
+  private handleAutoUpgrade(x: number, y: number): void {
+    const mountOk = (this.save.mountTier ?? 0) >= 1
+    const merOk = (this.save.meridians.ren ?? 0) >= 1 && (this.save.meridians.du ?? 0) >= 1
+    if (mountOk || merOk) {
+      this.autoBattle = false
+      return
+    }
+    const renCost = meridianCost(this.save.meridians.ren)
+    const duCost = meridianCost(this.save.meridians.du)
+    const canRen = this.save.meridians.ren < 1 && this.save.qi >= renCost.qi && this.save.xiuwei >= renCost.xiuwei
+    const canDu =
+      this.save.meridians.ren >= 1 &&
+      this.save.meridians.du < 1 &&
+      this.save.qi >= duCost.qi &&
+      this.save.xiuwei >= duCost.xiuwei
+    const canMount = !!this.save.mountUnlocked && this.save.pills >= 1
+    if (!canRen && !canDu && !canMount) {
+      this.autoQuestStatus = '自動任務中：籌備經脈或坐騎材料'
+      this.farmNearby()
+      return
+    }
+    if (dist(x, y, this.px, this.py) > 72) {
+      this.autoBattle = false
+      this.pathTo(x, y)
+      return
+    }
+    this.autoBattle = false
+    this.pointerTarget = null
+    if (canRen) this.upgradeMeridian('ren')
+    else if (canDu) this.upgradeMeridian('du')
+    else if (canMount) this.upgradeMount()
+  }
+
+  private handleAutoBoss(x: number, y: number): void {
+    const def = currentMain(this.save)
+    const boss = this.enemies.find((e) => e.alive && e.boss)
+    const killed = (this.save.questKills ?? 0) >= 1
+    if (killed && def?.step === 6 && !this.save.questLooted) {
+      const loot = this.loot.find((d) => d.kind === 'item')
+      if (loot) {
+        this.autoBattle = false
+        this.pathTo(loot.x, loot.y)
+        if (loot.settled && dist(loot.x, loot.y, this.px, this.py) < 36) this.pickup(loot)
+        return
+      }
+    }
+    if (boss) {
+      this.autoBattle = true
+      this.autoPathing = true
+      this.lockTargetSilent(boss)
+      return
+    }
+    if (dist(x, y, this.px, this.py) > 80) {
+      this.autoBattle = false
+      this.autoQuestStatus = `自動任務中：前往${layoutBossName(this.save.mapId)}祭壇`
+      this.pathTo(x, y)
+      return
+    }
+    this.autoQuestStatus = '自動任務中：等待魔頭重臨'
+    this.farmNearby()
+  }
+
+  private farmNearby(): void {
+    this.autoBattle = true
+    this.autoPathing = true
+    const camp = this.preferredCamp()
+    if (camp && dist(camp.x, camp.y, this.px, this.py) > 70 && !this.huntTarget()) {
+      this.pathTo(camp.x, camp.y)
+    }
+  }
+
+  private travelTowardMap(dest: MapId): void {
+    const hop = nextMapHop(this.save.mapId, dest)
+    const portal = this.portals.find((p) => p.dest === hop) ?? this.portals[0]
+    if (!portal) return
+    if (!this.save.unlockedMaps.includes(portal.dest)) {
+      this.autoQuestStatus = `自動任務中：提升實力以開啟${MAPS[portal.dest].name}`
+      this.farmNearby()
+      return
+    }
+    this.autoPathing = true
+    this.pathTo(portal.x, portal.y)
+  }
+
+  private pathTo(x: number, y: number): void {
+    this.autoPathing = true
+    this.pointerTarget = { x, y }
+    this.pending = { kind: 'move', x, y }
+    this.destRing = { x, y, life: 0.8 }
+  }
+
+  private lockTargetSilent(e: Enemy): void {
+    this.targetId = e.id
+  }
+
   private updateAuto(dt: number): void {
     if (!this.autoBattle || this.dead) return
     const danger = this.telegraphs.find((t) => dist(t.x, t.y, this.px, this.py) < t.radius + 10)
@@ -1609,8 +2107,13 @@ export class GameEngine {
         this.pointerTarget = null
         this.tryAttack()
       }
-      for (let i = 2; i >= 0; i--) {
-        if (this.skillCd[i] === 0 && this.save.mp >= SECTS[this.save.sect].skills[i]!.mp && d < 200) {
+      for (let i = 3; i >= 0; i--) {
+        const id = this.save.hotbarSkills?.[i]
+        if (!id || id === BASIC_STRIKE_ID) continue
+        const def = martialById(id)
+        if (!def) continue
+        const skill = scaledSkill(def, skillRank(this.save, id), this.save.sect)
+        if (this.skillCd[i] === 0 && this.save.mp >= skill.mp && d < 200) {
           this.trySkill(i)
           break
         }
@@ -1782,7 +2285,7 @@ export class GameEngine {
   private hurtPlayer(raw: number, sx: number, sy: number): void {
     if (this.iframe > 0 || this.dead) return
     if (this.inSafeZone(this.px, this.py)) return
-    const dmg = Math.max(1, raw - this.stats.def * 0.5)
+    const dmg = Math.max(1, (raw - this.stats.def * 0.5) * (1 - passiveBonuses(this.save).dr))
     this.save.hp -= dmg
     this.hitFlash = 0.15
     this.floats.push({
@@ -1824,6 +2327,10 @@ export class GameEngine {
     this.save.mp = this.stats.maxMp
     this.iframe = 1.5
     this.note('於安全區調息完畢，再入江湖')
+    if (this.autoQuest) {
+      this.autoPathing = true
+      this.note(this.autoQuestStatus || '自動任務繼續')
+    }
   }
 
   private updateProjectiles(dt: number): void {
@@ -2109,7 +2616,7 @@ export class GameEngine {
             x: camp.x + Math.cos(ang) * rad,
             y: camp.y + Math.sin(ang) * rad,
             boss: false,
-            elite: !!camp.elite,
+            elite: !!camp.elite || i === 0,
             level: Math.max(1, this.save.level + mapIndex * 2),
           }),
         )
@@ -2281,8 +2788,8 @@ export class GameEngine {
   }
 
   private lockTarget(e: Enemy): void {
+    if (this.targetId !== e.id) this.note(`鎖定 ${e.name}`)
     this.targetId = e.id
-    this.note(`鎖定 ${e.name}`)
   }
 
   private enemyAt(x: number, y: number): Enemy | null {
@@ -2356,6 +2863,10 @@ export class GameEngine {
   draw(): void {
     drawWorld(this)
   }
+}
+
+function layoutBossName(mapId: MapId): string {
+  return MAPS[mapId].boss
 }
 
 function cursorCss(kind: CursorKind): string {

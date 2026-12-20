@@ -60,12 +60,14 @@ export function CreateScreen({ hasSave, onContinue, onStart }: Props) {
           </div>
           <p className="sect-desc">{def.desc}</p>
           <ul className="skill-preview">
-            {def.skills.map((sk) => (
-              <li key={sk.id}>
-                <b>{sk.name}</b>
-                <span>{sk.desc}</span>
-              </li>
-            ))}
+            <li>
+              <b>基礎拳腳</b>
+              <span>入門近身連擊，開局即可施展。</span>
+            </li>
+            <li>
+              <b>{def.skills[0].name}</b>
+              <span>{def.skills[0].desc} 其餘絕學需研習武學秘笈。</span>
+            </li>
           </ul>
         </div>
         <button className="btn enter wide" onClick={() => onStart(name, sect)}>
