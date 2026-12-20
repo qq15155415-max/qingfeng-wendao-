@@ -16,6 +16,7 @@ import {
   GEM_ORDER,
   GEM_STATS,
   MOUNTS,
+  MOUNT_SPECIES,
   QINGGONG,
   RARITY_COLORS,
   RARITY_NAMES,
@@ -31,7 +32,6 @@ import {
   mountChance,
 } from '../game/formulas'
 import { assetUrl } from '../game/assets'
-import { mountArt } from '../game/render'
 import {
   MARTIAL_SKILLS,
   isSkillBook,
@@ -140,6 +140,8 @@ export function Panels({ panel, hud, engine, onClose, onReset, onOpen }: Props) 
   const [martialTab, setMartialTab] = useState<'active' | 'passive' | 'shop'>('active')
   const [enhanceTab, setEnhanceTab] = useState<'forge' | 'gem'>('forge')
   const [mountTab, setMountTab] = useState<'mount' | 'bow' | 'qinggong'>('mount')
+  const [mountPreview, setMountPreview] = useState<number | null>(null)
+  const [bowPreview, setBowPreview] = useState<number | null>(null)
   const [gemPick, setGemPick] = useState<{ gem: GemId; lv: number } | null>(null)
   const [socketSlot, setSocketSlot] = useState<SlotId>('weapon')
   if (panel === 'none') return null
@@ -156,7 +158,7 @@ export function Panels({ panel, hud, engine, onClose, onReset, onOpen }: Props) 
             {panel === 'bag' && '行囊'}
             {panel === 'enhance' && (enhanceTab === 'gem' ? '寶石鑲嵌' : '鍛造強化')}
             {panel === 'meridian' && '奇經八脈'}
-            {panel === 'mount' && (mountTab === 'bow' ? '神弓暗器' : mountTab === 'qinggong' ? '輕功心法' : '坐騎進階')}
+            {panel === 'mount' && (mountTab === 'bow' ? '神弓進階' : mountTab === 'qinggong' ? '輕功心法' : '坐騎進階')}
             {panel === 'qinggong' && '輕功心法'}
             {panel === 'martial' && '武學秘笈'}
             {panel === 'dungeon' && '江湖副本'}
@@ -415,11 +417,23 @@ export function Panels({ panel, hud, engine, onClose, onReset, onOpen }: Props) 
           <div className="panel-body">
             {panel === 'mount' && (
               <div className="row-btns">
-                <button className={`btn ${mountTab === 'mount' ? 'gold' : 'ghost'}`} onClick={() => setMountTab('mount')}>
+                <button
+                  className={`btn ${mountTab === 'mount' ? 'gold' : 'ghost'}`}
+                  onClick={() => {
+                    setMountTab('mount')
+                    setMountPreview(null)
+                  }}
+                >
                   坐騎進階
                 </button>
-                <button className={`btn ${mountTab === 'bow' ? 'gold' : 'ghost'}`} onClick={() => setMountTab('bow')}>
-                  神弓暗器
+                <button
+                  className={`btn ${mountTab === 'bow' ? 'gold' : 'ghost'}`}
+                  onClick={() => {
+                    setMountTab('bow')
+                    setBowPreview(null)
+                  }}
+                >
+                  神弓進階
                 </button>
                 <button className={`btn ${mountTab === 'qinggong' ? 'gold' : 'ghost'}`} onClick={() => setMountTab('qinggong')}>
                   輕功心法
@@ -463,16 +477,63 @@ export function Panels({ panel, hud, engine, onClose, onReset, onOpen }: Props) 
               </>
             )}
             {panel === 'mount' && mountTab === 'mount' && (
-              <>
-                <div className="mount-hero" style={{ ['--mount' as string]: MOUNTS[hud.mountTier]!.color }}>
-                  <img className="mount-preview" src={assetUrl(mountArt(hud.mountTier))} alt={hud.mountName} />
-                  <div>
-                    <h3>{hud.mountName}</h3>
-                    <p>
-                      {hud.mountUnlocked ? `進階 ${hud.mountTier + 1} / ${MOUNTS.length}` : '尚未獲得坐騎'} · 進階丹 {hud.pills}
-                    </p>
-                  </div>
-                </div>
+              <div className="mount-ladder">
+                {(() => {
+                  const shownMount = mountPreview ?? hud.mountTier
+                  const preview = MOUNTS[shownMount] ?? MOUNTS[0]!
+                  const locked = shownMount > hud.mountTier
+                  const current = shownMount === hud.mountTier
+                  return (
+                    <>
+                      <div
+                        className={`ladder-hero ${locked ? 'locked' : ''}`}
+                        style={{
+                          ['--sig' as string]: preview.color,
+                          ['--sig2' as string]: preview.secondary,
+                          ['--sig3' as string]: preview.accent,
+                        }}
+                      >
+                        <img src={assetUrl(preview.art)} alt={preview.name} />
+                        <span className="ladder-glow" />
+                        <span className="showcase-sheen" />
+                        <div className="ladder-hero-copy">
+                          <em>{preview.species}</em>
+                          <h3>{preview.name}</h3>
+                          <small>
+                            {locked ? '尚未解鎖 · 預覽中' : current ? '當前坐騎' : '已馴服'}
+                            {' · '}
+                            進階 {hud.mountTier + 1} / {MOUNTS.length} · 進階丹 {hud.pills}
+                          </small>
+                        </div>
+                        <b className={`ladder-badge ${locked ? 'lock' : current ? 'now' : 'own'}`}>
+                          {locked ? '未解鎖' : current ? '騎乘中' : '已擁有'}
+                        </b>
+                      </div>
+                      <div className="ladder-stats">
+                        <p>
+                          <span>氣血</span>
+                          <b>+{preview.hp}</b>
+                        </p>
+                        <p>
+                          <span>攻擊</span>
+                          <b>+{preview.atk}</b>
+                        </p>
+                        <p>
+                          <span>防禦</span>
+                          <b>+{preview.def}</b>
+                        </p>
+                        <p>
+                          <span>身法</span>
+                          <b>+{preview.speed}</b>
+                        </p>
+                      </div>
+                      <div className="ladder-skill">
+                        <strong>{preview.skill.name}</strong>
+                        <span>{preview.skill.desc}</span>
+                      </div>
+                    </>
+                  )
+                })()}
                 <div className="bar blessing">
                   <i style={{ width: `${(hud.mountBlessing / hud.mountBlessingMax) * 100}%` }} />
                   <span>
@@ -481,10 +542,16 @@ export function Panels({ panel, hud, engine, onClose, onReset, onOpen }: Props) 
                 </div>
                 <p className="muted">
                   成功率 {(mountChance(hud.mountBlessing, hud.mountTier) * 100).toFixed(0)}
-                  % 。失敗則祝福值上升，祝福值滿後必定進階。戰馬 → 霜狼 → 火鳳 → 飛龍。
+                  % 。失敗則祝福值上升，祝福值滿後必定進階。駿馬 → 蠻牛 → 戰狼 → 狂獅 → 麒麟 → 神龍 → 靈獸 → 聖獸。
                 </p>
                 <div className="row-btns">
-                  <button className="btn gold" onClick={() => engine.upgradeMount()}>
+                  <button
+                    className="btn gold"
+                    onClick={() => {
+                      engine.upgradeMount()
+                      setMountPreview(null)
+                    }}
+                  >
                     服用進階丹
                   </button>
                   <button className="btn jade" onClick={() => engine.toggleMount()}>
@@ -499,21 +566,98 @@ export function Panels({ panel, hud, engine, onClose, onReset, onOpen }: Props) 
                   />
                   移動時自動上馬
                 </label>
-                <ol className="tier-list">
+                <div className="tier-rail" role="list">
                   {MOUNTS.map((m, i) => (
-                    <li key={m.name} className={i === hud.mountTier ? 'on' : i < hud.mountTier ? 'done' : ''}>
-                      {m.name} · 身法與戰力提升
-                    </li>
+                    <button
+                      key={m.name}
+                      type="button"
+                      className={`tier-chip ${i === (mountPreview ?? hud.mountTier) ? 'preview' : ''} ${i === hud.mountTier ? 'on' : ''} ${
+                        i < hud.mountTier ? 'done' : ''
+                      } ${i > hud.mountTier ? 'locked' : ''}`}
+                      style={{ ['--sig' as string]: m.accent }}
+                      onClick={() => setMountPreview(i)}
+                    >
+                      <i>{MOUNT_SPECIES[i]}</i>
+                      <small>{i > hud.mountTier ? '鎖' : i === hud.mountTier ? '今' : '有'}</small>
+                    </button>
                   ))}
-                </ol>
-              </>
+                </div>
+              </div>
             )}
             {panel === 'mount' && mountTab === 'bow' && (
-              <>
-                <h3>{hud.bowName}</h3>
-                <p>
-                  神弓 {hud.bowTier + 1} / {BOWS.length} · 進階石 {hud.bowStones} · 戰力 {hud.power}
-                </p>
+              <div className="bow-ladder">
+                {(() => {
+                  const shownBow = bowPreview ?? hud.bowTier
+                  const preview = BOWS[shownBow] ?? BOWS[0]!
+                  const locked = shownBow > hud.bowTier
+                  const current = shownBow === hud.bowTier
+                  return (
+                    <>
+                      <div
+                        className={`ladder-hero bow ${locked ? 'locked' : ''}`}
+                        style={{
+                          ['--sig' as string]: preview.color,
+                          ['--sig2' as string]: preview.secondary,
+                          ['--sig3' as string]: preview.accent,
+                        }}
+                      >
+                        <img src={assetUrl(preview.art)} alt={preview.name} />
+                        <span className="ladder-glow" />
+                        <span className="showcase-sheen" />
+                        <div className="ladder-hero-copy">
+                          <em>神弓</em>
+                          <h3>{preview.name}</h3>
+                          <small>
+                            {locked ? '尚未解鎖 · 預覽中' : current ? '當前神弓' : '已鑄成'}
+                            {' · '}
+                            神弓 {hud.bowTier + 1} / {BOWS.length} · 進階石 {hud.bowStones} · 戰力 {hud.power}
+                          </small>
+                        </div>
+                        <b className={`ladder-badge ${locked ? 'lock' : current ? 'now' : 'own'}`}>
+                          {locked ? '未解鎖' : current ? '裝備中' : '已擁有'}
+                        </b>
+                      </div>
+                      <div className="ladder-stats">
+                        <p>
+                          <span>攻擊</span>
+                          <b>+{preview.atk}</b>
+                        </p>
+                        <p>
+                          <span>防禦</span>
+                          <b>+{preview.def}</b>
+                        </p>
+                        <p>
+                          <span>氣血</span>
+                          <b>+{preview.hp}</b>
+                        </p>
+                        <p>
+                          <span>會心</span>
+                          <b>{preview.crit ? `+${Math.round(preview.crit * 100)}%` : '—'}</b>
+                        </p>
+                      </div>
+                      <div className="arrow-skills">
+                        {(['連珠箭', '烈火箭', '追蹤箭', '破天箭'] as const).map((name) => {
+                          const unlocked = preview.skills.some((s) => s.name === name)
+                          const desc =
+                            preview.skills.find((s) => s.name === name)?.desc ??
+                            (name === '連珠箭'
+                              ? '連續射出 3 箭'
+                              : name === '烈火箭'
+                                ? '命中附加灼燒'
+                                : name === '追蹤箭'
+                                  ? '必中，無視閃避'
+                                  : '隨機造成 1~5 倍傷害')
+                          return (
+                            <div key={name} className={`arrow-skill ${unlocked ? 'on' : 'lock'}`}>
+                              <strong>{name}</strong>
+                              <span>{unlocked ? desc : '尚未領悟'}</span>
+                            </div>
+                          )
+                        })}
+                      </div>
+                    </>
+                  )
+                })()}
                 <div className="bar blessing">
                   <i style={{ width: `${(hud.bowBlessing / hud.bowBlessingMax) * 100}%` }} />
                   <span>
@@ -522,24 +666,39 @@ export function Panels({ panel, hud, engine, onClose, onReset, onOpen }: Props) 
                 </div>
                 <p className="muted">
                   成功率 {(bowChance(hud.bowBlessing, hud.bowTier) * 100).toFixed(0)}
-                  % 。戰鬥中每隔數招，神弓自動射出箭雨或靈巧暗器，橫掃近敵。
+                  % 。戰鬥中每隔數招，神弓自動射出箭雨，並隨機觸發已領悟箭術。
                 </p>
                 <div className="row-btns">
-                  <button className="btn gold" onClick={() => engine.upgradeBow()}>
+                  <button
+                    className="btn gold"
+                    onClick={() => {
+                      engine.upgradeBow()
+                      setBowPreview(null)
+                    }}
+                  >
                     神弓進階
                   </button>
                   <button className="btn jade" onClick={() => engine.buyBowStone()}>
                     購買進階石
                   </button>
                 </div>
-                <ol className="tier-list">
+                <div className="tier-rail bow-rail" role="list">
                   {BOWS.map((b, i) => (
-                    <li key={b.name} className={i === hud.bowTier ? 'on' : i < hud.bowTier ? 'done' : ''}>
-                      {b.name} · 攻擊 +{b.atk}
-                    </li>
+                    <button
+                      key={b.name}
+                      type="button"
+                      className={`tier-chip ${i === (bowPreview ?? hud.bowTier) ? 'preview' : ''} ${i === hud.bowTier ? 'on' : ''} ${
+                        i < hud.bowTier ? 'done' : ''
+                      } ${i > hud.bowTier ? 'locked' : ''}`}
+                      style={{ ['--sig' as string]: b.accent }}
+                      onClick={() => setBowPreview(i)}
+                    >
+                      <i>{b.name}</i>
+                      <small>{i > hud.bowTier ? '鎖' : i === hud.bowTier ? '今' : '有'}</small>
+                    </button>
                   ))}
-                </ol>
-              </>
+                </div>
+              </div>
             )}
           </div>
         )}

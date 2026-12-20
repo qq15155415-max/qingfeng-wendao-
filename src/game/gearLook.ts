@@ -138,6 +138,42 @@ export function tintedSprite(
   return canvas
 }
 
+const mountTintCache = new Map<string, HTMLCanvasElement>()
+
+function hexRgb(hex: string): [number, number, number] {
+  const n = hex.replace('#', '')
+  return [parseInt(n.slice(0, 2), 16), parseInt(n.slice(2, 4), 16), parseInt(n.slice(4, 6), 16)]
+}
+
+export function tintMountSprite(image: HTMLImageElement, key: string, hex: string, mix = 0.34): SpriteSource {
+  const cacheKey = `${key}:${hex}:${mix}:${image.width}x${image.height}`
+  const hit = mountTintCache.get(cacheKey)
+  if (hit) return hit
+  const canvas = document.createElement('canvas')
+  canvas.width = image.width
+  canvas.height = image.height
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return image
+  ctx.drawImage(image, 0, 0)
+  const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height)
+  const data = pixels.data
+  const [tr, tg, tb] = hexRgb(hex)
+  for (let i = 0; i < data.length; i += 4) {
+    const a = data[i + 3]!
+    if (a < 16) continue
+    const r = data[i]!
+    const g = data[i + 1]!
+    const b = data[i + 2]!
+    const lum = (0.3 * r + 0.59 * g + 0.11 * b) / 255
+    data[i] = Math.round(r * (1 - mix) + tr * lum * mix * 1.35)
+    data[i + 1] = Math.round(g * (1 - mix) + tg * lum * mix * 1.35)
+    data[i + 2] = Math.round(b * (1 - mix) + tb * lum * mix * 1.35)
+  }
+  ctx.putImageData(pixels, 0, 0)
+  mountTintCache.set(cacheKey, canvas)
+  return canvas
+}
+
 export function enhanceGlow(enhance: number): number {
   if (enhance >= 9) return 1.55
   if (enhance >= 6) return 1.28

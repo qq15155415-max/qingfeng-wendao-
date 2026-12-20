@@ -259,6 +259,8 @@ export class GameEngine {
   dungeon: DungeonRun | null = null
   escort: EscortRun | null = null
   bowHits = 0
+  mountShield = 0
+  mountDefBuff = 0
   artifactHits = 0
   hiddenHits = 0
   artifactProcCd = 0
@@ -1028,7 +1030,7 @@ export class GameEngine {
       return
     }
     if (this.save.mountTier >= MOUNTS.length - 1) {
-      this.note('坐騎已是九霄玄龍')
+      this.note('坐騎已是太初聖獸·九幽應龍')
       return
     }
     if (this.save.pills < 1) {
@@ -1748,6 +1750,8 @@ export class GameEngine {
     const qg = QINGGONG[this.save.qinggongTier]!
     this.stamina = clamp(this.stamina + dt * 18, 0, qg.stamina)
     this.iframe = Math.max(0, this.iframe - dt)
+    this.mountDefBuff = Math.max(0, this.mountDefBuff - dt)
+    this.tickMountWard()
     this.attackCd = Math.max(0, this.attackCd - dt)
     this.attackAnim = Math.max(0, this.attackAnim - dt)
     if (this.ribbons.length < 3) this.ribbons = makeRibbons(this.px, this.py)
@@ -2153,14 +2157,17 @@ export class GameEngine {
     }
   }
 
-  private hurtEnemy(e: Enemy, mul: number, forceCrit: boolean): void {
+  private hurtEnemy(e: Enemy, mul: number, forceCrit: boolean, fromSkill = false): void {
     e.tagged = true
     e.aggro = true
     e.ai = 'chase'
     const crit = forceCrit || Math.random() < this.stats.crit
-    let dmg = Math.max(1, this.stats.atk * mul * rand(0.9, 1.12) - e.def * 0.45)
+    const bow = BOWS[this.save.bowTier ?? 0] ?? BOWS[0]!
+    const pierce = bow.ignoreDef ?? 0
+    let dmg = Math.max(1, this.stats.atk * mul * rand(0.9, 1.12) - e.def * 0.45 * (1 - pierce))
     if (crit) dmg *= 1.85
     if ((e.elite || e.boss) && this.stats.comboEliteMul > 1) dmg *= this.stats.comboEliteMul
+    if (this.save.mountUnlocked && this.save.mountTier >= 2 && e.hp < e.maxHp * 0.35) dmg *= 1.06
     e.hp -= dmg
     e.hitFlash = 0.2
     e.flinch = 0.12
@@ -2197,6 +2204,7 @@ export class GameEngine {
       this.applyHitFeel(false, ang, 0.015, 2.4)
     }
     if (e.hp <= 0) this.killEnemy(e, true)
+    else if (!fromSkill) this.procMountSkills(e)
   }
 
   private killEnemy(e: Enemy, byPlayer: boolean): void {
@@ -3103,6 +3111,12 @@ export class GameEngine {
       e.attackAnim = Math.max(0, (e.attackAnim ?? 0) - dt)
       e.lean = (e.lean ?? 0) * Math.max(0, 1 - dt * 6)
       e.slow = Math.max(0, e.slow - dt)
+      e.stun = Math.max(0, (e.stun ?? 0) - dt)
+      if ((e.burn ?? 0) > 0) {
+        e.burn = Math.max(0, (e.burn ?? 0) - dt)
+        e.hp -= Math.max(1, this.stats.atk * 0.03) * dt
+        if (e.hp <= 0) this.killEnemy(e, true)
+      }
       if ((e.poison ?? 0) > 0) {
         e.poison = Math.max(0, (e.poison ?? 0) - dt)
         e.hp -= Math.max(1, this.stats.atk * 0.08) * dt
@@ -3126,7 +3140,7 @@ export class GameEngine {
         e.ai = 'chase'
       }
 
-      const spd = e.spd * (e.slow > 0 ? 0.45 : 1)
+      const spd = (e.stun ?? 0) > 0 ? 0 : e.spd * (e.slow > 0 ? 0.45 : 1)
       if (e.ai === 'leash') {
         this.stepToward(e, e.homeX, e.homeY, spd * 1.15, dt)
         e.hp = clamp(e.hp + e.maxHp * 0.12 * dt, 0, e.maxHp)
@@ -3138,7 +3152,7 @@ export class GameEngine {
         if (playerD > e.radius + 28) {
           this.stepToward(e, this.px, this.py, spd, dt)
           e.ai = 'chase'
-        } else if (e.attackCd <= 0) {
+        } else if (e.attackCd <= 0 && (e.stun ?? 0) <= 0) {
           e.attackCd = e.boss ? 1.15 : 1.45
           e.ai = 'attack'
           e.attackAnim = 0.28
@@ -3263,8 +3277,15 @@ export class GameEngine {
       this.floats.push({ x: this.px, y: this.py - 28, vy: -28, life: 0.6, text: '閃避', color: '#9be7c4', size: 14 })
       return
     }
-    const dmg = Math.max(1, (raw - this.stats.def * 0.5) * (1 - passiveBonuses(this.save).dr))
+    const defNow = this.stats.def + (this.mountDefBuff > 0 ? this.stats.def * 0.18 : 0)
+    let dmg = Math.max(1, (raw - defNow * 0.5) * (1 - passiveBonuses(this.save).dr))
+    if (this.mountShield > 0) {
+      const absorb = Math.min(this.mountShield, dmg)
+      this.mountShield -= absorb
+      dmg -= absorb
+    }
     this.save.hp -= dmg
+    this.tryMountGuard()
     this.hitFlash = 0.15
     this.floats.push({
       x: this.px,
@@ -3327,6 +3348,7 @@ export class GameEngine {
           if (p.slow) e.slow = p.slow
           if (p.poison) e.poison = Math.max(e.poison ?? 0, 3.2)
           if (p.bleed) e.bleed = Math.max(e.bleed ?? 0, 3.4)
+          if (p.bow && (this.save.bowTier ?? 0) >= 2) e.burn = Math.max(e.burn ?? 0, 3)
           p.life = 0
           break
         }
@@ -4289,23 +4311,89 @@ export class GameEngine {
     this.bowHits = 0
     const targets = this.enemies.filter((e) => e.alive && dist(e.x, e.y, this.px, this.py) < 240).slice(0, 5)
     if (!targets.length) return
-    this.popBrush(this.px, this.py - 78, (this.save.bowTier ?? 0) >= 2 ? '「箭雨」' : '「暗器」', '#ffe7a8')
+    const tier = this.save.bowTier ?? 0
+    const skillName =
+      tier >= 4 && Math.random() < 0.28
+        ? '破天箭'
+        : tier >= 3 && Math.random() < 0.34
+          ? '追蹤箭'
+          : tier >= 2 && Math.random() < 0.4
+            ? '烈火箭'
+            : tier >= 1
+              ? '連珠箭'
+              : '箭雨'
+    this.popBrush(this.px, this.py - 78, `「${skillName}」`, bow.accent ?? '#ffe7a8')
+    const volley = skillName === '連珠箭' ? 3 : 1
+    const pierceMul = skillName === '破天箭' ? 1 + Math.floor(Math.random() * 5) : 1
+    const homing = skillName === '追蹤箭'
     for (const t of targets) {
-      const ang = Math.atan2(t.y - this.py, t.x - this.px)
-      this.projectiles.push({
-        x: this.px,
-        y: this.py,
-        vx: Math.cos(ang) * 460,
-        vy: Math.sin(ang) * 460,
-        life: 0.55,
-        radius: 14,
-        damage: this.stats.atk * (0.55 + (this.save.bowTier ?? 0) * 0.12),
-        color: (this.save.bowTier ?? 0) >= 3 ? '#ffd36a' : '#9be7c4',
-        fromPlayer: true,
-        bow: true,
-      })
+      for (let n = 0; n < volley; n++) {
+        const ang = Math.atan2(t.y - this.py, t.x - this.px) + (n - 1) * 0.08
+        this.projectiles.push({
+          x: this.px,
+          y: this.py,
+          vx: Math.cos(ang) * (homing ? 520 : 460),
+          vy: Math.sin(ang) * (homing ? 520 : 460),
+          life: homing ? 0.72 : 0.55,
+          radius: homing ? 18 : 14,
+          damage: this.stats.atk * (0.55 + tier * 0.12) * pierceMul,
+          color: skillName === '烈火箭' ? '#ff8a3a' : tier >= 3 ? '#ffd36a' : '#9be7c4',
+          fromPlayer: true,
+          bow: true,
+        })
+      }
     }
     this.spawnFx('blade', this.px, this.py - 16, 140, 0.28, this.facing)
+  }
+
+  private procMountSkills(e: Enemy): void {
+    if (!this.save.mountUnlocked || !this.save.mounted) return
+    const tier = this.save.mountTier
+    if (tier >= 3 && Math.random() < 0.06) {
+      e.stun = Math.max(e.stun ?? 0, 1)
+      this.popBrush(e.x, e.y - 52, '「鎮魂」', '#f2d27a')
+    }
+    if (tier >= 4) e.burn = Math.max(e.burn ?? 0, 3)
+    if (tier >= 5 && Math.random() < 0.08) {
+      this.popBrush(e.x, e.y - 64, '「雷引」', '#9fd8ff')
+      this.spawnFx('blade', e.x, e.y - 12, 120, 0.24, this.facing)
+      for (const other of this.enemies) {
+        if (!other.alive) continue
+        if (dist(other.x, other.y, e.x, e.y) < 90) this.hurtEnemy(other, 1.5, false, true)
+      }
+    }
+    if (tier >= 7 && Math.random() < 0.1) {
+      this.popBrush(e.x, e.y - 70, '「聖臨」', '#fff3c4')
+      this.hurtEnemy(e, 2.2, true, true)
+      this.save.hp = clamp(this.save.hp + this.stats.maxHp * 0.06, 0, this.stats.maxHp)
+    }
+  }
+
+  private tryMountGuard(): void {
+    if (!this.save.mountUnlocked || !this.save.mounted) return
+    if (this.save.mountTier >= 1 && Math.random() < 0.08) {
+      this.mountDefBuff = 2.4
+      this.popBrush(this.px, this.py - 64, '「衝撞」', '#c9a24a')
+      for (const e of this.enemies) {
+        if (!e.alive) continue
+        if (dist(e.x, e.y, this.px, this.py) < 110) {
+          const ang = Math.atan2(e.y - this.py, e.x - this.px)
+          e.x += Math.cos(ang) * (e.boss ? 16 : 36)
+          e.y += Math.sin(ang) * (e.boss ? 16 : 36)
+        }
+      }
+    }
+  }
+
+  private tickMountWard(): void {
+    if (!this.save.mountUnlocked || this.save.mountTier < 6) {
+      this.mountShield = Math.max(0, this.mountShield)
+      return
+    }
+    if (this.save.hp < this.stats.maxHp * 0.3 && this.mountShield <= 0) {
+      this.mountShield = this.stats.maxHp * 0.12
+      this.popBrush(this.px, this.py - 72, '「庇佑」', '#bfe3d0')
+    }
   }
 
   private spawnDungeonWave(): void {

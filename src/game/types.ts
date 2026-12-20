@@ -469,6 +469,8 @@ export interface Enemy {
   slow: number
   poison?: number
   bleed?: number
+  burn?: number
+  stun?: number
   alive: boolean
   facing: number
   faceRight: boolean

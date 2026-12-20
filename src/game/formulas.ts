@@ -81,7 +81,8 @@ export function enhanceChance(enhance: number): number {
 
 export function mountChance(blessing: number, tier: number): number {
   if (blessing >= 100) return 1
-  return clamp(0.42 - tier * 0.06 + blessing * 0.006, 0.12, 0.95)
+  const base = MOUNTS[tier]?.baseSuccess ?? 0.42 - tier * 0.06
+  return clamp(base + blessing * 0.006, 0.12, 0.95)
 }
 
 export function bowChance(blessing: number, tier: number): number {
@@ -125,10 +126,11 @@ export function computeStats(save: PersistState, combo: number): DerivedStats {
     crit += item.crit * m
   }
 
-  maxHp += (mer.ren ?? 0) * 18 + (mer.yinwei ?? 0) * 14 + mount.hp + gems.hp
+  maxHp += (mer.ren ?? 0) * 18 + (mer.yinwei ?? 0) * 14 + mount.hp + gems.hp + (bow.hp ?? 0)
   atk += (mer.du ?? 0) * 2.2 + (mer.yangwei ?? 0) * 1.8 + mount.atk + gems.atk + bow.atk
-  def += (mer.dai ?? 0) * 1.6 + (mer.yinwei ?? 0) * 1.2 + gems.def
-  crit += (mer.chong ?? 0) * 0.008 + (mer.yangwei ?? 0) * 0.006 + gems.crit
+  def += (mer.dai ?? 0) * 1.6 + (mer.yinwei ?? 0) * 1.2 + gems.def + (mount.def ?? 0) + (bow.def ?? 0)
+  crit += (mer.chong ?? 0) * 0.008 + (mer.yangwei ?? 0) * 0.006 + gems.crit + (bow.crit ?? 0)
+  if (save.mountUnlocked && save.mountTier >= 2) crit += 0.04
   maxMp += (mer.chong ?? 0) * 4
   dodge += (mer.yangqiao ?? 0) * 0.012 + (mer.yinqiao ?? 0) * 0.008
   spd += (mer.yangqiao ?? 0) * 2.4
@@ -157,6 +159,13 @@ export function computeStats(save: PersistState, combo: number): DerivedStats {
   atk *= realmMul
   def *= realmMul
   maxHp *= realmMul
+
+  if (save.mountUnlocked && save.mountTier >= 7) {
+    atk *= 1.08
+    def *= 1.08
+    maxHp *= 1.08
+    spd *= 1.08
+  }
 
   atk *= 1 + tier.atk
   crit += tier.crit

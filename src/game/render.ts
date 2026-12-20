@@ -6,6 +6,7 @@ import {
   armorRarity,
   enhanceGlow,
   tintedSprite,
+  tintMountSprite,
   weaponEnhance,
   weaponLook,
   weaponRarity,
@@ -46,31 +47,52 @@ const NPC_H = 86
 const MOB_H = 74
 const BOSS_H = 176
 
-export function mountArt(tier: number): AssetPath {
-  if (tier >= 4) return 'mounts/mount_dragon.webp'
-  if (tier >= 3) return 'mounts/mount_phoenix.webp'
-  if (tier >= 2) return 'mounts/mount_wolf.webp'
-  return 'mounts/mount_horse.webp'
-}
-
-const MOUNT_SHEETS: AssetPath[] = [
-  'sprites/hero_qinglian_mounted_horse_12f.webp',
-  'sprites/hero_qinglian_mounted_white_horse_12f.webp',
-  'sprites/hero_qinglian_mounted_wolf_12f.webp',
-  'sprites/hero_qinglian_mounted_qilin_12f.webp',
-  'sprites/hero_qinglian_mounted_dragon_12f.webp',
+const MOUNT_WORLD: {
+  art: AssetPath
+  sheet: AssetPath
+  anim: number
+  scale: number
+  mix: number
+}[] = [
+  { art: 'mounts/mount_horse.webp', sheet: 'sprites/hero_qinglian_mounted_horse_12f.webp', anim: 0, scale: 1, mix: 0.12 },
+  { art: 'mounts/mount_horse.webp', sheet: 'sprites/hero_qinglian_mounted_white_horse_12f.webp', anim: 1, scale: 1.08, mix: 0.38 },
+  { art: 'mounts/mount_wolf.webp', sheet: 'sprites/hero_qinglian_mounted_wolf_12f.webp', anim: 2, scale: 1.04, mix: 0.22 },
+  { art: 'mounts/mount_wolf.webp', sheet: 'sprites/hero_qinglian_mounted_qilin_12f.webp', anim: 3, scale: 1.12, mix: 0.4 },
+  { art: 'mounts/mount_phoenix.webp', sheet: 'sprites/hero_qinglian_mounted_qilin_12f.webp', anim: 4, scale: 1.14, mix: 0.28 },
+  { art: 'mounts/mount_dragon.webp', sheet: 'sprites/hero_qinglian_mounted_dragon_12f.webp', anim: 5, scale: 1.18, mix: 0.22 },
+  { art: 'mounts/mount_wolf.webp', sheet: 'sprites/hero_qinglian_mounted_white_horse_12f.webp', anim: 2, scale: 1.16, mix: 0.46 },
+  { art: 'mounts/mount_dragon.webp', sheet: 'sprites/hero_qinglian_mounted_dragon_12f.webp', anim: 7, scale: 1.26, mix: 0.42 },
 ]
 
+function mountLook(tier: number) {
+  return MOUNT_WORLD[Math.max(0, Math.min(MOUNT_WORLD.length - 1, tier))]!
+}
+
+export function mountArt(tier: number): AssetPath {
+  return mountLook(tier).art
+}
+
 export function mountSheet(tier: number): AssetPath {
-  return MOUNT_SHEETS[Math.max(0, Math.min(4, tier))]!
+  return mountLook(tier).sheet
+}
+
+export function mountShowcase(tier: number): AssetPath {
+  const i = Math.max(0, Math.min(7, tier))
+  return `mounts/mount_showcase_${i}.webp` as AssetPath
 }
 
 function mountHover(tier: number, time: number): number {
-  return tier >= 4 ? 10 + Math.sin(time * 3.1) * 2.2 : 0
+  return tier >= 5 ? 10 + Math.sin(time * 3.1) * 2.2 : 0
 }
 
 export function mountFacesLeft(tier: number): boolean {
-  return tier === 2
+  return mountLook(tier).art === 'mounts/mount_wolf.webp'
+}
+
+function tintedMountArt(tier: number): SpriteSource {
+  const look = mountLook(tier)
+  const pal = MOUNTS[Math.max(0, Math.min(MOUNTS.length - 1, tier))]!
+  return tintMountSprite(img(look.art), `world-mount-${tier}`, pal.color, look.mix)
 }
 
 function enemyArt(e: Enemy): AssetPath {
@@ -95,12 +117,15 @@ const MOUNT_SADDLE: { x: number; y: number }[] = [
   { x: 0.42, y: 0.24 },
   { x: 0.42, y: 0.24 },
   { x: 0.38, y: 0.18 },
+  { x: 0.4, y: 0.2 },
   { x: 0.5, y: 0.38 },
+  { x: 0.4, y: 0.22 },
+  { x: 0.38, y: 0.18 },
   { x: 0.4, y: 0.22 },
 ]
 
 function mountSaddle(tier: number): { x: number; y: number } {
-  return MOUNT_SADDLE[Math.max(0, Math.min(4, tier))]!
+  return MOUNT_SADDLE[Math.max(0, Math.min(MOUNT_SADDLE.length - 1, tier))]!
 }
 
 function drawSeatedRider(
@@ -163,8 +188,10 @@ function drawMountedPair(
   const moving = moveBlend > 0.22
   const bob = Math.sin(phase) * (moving ? 3.2 : 1.15) + mountHover(tier, phase * 0.28)
   const mountY = y + bob
-  drawMountBody(ctx, mountImage, x, mountY, MOUNT_H, mountFlip, tier, phase, Math.max(0.2, moveBlend), flash)
-  const seat = saddleWorld(mountImage, tier, x, y, MOUNT_H, mountFlip, bob)
+  const look = mountLook(tier)
+  const mountH = MOUNT_H * look.scale
+  drawMountBody(ctx, mountImage, x, mountY, mountH, mountFlip, look.anim, phase, Math.max(0.2, moveBlend), flash)
+  const seat = saddleWorld(mountImage, tier, x, y, mountH, mountFlip, bob)
   drawSeatedRider(ctx, riderImage, seat.x, seat.y, 80, riderFlip, flash)
   return { saddleX: seat.x, saddleY: seat.y, riderFlip }
 }
@@ -1253,7 +1280,7 @@ function drawEnemy(ctx: CanvasRenderingContext2D, e: Enemy, g: GameEngine): void
   shadow(ctx, e.x, e.y, e.boss ? 34 : 18, e.boss ? 12 : 7)
   if (e.boss && e.alive) auraRing(ctx, e.x, e.y, beast ? 50 : 40, e.aura ?? '#ffb347', time)
   if (beast) {
-    drawMountBody(ctx, maybeFlash(image, enemyArt(e), e.hitFlash > 0), fx, e.y + collapse, h, shouldFlip(enemyFacesLeft(e), e.faceRight), e.sprite === 'dragon' ? 4 : e.sprite === 'phoenix' ? 3 : 2, time * 10 + e.id, moving ? 1 : 0.25, e.hitFlash > 0)
+    drawMountBody(ctx, maybeFlash(image, enemyArt(e), e.hitFlash > 0), fx, e.y + collapse, h, shouldFlip(enemyFacesLeft(e), e.faceRight), e.sprite === 'dragon' ? 5 : e.sprite === 'phoenix' ? 4 : 2, time * 10 + e.id, moving ? 1 : 0.25, e.hitFlash > 0)
   } else {
     drawBiped(ctx, maybeFlash(image, enemyArt(e), e.hitFlash > 0), fx, e.y + collapse, h * (dying > 0 ? 0.82 : 1), {
       phase: time * (moving ? 12 : 3) + e.id,
@@ -1313,11 +1340,12 @@ function drawJianghu(ctx: CanvasRenderingContext2D, p: JianghuActor, time: numbe
   const phase = time * 11 + p.id
   shadow(ctx, p.x, p.y, mounted ? 34 : 15, mounted ? 12 : 6)
   if (mounted) {
-    auraRing(ctx, p.x, p.y, 28, '#f0d9a0', time)
+    auraRing(ctx, p.x, p.y, 26 + p.mountTier * 2, MOUNTS[p.mountTier]?.accent ?? '#f0d9a0', time)
+    auraRing(ctx, p.x, p.y, 18 + p.mountTier, MOUNTS[p.mountTier]?.secondary ?? '#ffe08a', time + 0.5)
     const moving = Math.hypot(p.destX - p.x, p.destY - p.y) > 8
     drawMountedPair(
       ctx,
-      img(mountArt(p.mountTier)),
+      tintedMountArt(p.mountTier),
       img(HERO_ART[p.sect]!),
       p.x,
       p.y,
@@ -1506,8 +1534,10 @@ function drawHero(
   if (!ghost) drawJadeFootRing(ctx, hx, y, g.time)
   if (!ghost) drawHeroRibbons(ctx, g)
   if (!ghost && mounted) {
-    auraRing(ctx, x, y, 32 + Math.sin(g.time * 8) * 2, g.save.mountTier >= 2 ? '#7dcea0' : '#f0d9a0', g.time)
-    auraRing(ctx, x, y, 22, '#ffe08a', g.time + 0.6)
+    const mountPal = MOUNTS[g.save.mountTier] ?? MOUNTS[0]!
+    auraRing(ctx, x, y, 30 + g.save.mountTier * 2.4 + Math.sin(g.time * 8) * 2, mountPal.accent, g.time)
+    auraRing(ctx, x, y, 20 + g.save.mountTier * 1.4, mountPal.secondary, g.time + 0.6)
+    if (g.save.mountTier >= 4) auraRing(ctx, x, y, 40 + g.save.mountTier, mountPal.color, g.time + 1.1)
   }
   if (!ghost && g.combo >= 200) auraRing(ctx, x, y, 44, '#ffb347', g.time)
 
@@ -1518,7 +1548,7 @@ function drawHero(
 
   if (mounted) {
     const mart = maybeFlash(
-      tintedSprite(img(mountArt(g.save.mountTier)), `mount-body-${g.save.mountTier}`, rarity, 'rider'),
+      tintedMountArt(g.save.mountTier),
       `mount-body-${g.save.mountTier}-${rarity}`,
       g.hitFlash > 0 && !ghost,
     )
@@ -1677,10 +1707,13 @@ function drawHero(
 }
 
 function hoofPalette(tier: number): { core: string; mid: string; edge: string; spark: string; sparkHot: string } {
-  if (tier >= 4) return { core: 'rgba(186, 246, 255, 0.9)', mid: 'rgba(64, 196, 230, 0.7)', edge: 'rgba(255, 220, 120, 0.15)', spark: '#e8fbff', sparkHot: '#ffe7a0' }
-  if (tier >= 3) return { core: 'rgba(255, 214, 120, 0.92)', mid: 'rgba(232, 72, 28, 0.72)', edge: 'rgba(120, 20, 8, 0.08)', spark: '#fff1c2', sparkHot: '#ffb347' }
+  if (tier >= 7) return { core: 'rgba(255, 243, 196, 0.94)', mid: 'rgba(230, 200, 106, 0.74)', edge: 'rgba(28, 26, 34, 0.12)', spark: '#fffbe6', sparkHot: '#ffe08a' }
+  if (tier >= 6) return { core: 'rgba(244, 241, 230, 0.92)', mid: 'rgba(191, 227, 208, 0.7)', edge: 'rgba(255, 122, 107, 0.12)', spark: '#ffffff', sparkHot: '#ffd0c8' }
+  if (tier >= 5) return { core: 'rgba(186, 246, 255, 0.9)', mid: 'rgba(64, 196, 230, 0.7)', edge: 'rgba(255, 220, 120, 0.15)', spark: '#e8fbff', sparkHot: '#ffe7a0' }
+  if (tier >= 4) return { core: 'rgba(255, 214, 120, 0.92)', mid: 'rgba(232, 72, 28, 0.72)', edge: 'rgba(120, 20, 8, 0.08)', spark: '#fff1c2', sparkHot: '#ffb347' }
+  if (tier >= 3) return { core: 'rgba(242, 210, 122, 0.92)', mid: 'rgba(123, 63, 160, 0.62)', edge: 'rgba(80, 40, 20, 0.1)', spark: '#fff1c2', sparkHot: '#f2d27a' }
   if (tier >= 2) return { core: 'rgba(196, 230, 255, 0.88)', mid: 'rgba(110, 168, 220, 0.62)', edge: 'rgba(40, 70, 110, 0.08)', spark: '#f4fbff', sparkHot: '#9fd4ff' }
-  if (tier >= 1) return { core: 'rgba(236, 248, 255, 0.92)', mid: 'rgba(176, 214, 236, 0.62)', edge: 'rgba(120, 160, 190, 0.08)', spark: '#ffffff', sparkHot: '#d7f1ff' }
+  if (tier >= 1) return { core: 'rgba(201, 162, 74, 0.92)', mid: 'rgba(138, 92, 255, 0.55)', edge: 'rgba(60, 40, 20, 0.1)', spark: '#ffe7a8', sparkHot: '#c9a24a' }
   return { core: 'rgba(255, 214, 120, 0.9)', mid: 'rgba(220, 64, 28, 0.62)', edge: 'rgba(120, 20, 8, 0.08)', spark: '#fff6d2', sparkHot: '#ffd27a' }
 }
 
