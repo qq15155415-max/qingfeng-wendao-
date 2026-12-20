@@ -25,6 +25,9 @@ const PROP_ART: Record<WorldProp['kind'], AssetPath> = {
 const WALK_FOOT_X = [188, 144, 178, 159]
 const ATTACK_FOOT_X = [84, 46, 73, 72]
 const GALLOP_FOOT_X = [194, 201, 187, 129]
+const RIDER_GALLOP_FOOT_X = [193, 209, 188, 146]
+const RIDER_IDLE_FOOT_X = 167
+const MOUNTED_H = 140
 const HERO_H = 88
 const MOUNT_H = 124
 const NPC_H = 86
@@ -58,6 +61,28 @@ function enemyFacesLeft(e: Enemy): boolean {
 
 function shouldFlip(naturalLeft: boolean, faceRight: boolean): boolean {
   return naturalLeft ? faceRight : !faceRight
+}
+
+function drawSeatedRider(
+  ctx: CanvasRenderingContext2D,
+  image: HTMLImageElement,
+  x: number,
+  y: number,
+  height: number,
+  flip: boolean,
+  flash = false,
+): void {
+  const scale = height / image.height
+  const w = image.width * scale
+  const srcH = image.height * 0.66
+  const destH = height * 0.66
+  ctx.save()
+  ctx.translate(x, y)
+  if (flip) ctx.scale(-1, 1)
+  if (flash) ctx.filter = 'brightness(2.8) saturate(0.12)'
+  ctx.drawImage(image, 0, 0, image.width, srcH, -w / 2, -destH, w, destH)
+  ctx.filter = 'none'
+  ctx.restore()
 }
 
 function drawSprite(
@@ -715,14 +740,22 @@ function drawJianghu(ctx: CanvasRenderingContext2D, p: JianghuActor, time: numbe
   shadow(ctx, p.x, p.y, mounted ? 24 : 15, mounted ? 9 : 6)
   if (mounted) {
     auraRing(ctx, p.x, p.y, 28, '#f0d9a0', time)
-    const mart = img(mountArt(p.mountTier))
-    drawMountBody(ctx, mart, p.x, p.y, MOUNT_H, shouldFlip(mountFacesLeft(p.mountTier), p.faceRight), p.mountTier, phase, 0.85)
-    const hero = img(HERO_ART[p.sect]!)
-    drawBiped(ctx, hero, p.x + (p.faceRight ? 3 : -3), p.y - 62, 58, {
-      phase,
-      moveBlend: 0.55,
-      faceRight: p.faceRight,
-    })
+    const flip = !p.faceRight
+    if (p.sect === 'qinglian' && p.mountTier < 2) {
+      const moving = Math.hypot(p.destX - p.x, p.destY - p.y) > 8
+      if (moving) {
+        const frame = Math.floor(time * 9.5 + p.id) % 4
+        drawSheetFrame(ctx, img('anim/hero_qinglian_mounted_horse_gallop.webp'), frame, p.x, p.y, MOUNTED_H, flip, false, 1, RIDER_GALLOP_FOOT_X[frame]!)
+      } else {
+        const breath = Math.sin(time * 2.2 + p.id) * 1.2
+        drawSheetFrame(ctx, img('anim/hero_qinglian_mounted_horse_idle.webp'), 0, p.x, p.y - breath, MOUNTED_H, flip, false, 1, RIDER_IDLE_FOOT_X)
+      }
+    } else {
+      const mart = img(mountArt(p.mountTier))
+      drawMountBody(ctx, mart, p.x, p.y, MOUNT_H, shouldFlip(mountFacesLeft(p.mountTier), p.faceRight), p.mountTier, phase, 0.85)
+      const back = p.faceRight ? -10 : 10
+      drawSeatedRider(ctx, img(HERO_ART[p.sect]!), p.x + back, p.y - 58, 62, flip)
+    }
   } else {
     drawBiped(ctx, img(HERO_ART[p.sect]!), p.x, p.y, HERO_H, {
       phase,
@@ -730,7 +763,7 @@ function drawJianghu(ctx: CanvasRenderingContext2D, p: JianghuActor, time: numbe
       faceRight: p.faceRight,
     })
   }
-  nameplate(ctx, p.x, p.y - (mounted ? 132 : 102), p.title.replace(/[【】]/g, ''), '#ffe08a')
+  nameplate(ctx, p.x, p.y - (mounted ? 150 : 102), p.title.replace(/[【】]/g, ''), '#ffe08a')
 }
 
 function drawHero(
@@ -769,27 +802,49 @@ function drawHero(
   const flip = !faceRight
 
   if (mounted) {
-    if (sheetHorse) {
-      const gallop = img('anim/mount_horse_gallop_sheet.webp')
-      const fps = 10.5 * Math.max(0.75, Math.min(1.3, speed / 140))
-      const frame = speed > 5 ? Math.floor(g.time * fps) % 4 : 0
-      const bob = speed > 5 ? [0, -3, -1, 2][frame]! : Math.sin(g.time * 2.2) * 1.2
-      drawSheetFrame(ctx, gallop, frame, hx, yy, 150, flip, g.hitFlash > 0 && !ghost, 1, GALLOP_FOOT_X[frame])
-      const rider = img(HERO_ART[g.save.sect]!)
-      drawSprite(ctx, rider, hx - dir * 4, yy - 46 + bob - hover, 54, flip, 0, g.hitFlash > 0, 1, 0)
+    if (sheetHorse && g.save.sect === 'qinglian') {
+      if (speed > 5) {
+        const fps = 9.5 * Math.max(0.75, Math.min(1.3, speed / 140))
+        const frame = Math.floor(g.time * fps) % 4
+        drawSheetFrame(
+          ctx,
+          img('anim/hero_qinglian_mounted_horse_gallop.webp'),
+          frame,
+          hx,
+          yy - hover,
+          MOUNTED_H,
+          flip,
+          g.hitFlash > 0 && !ghost,
+          1,
+          RIDER_GALLOP_FOOT_X[frame],
+        )
+      } else {
+        const breath = Math.sin(g.time * 2.2) * 1.2
+        drawSheetFrame(
+          ctx,
+          img('anim/hero_qinglian_mounted_horse_idle.webp'),
+          0,
+          hx,
+          yy - breath - hover,
+          MOUNTED_H,
+          flip,
+          g.hitFlash > 0 && !ghost,
+          1,
+          RIDER_IDLE_FOOT_X,
+        )
+      }
     } else {
       const mart = img(mountArt(g.save.mountTier))
       const mflip = shouldFlip(mountFacesLeft(g.save.mountTier), faceRight)
-      drawMountBody(ctx, mart, hx, yy, MOUNT_H, mflip, g.save.mountTier, phase, Math.max(0.2, blend), g.hitFlash > 0 && !ghost)
-      const hero = img(HERO_ART[g.save.sect]!)
-      drawBiped(ctx, hero, hx + dir * 3, yy - 62 - hover, 58, {
-        phase,
-        moveBlend: Math.max(0.25, blend),
-        faceRight,
-        flash: g.hitFlash > 0,
-        rot,
-        shear: lean * 0.7,
-      })
+      if (sheetHorse) {
+        const gallop = img('anim/mount_horse_gallop_sheet.webp')
+        const frame = speed > 5 ? Math.floor(g.time * 9.5) % 4 : 0
+        drawSheetFrame(ctx, gallop, frame, hx, yy, 132, flip, g.hitFlash > 0 && !ghost, 1, GALLOP_FOOT_X[frame])
+      } else {
+        drawMountBody(ctx, mart, hx, yy, MOUNT_H, mflip, g.save.mountTier, phase, Math.max(0.2, blend), g.hitFlash > 0 && !ghost)
+      }
+      const back = faceRight ? -10 : 10
+      drawSeatedRider(ctx, img(HERO_ART[g.save.sect]!), hx + back, yy - 56 - hover, 62, flip, g.hitFlash > 0)
     }
   } else if (sheetHero) {
     const bounce = speed > 5 ? Math.abs(Math.sin(g.time * 9.5)) * 2.6 : Math.sin(g.time * 2.2) * 1.1
@@ -832,7 +887,7 @@ function drawHero(
   }
 
   if (!ghost) {
-    const top = mounted ? yy - 128 : yy - 102 - hover
+    const top = mounted ? yy - 148 : yy - 102 - hover
     nameplate(ctx, x, top, g.save.name, sect.accent, titleBadge(g.save))
     ctx.fillStyle = '#5a3a16'
     ctx.font = '600 10px "Noto Sans TC", sans-serif'

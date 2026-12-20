@@ -33,6 +33,8 @@ export const ASSET_PATHS = [
   'anim/hero_qinglian_walk_sheet.webp',
   'anim/hero_qinglian_attack_sheet.webp',
   'anim/mount_horse_gallop_sheet.webp',
+  'anim/hero_qinglian_mounted_horse_gallop.webp',
+  'anim/hero_qinglian_mounted_horse_idle.webp',
   'heroes/hero_qinglian.webp',
   'heroes/hero_cangming.webp',
   'heroes/hero_xuanyang.webp',
