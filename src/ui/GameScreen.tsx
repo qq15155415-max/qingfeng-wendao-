@@ -10,6 +10,28 @@ interface Props {
   onReset: () => void
 }
 
+function hudUnchanged(a: HudSnapshot, b: HudSnapshot): boolean {
+  return (
+    a.hp === b.hp &&
+    a.mp === b.mp &&
+    a.exp === b.exp &&
+    a.combo === b.combo &&
+    a.stamina === b.stamina &&
+    Math.round(a.px) === Math.round(b.px) &&
+    Math.round(a.py) === Math.round(b.py) &&
+    a.toast === b.toast &&
+    a.dead === b.dead &&
+    a.autoQuestStatus === b.autoQuestStatus &&
+    a.target?.hp === b.target?.hp &&
+    a.target?.id === b.target?.id &&
+    a.skillCds.join() === b.skillCds.join() &&
+    a.logs.length === b.logs.length &&
+    a.dialogue?.npcId === b.dialogue?.npcId &&
+    a.gold === b.gold &&
+    a.mounted === b.mounted
+  )
+}
+
 export function GameScreen({ save, onReset }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const engineRef = useRef<GameEngine | null>(null)
@@ -28,7 +50,9 @@ export function GameScreen({ save, onReset }: Props) {
     const engine = new GameEngine(canvas, save)
     engineRef.current = engine
     setEngine(engine)
-    engine.onHud = setHud
+    engine.onHud = (snap) => {
+      setHud((prev) => (prev && hudUnchanged(prev, snap) ? prev : snap))
+    }
     engine.resize()
     engine.start()
 

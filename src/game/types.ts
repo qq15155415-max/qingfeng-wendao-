@@ -350,10 +350,20 @@ export interface FloatText {
   y: number
   vy: number
   life: number
+  max?: number
   text: string
   color: string
   size: number
   crit?: boolean
+}
+
+export interface ImpactFx {
+  x: number
+  y: number
+  life: number
+  max: number
+  crit: boolean
+  color: string
 }
 
 export interface Particle {
@@ -391,6 +401,7 @@ export interface Enemy {
   attackCd: number
   skillCd: number
   hitFlash: number
+  flinch?: number
   slow: number
   alive: boolean
   facing: number
