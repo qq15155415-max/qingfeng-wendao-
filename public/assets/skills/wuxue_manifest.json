@@ -1,0 +1,396 @@
+{
+  "game": "青鋒問道",
+  "source": "qq15155415-max/qingfeng-wendao- main @ ef66039 (PR #20)",
+  "panel": "武學秘笈 (panel === 'martial')",
+  "format": "256x256 WebP, square ornate bronze-framed icon, no text",
+  "naming": "skill_<id>.webp where <id> is the exact in-game skill id",
+  "icons": [
+    {
+      "id": "basic-strike",
+      "name": "基礎拳腳",
+      "kind": "active",
+      "panelTab": "主動絕學",
+      "shopTier": "starter",
+      "desc": "江湖入門的近身連擊，無需秘笈亦可施展。",
+      "icon": "skill_basic-strike.webp",
+      "inMartialPanel": true,
+      "size": [
+        256,
+        256
+      ]
+    },
+    {
+      "id": "sect-starter",
+      "name": "門派起手式",
+      "kind": "active",
+      "panelTab": "主動絕學",
+      "shopTier": "starter",
+      "desc": "本門入門絕學，隨門派而異。",
+      "icon": "skill_sect-starter.webp",
+      "inMartialPanel": true,
+      "size": [
+        256,
+        256
+      ],
+      "sectVariants": {
+        "lianxin": {
+          "sectId": "qinglian",
+          "sectName": "青蓮劍宗",
+          "name": "蓮心一式",
+          "icon": "skill_lianxin.webp"
+        },
+        "yeying": {
+          "sectId": "cangming",
+          "sectName": "蒼冥影閣",
+          "name": "夜影穿心",
+          "icon": "skill_yeying.webp"
+        },
+        "lieyang": {
+          "sectId": "xuanyang",
+          "sectName": "玄陽霸刀",
+          "name": "烈陽開山",
+          "icon": "skill_lieyang.webp"
+        },
+        "shuangzhen": {
+          "sectId": "hanshuang",
+          "sectName": "寒霜靈谷",
+          "name": "霜針點穴",
+          "icon": "skill_shuangzhen.webp"
+        }
+      },
+      "note": "Panel shows the sect-specific name via scaledSkill(); use sectVariants[sect].icon for the player's sect."
+    },
+    {
+      "id": "flame-palm",
+      "name": "烈焰焚天掌",
+      "kind": "active",
+      "panelTab": "主動絕學",
+      "shopTier": "basic",
+      "desc": "掌心吐焰，扇形焚燒前方敵陣。",
+      "icon": "skill_flame-palm.webp",
+      "inMartialPanel": true,
+      "size": [
+        256,
+        256
+      ]
+    },
+    {
+      "id": "ice-art",
+      "name": "九陰玄冰訣",
+      "kind": "active",
+      "panelTab": "主動絕學",
+      "shopTier": "mid",
+      "desc": "玄冰直線貫出，命中後遲滯敵軍。",
+      "icon": "skill_ice-art.webp",
+      "inMartialPanel": true,
+      "size": [
+        256,
+        256
+      ]
+    },
+    {
+      "id": "vajra-shield",
+      "name": "金剛伏魔罩",
+      "kind": "active",
+      "panelTab": "主動絕學",
+      "shopTier": "basic",
+      "desc": "金鐘護體並震開近敵，短暫無敵。",
+      "icon": "skill_vajra-shield.webp",
+      "inMartialPanel": true,
+      "size": [
+        256,
+        256
+      ]
+    },
+    {
+      "id": "earth-slash",
+      "name": "裂地斬妖訣",
+      "kind": "active",
+      "panelTab": "主動絕學",
+      "shopTier": "basic",
+      "desc": "刀罡裂地，重創身前妖邪。",
+      "icon": "skill_earth-slash.webp",
+      "inMartialPanel": true,
+      "size": [
+        256,
+        256
+      ]
+    },
+    {
+      "id": "sword-rain",
+      "name": "萬劍歸宗訣",
+      "kind": "active",
+      "panelTab": "主動絕學",
+      "shopTier": "high",
+      "desc": "萬千劍影自天而落，覆蓋周遭群敵。",
+      "icon": "skill_sword-rain.webp",
+      "inMartialPanel": true,
+      "size": [
+        256,
+        256
+      ]
+    },
+    {
+      "id": "thunder-array",
+      "name": "天罡雷煞陣",
+      "kind": "active",
+      "panelTab": "主動絕學",
+      "shopTier": "high",
+      "desc": "腳下雷陣轟然炸開，震懾大片戰場。",
+      "icon": "skill_thunder-array.webp",
+      "inMartialPanel": true,
+      "size": [
+        256,
+        256
+      ]
+    },
+    {
+      "id": "taiji-breath",
+      "name": "太極吐納心法",
+      "kind": "passive",
+      "panelTab": "內功心法",
+      "shopTier": "basic",
+      "desc": "吐納綿長，增加氣血上限與戰中回血。",
+      "icon": "skill_taiji-breath.webp",
+      "inMartialPanel": true,
+      "size": [
+        256,
+        256
+      ]
+    },
+    {
+      "id": "dugu-intent",
+      "name": "獨孤破敵劍意",
+      "kind": "passive",
+      "panelTab": "內功心法",
+      "shopTier": "mid",
+      "desc": "劍意凌厲，提升攻擊與會心。",
+      "icon": "skill_dugu-intent.webp",
+      "inMartialPanel": true,
+      "size": [
+        256,
+        256
+      ]
+    },
+    {
+      "id": "iron-shirt",
+      "name": "金鐘鐵布衫",
+      "kind": "passive",
+      "panelTab": "內功心法",
+      "shopTier": "mid",
+      "desc": "橫練護體，提升防禦並減免所受傷害。",
+      "icon": "skill_iron-shirt.webp",
+      "inMartialPanel": true,
+      "size": [
+        256,
+        256
+      ]
+    },
+    {
+      "id": "gale-qi",
+      "name": "疾風御氣訣",
+      "kind": "passive",
+      "panelTab": "內功心法",
+      "shopTier": "mid",
+      "desc": "身法輕靈，提升移速並延長連斬時間。",
+      "icon": "skill_gale-qi.webp",
+      "inMartialPanel": true,
+      "size": [
+        256,
+        256
+      ]
+    },
+    {
+      "id": "lianxin",
+      "name": "蓮心一式",
+      "kind": "active",
+      "panelTab": "主動絕學 (as 門派起手式 row)",
+      "sectId": "qinglian",
+      "sectName": "青蓮劍宗",
+      "desc": "踏步疾刺，直線貫穿前方敵人。",
+      "icon": "skill_lianxin.webp",
+      "inMartialPanel": true,
+      "aliasOf": "sect-starter",
+      "size": [
+        256,
+        256
+      ]
+    },
+    {
+      "id": "yeying",
+      "name": "夜影穿心",
+      "kind": "active",
+      "panelTab": "主動絕學 (as 門派起手式 row)",
+      "sectId": "cangming",
+      "sectName": "蒼冥影閣",
+      "desc": "瞬至敵後，雙刃貫體。",
+      "icon": "skill_yeying.webp",
+      "inMartialPanel": true,
+      "aliasOf": "sect-starter",
+      "size": [
+        256,
+        256
+      ]
+    },
+    {
+      "id": "lieyang",
+      "name": "烈陽開山",
+      "kind": "active",
+      "panelTab": "主動絕學 (as 門派起手式 row)",
+      "sectId": "xuanyang",
+      "sectName": "玄陽霸刀",
+      "desc": "刀罡如日，扇形重劈前方。",
+      "icon": "skill_lieyang.webp",
+      "inMartialPanel": true,
+      "aliasOf": "sect-starter",
+      "size": [
+        256,
+        256
+      ]
+    },
+    {
+      "id": "shuangzhen",
+      "name": "霜針點穴",
+      "kind": "active",
+      "panelTab": "主動絕學 (as 門派起手式 row)",
+      "sectId": "hanshuang",
+      "sectName": "寒霜靈谷",
+      "desc": "射出寒霜靈針，命中後遲緩敵人。",
+      "icon": "skill_shuangzhen.webp",
+      "inMartialPanel": true,
+      "aliasOf": "sect-starter",
+      "size": [
+        256,
+        256
+      ]
+    },
+    {
+      "id": "qingfeng",
+      "name": "青鋒裂空",
+      "kind": "active",
+      "sectId": "qinglian",
+      "sectName": "青蓮劍宗",
+      "sectSkillIndex": 2,
+      "desc": "劍氣化虹，遠距離直線斬擊。",
+      "icon": "skill_qingfeng.webp",
+      "inMartialPanel": false,
+      "note": "Defined in SECTS[].skills in src/game/data.ts but not currently listed in the 武學 panel; supplied for a future skill tree.",
+      "size": [
+        256,
+        256
+      ]
+    },
+    {
+      "id": "lianhua",
+      "name": "蓮華劍雨",
+      "kind": "active",
+      "sectId": "qinglian",
+      "sectName": "青蓮劍宗",
+      "sectSkillIndex": 3,
+      "desc": "萬千劍影自天而落，重創周遭群敵。",
+      "icon": "skill_lianhua.webp",
+      "inMartialPanel": false,
+      "note": "Defined in SECTS[].skills in src/game/data.ts but not currently listed in the 武學 panel; supplied for a future skill tree.",
+      "size": [
+        256,
+        256
+      ]
+    },
+    {
+      "id": "mingwu",
+      "name": "冥霧迷蹤",
+      "kind": "active",
+      "sectId": "cangming",
+      "sectName": "蒼冥影閣",
+      "sectSkillIndex": 2,
+      "desc": "釋出蒼冥毒霧，持續侵蝕近敵。",
+      "icon": "skill_mingwu.webp",
+      "inMartialPanel": false,
+      "note": "Defined in SECTS[].skills in src/game/data.ts but not currently listed in the 武學 panel; supplied for a future skill tree.",
+      "size": [
+        256,
+        256
+      ]
+    },
+    {
+      "id": "qianying",
+      "name": "千影絕殺",
+      "kind": "active",
+      "sectId": "cangming",
+      "sectName": "蒼冥影閣",
+      "sectSkillIndex": 3,
+      "desc": "幻化千影同時出手，範圍連斬。",
+      "icon": "skill_qianying.webp",
+      "inMartialPanel": false,
+      "note": "Defined in SECTS[].skills in src/game/data.ts but not currently listed in the 武學 panel; supplied for a future skill tree.",
+      "size": [
+        256,
+        256
+      ]
+    },
+    {
+      "id": "xuanfeng",
+      "name": "霸刀旋風",
+      "kind": "active",
+      "sectId": "xuanyang",
+      "sectName": "玄陽霸刀",
+      "sectSkillIndex": 2,
+      "desc": "旋身揮刀，震退四周敵人。",
+      "icon": "skill_xuanfeng.webp",
+      "inMartialPanel": false,
+      "note": "Defined in SECTS[].skills in src/game/data.ts but not currently listed in the 武學 panel; supplied for a future skill tree.",
+      "size": [
+        256,
+        256
+      ]
+    },
+    {
+      "id": "fenye",
+      "name": "玄陽焚野",
+      "kind": "active",
+      "sectId": "xuanyang",
+      "sectName": "玄陽霸刀",
+      "sectSkillIndex": 3,
+      "desc": "刀意化焰，焚盡大範圍敵陣。",
+      "icon": "skill_fenye.webp",
+      "inMartialPanel": false,
+      "note": "Defined in SECTS[].skills in src/game/data.ts but not currently listed in the 武學 panel; supplied for a future skill tree.",
+      "size": [
+        256,
+        256
+      ]
+    },
+    {
+      "id": "hantan",
+      "name": "寒潭封陣",
+      "kind": "active",
+      "sectId": "hanshuang",
+      "sectName": "寒霜靈谷",
+      "sectSkillIndex": 2,
+      "desc": "腳下凝成寒陣，凍結周遭敵軍。",
+      "icon": "skill_hantan.webp",
+      "inMartialPanel": false,
+      "note": "Defined in SECTS[].skills in src/game/data.ts but not currently listed in the 武學 panel; supplied for a future skill tree.",
+      "size": [
+        256,
+        256
+      ]
+    },
+    {
+      "id": "xuanbing",
+      "name": "玄冰天瀑",
+      "kind": "active",
+      "sectId": "hanshuang",
+      "sectName": "寒霜靈谷",
+      "sectSkillIndex": 3,
+      "desc": "玄冰自九天傾瀉，重創大片戰場。",
+      "icon": "skill_xuanbing.webp",
+      "inMartialPanel": false,
+      "note": "Defined in SECTS[].skills in src/game/data.ts but not currently listed in the 武學 panel; supplied for a future skill tree.",
+      "size": [
+        256,
+        256
+      ]
+    }
+  ]
+}
