@@ -127,7 +127,7 @@ export const MAP_LAYOUTS: Record<MapId, MapLayout> = {
       { id: 'bandit', name: '山賊營地', kind: 'camp', x: 520, y: 460, radius: 150 },
       { id: 'serpent', name: '碧鱗蛇澤', kind: 'camp', x: 1720, y: 760, radius: 150 },
       { id: 'golem', name: '石衛古陣', kind: 'camp', x: 1680, y: 460, radius: 148 },
-      { id: 'boss', name: '鎮守祭壇', kind: 'boss', x: 1120, y: 360, radius: 160 },
+      { id: 'boss', name: '鎮守祭壇', kind: 'boss', x: 1120, y: 430, radius: 160 },
     ],
     camps: [
       { id: 'bandit', name: '山賊營地', x: 520, y: 460, radius: 132, count: 14, mobName: '落草山賊', sprite: 'bandit' },
@@ -163,7 +163,7 @@ export const MAP_LAYOUTS: Record<MapId, MapLayout> = {
         { x: 2268, y: 742 },
       ],
     ],
-    boss: { name: '竹林鎮守', x: 1120, y: 360 },
+    boss: { name: '竹林鎮守', x: 1120, y: 430 },
   },
   desert: {
     spawnX: 860,

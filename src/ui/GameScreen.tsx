@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { assetUrl, V3_ICONS } from '../game/assets'
 import { GameEngine } from '../game/engine'
 import type { HudSnapshot, PanelId, PersistState } from '../game/types'
+import { OrnateVitals } from './OrnateVitals'
 import { Panels } from './Panels'
 
 interface Props {
@@ -127,8 +128,6 @@ export function GameScreen({ save, onReset }: Props) {
     engineRef.current?.setMove(0, 0)
   }
 
-  const hpPct = hud ? (hud.hp / hud.maxHp) * 100 : 0
-  const mpPct = hud ? (hud.mp / hud.maxMp) * 100 : 0
   const expPct = hud ? (hud.exp / hud.expNeed) * 100 : 0
   const comboPct = hud && hud.combo > 0 ? (hud.comboTimer / hud.comboMax) * 100 : 0
   const qiPct = hud ? Math.min(100, (hud.qi / 80) * 100) : 0
@@ -150,16 +149,7 @@ export function GameScreen({ save, onReset }: Props) {
       {hud && (
         <>
           <div className="hud-portrait-v3">
-            <div className={`portrait-v3-frame gear-${hud.equipment.armor?.rarity ?? 'white'}`}>
-              <img className="portrait-v3-art" src={assetUrl('v3/ui_portrait_frame.webp')} alt="" />
-              <img className="portrait-v3-face" src={assetUrl(`portraits/portrait_${hud.sect}.webp`)} alt={hud.sectName} />
-              <b className="lv-badge">{hud.level}</b>
-              <div className="portrait-v3-bar hp" style={{ width: `${hpPct}%` }} />
-              <div className="portrait-v3-bar mp" style={{ width: `${mpPct}%` }} />
-              <div className="portrait-v3-bar exp" style={{ width: `${expPct}%` }} />
-              <span className="portrait-v3-name">{hud.name}</span>
-              <span className="portrait-v3-power">戰力 {hud.power}</span>
-            </div>
+            <OrnateVitals hud={hud} />
             <div className={`combo-calligraphy ${hud.combo > 0 ? 'show' : ''}`}>
               <b>
                 {hud.combo} {comboWord}
@@ -356,6 +346,27 @@ export function GameScreen({ save, onReset }: Props) {
           </div>
 
           <div className="aojian-dock">
+            <svg className="aojian-dock-svg" viewBox="0 0 640 92" aria-hidden="true">
+              <defs>
+                <linearGradient id="qf-dock-gold" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#ffe7a8" />
+                  <stop offset="48%" stopColor="#c9963e" />
+                  <stop offset="100%" stopColor="#6a3e12" />
+                </linearGradient>
+                <linearGradient id="qf-dock-lacquer" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#3b2614" />
+                  <stop offset="100%" stopColor="#120b07" />
+                </linearGradient>
+              </defs>
+              <path
+                d="M28 18 C48 6, 78 8, 96 18 L250 18 C268 6, 292 4, 320 16 C348 4, 372 6, 390 18 L544 18 C562 8, 592 6, 612 18 L628 34 L628 70 L612 84 C592 92, 562 90, 544 82 L390 82 C372 92, 348 94, 320 84 C292 94, 268 92, 250 82 L96 82 C78 90, 48 92, 28 84 L12 70 L12 34 Z"
+                fill="url(#qf-dock-lacquer)"
+                stroke="url(#qf-dock-gold)"
+                strokeWidth="3"
+              />
+              <path d="M40 28 H246 M394 28 H600 M40 74 H246 M394 74 H600" fill="none" stroke="rgba(255,220,150,0.22)" strokeWidth="1.2" />
+              <circle cx="320" cy="50" r="34" fill="#1a0e08" stroke="url(#qf-dock-gold)" strokeWidth="3" />
+            </svg>
             <div className="aojian-wing left">
               {(
                 [

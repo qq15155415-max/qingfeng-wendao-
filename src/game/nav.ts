@@ -16,48 +16,93 @@ export interface OcclusionProp {
 }
 
 export const NAV_CELL = 30
+export const LOOT_CLEARANCE = 16
+const MAP_IMG_W = 1280
+const MAP_IMG_H = 720
 
 export function worldBounds(dungeon: boolean): { w: number; h: number } {
   return dungeon ? { w: DUNGEON_W, h: DUNGEON_H } : { w: WORLD_W, h: WORLD_H }
 }
 
-function cityObstacles(): Rect[] {
-  // Single 2240×1260 plaza. Water canals sit on the painted top/bottom edges, with a bridge gap.
-  return [
-    { x: 40, y: 18, w: 860, h: 128 },
-    { x: 1340, y: 18, w: 860, h: 128 },
-    { x: 40, y: 1048, w: 860, h: 190 },
-    { x: 1340, y: 1048, w: 860, h: 190 },
-    { x: 70, y: 168, w: 280, h: 190 },
-    { x: 1888, y: 168, w: 280, h: 190 },
-    { x: 56, y: 820, w: 250, h: 180 },
-    { x: 1930, y: 820, w: 250, h: 180 },
-  ]
-}
-
-function desertObstacles(): Rect[] {
-  return [
-    { x: 70, y: 60, w: 250, h: 280 },
-    { x: 110, y: 820, w: 300, h: 260 },
-    { x: 24, y: 24, w: WORLD_W - 48, h: 28 },
-    { x: 24, y: WORLD_H - 52, w: WORLD_W - 48, h: 28 },
-    { x: 24, y: 24, w: 28, h: WORLD_H - 48 },
-    { x: WORLD_W - 52, y: 24, w: 28, h: WORLD_H - 48 },
-    { x: 1580, y: 820, w: 420, h: 250 },
-  ]
-}
-
-function arenaObstacles(dungeon: boolean): Rect[] {
+function scaleRects(rects: Rect[], dungeon: boolean): Rect[] {
   const { w, h } = worldBounds(dungeon)
-  const sx = w / 1280
-  const sy = h / 720
+  const sx = w / MAP_IMG_W
+  const sy = h / MAP_IMG_H
+  return rects.map((r) => ({ x: r.x * sx, y: r.y * sy, w: r.w * sx, h: r.h * sy }))
+}
+
+/** Image-space (1280×720) blockers. Stair treads stay open; water, rails, and props do not. */
+function cityObstaclesImg(): Rect[] {
   return [
-    { x: 210 * sx, y: 118 * sy, w: 78 * sx, h: 78 * sy },
-    { x: 912 * sx, y: 118 * sy, w: 78 * sx, h: 78 * sy },
-    { x: 210 * sx, y: 430 * sy, w: 78 * sx, h: 78 * sy },
-    { x: 912 * sx, y: 430 * sy, w: 78 * sx, h: 78 * sy },
-    { x: 8, y: 8, w: w - 16, h: 28 },
-    { x: 8, y: h - 36, w: w - 16, h: 28 },
+    // Top lotus canal, split around the arched bridge deck and its stairs.
+    { x: 392, y: 78, w: 148, h: 128 },
+    { x: 768, y: 18, w: 248, h: 168 },
+    { x: 400, y: 198, w: 132, h: 28 },
+    { x: 776, y: 178, w: 228, h: 28 },
+    // Bridge balustrades — thin rails that never cover the walkable treads.
+    { x: 528, y: 28, w: 18, h: 168 },
+    { x: 754, y: 22, w: 18, h: 176 },
+    // Left / right / bottom canals.
+    { x: 0, y: 292, w: 148, h: 228 },
+    { x: 1136, y: 292, w: 144, h: 228 },
+    { x: 168, y: 598, w: 820, h: 122 },
+    { x: 196, y: 572, w: 760, h: 28 },
+    // Pavilion bodies only. Front stairs and landings stay walkable.
+    { x: 18, y: 8, w: 248, h: 118 },
+    { x: 1008, y: 8, w: 254, h: 118 },
+    // Corner lions / lantern plinths.
+    { x: 0, y: 508, w: 108, h: 132 },
+    { x: 1172, y: 508, w: 108, h: 132 },
+    { x: 0, y: 0, w: 18, h: 720 },
+    { x: 1262, y: 0, w: 18, h: 720 },
+  ]
+}
+
+function desertObstaclesImg(): Rect[] {
+  return [
+    { x: 62, y: 18, w: 188, h: 228 },
+    { x: 68, y: 408, w: 176, h: 158 },
+    { x: 888, y: 292, w: 292, h: 236 },
+    { x: 430, y: 0, w: 520, h: 78 },
+    { x: 0, y: 0, w: 1280, h: 22 },
+    { x: 0, y: 698, w: 1280, h: 22 },
+    { x: 0, y: 0, w: 22, h: 720 },
+    { x: 1258, y: 0, w: 22, h: 720 },
+    { x: 48, y: 248, w: 210, h: 28 },
+    { x: 300, y: 668, w: 680, h: 36 },
+    { x: 1048, y: 248, w: 200, h: 28 },
+  ]
+}
+
+function arenaObstaclesImg(): Rect[] {
+  return [
+    // Elemental braziers, aligned to the painted plinths.
+    { x: 332, y: 142, w: 72, h: 78 },
+    { x: 890, y: 142, w: 72, h: 78 },
+    { x: 332, y: 412, w: 72, h: 78 },
+    { x: 890, y: 412, w: 72, h: 78 },
+    // Outer cliffs, with gaps left open for the four stair flights.
+    { x: 0, y: 0, w: 548, h: 36 },
+    { x: 732, y: 0, w: 548, h: 36 },
+    { x: 0, y: 0, w: 42, h: 248 },
+    { x: 0, y: 508, w: 42, h: 212 },
+    { x: 1238, y: 0, w: 42, h: 248 },
+    { x: 1238, y: 508, w: 42, h: 212 },
+    { x: 0, y: 688, w: 528, h: 32 },
+    { x: 752, y: 688, w: 528, h: 32 },
+    // Stair balustrades — rails only, treads remain walkable.
+    { x: 48, y: 248, w: 16, h: 78 },
+    { x: 168, y: 248, w: 16, h: 78 },
+    { x: 48, y: 430, w: 16, h: 78 },
+    { x: 168, y: 430, w: 16, h: 78 },
+    { x: 1096, y: 248, w: 16, h: 78 },
+    { x: 1216, y: 248, w: 16, h: 78 },
+    { x: 1096, y: 430, w: 16, h: 78 },
+    { x: 1216, y: 430, w: 16, h: 78 },
+    { x: 528, y: 548, w: 16, h: 140 },
+    { x: 736, y: 548, w: 16, h: 140 },
+    { x: 548, y: 36, w: 14, h: 78 },
+    { x: 718, y: 36, w: 14, h: 78 },
   ]
 }
 
@@ -74,13 +119,13 @@ export function propObstacles(props: OcclusionProp[]): Rect[] {
   const rects: Rect[] = []
   for (const p of props) {
     if (p.kind === 'pavilion') {
-      const w = 210 * p.scale * 2.1
-      const h = 78 * p.scale * 2.1
+      const w = 168 * p.scale * 2.1
+      const h = 52 * p.scale * 2.1
       rects.push({ x: p.x - w / 2, y: p.y - h, w, h })
     } else {
-      const pillar = 34 * p.scale * 2.2
-      const gap = 78 * p.scale * 2.2
-      const depth = 42 * p.scale * 2.2
+      const pillar = 26 * p.scale * 2.2
+      const gap = 92 * p.scale * 2.2
+      const depth = 28 * p.scale * 2.2
       rects.push({ x: p.x - gap / 2 - pillar, y: p.y - depth, w: pillar, h: depth })
       rects.push({ x: p.x + gap / 2, y: p.y - depth, w: pillar, h: depth })
     }
@@ -89,13 +134,13 @@ export function propObstacles(props: OcclusionProp[]): Rect[] {
 }
 
 export function obstaclesFor(mapId: MapId, dungeon: boolean): Rect[] {
-  const base =
+  const img =
     dungeon || mapId === 'frost' || mapId === 'altar'
-      ? arenaObstacles(dungeon)
+      ? arenaObstaclesImg()
       : mapId === 'desert'
-        ? desertObstacles()
-        : cityObstacles()
-  return [...base, ...propObstacles(occlusionProps(mapId, dungeon))]
+        ? desertObstaclesImg()
+        : cityObstaclesImg()
+  return [...scaleRects(img, dungeon), ...propObstacles(occlusionProps(mapId, dungeon))]
 }
 
 function hits(rects: Rect[], x: number, y: number, pad = 10, dungeon = false): boolean {
@@ -111,6 +156,25 @@ export function isBlocked(rects: Rect[], x: number, y: number, pad = 10, dungeon
   return hits(rects, x, y, pad, dungeon)
 }
 
+export function isWalkable(rects: Rect[], x: number, y: number, pad = 10, dungeon = false): boolean {
+  return !hits(rects, x, y, pad, dungeon)
+}
+
+export function hasClearance(rects: Rect[], x: number, y: number, clearance = LOOT_CLEARANCE, dungeon = false): boolean {
+  if (!isWalkable(rects, x, y, 10, dungeon)) return false
+  const samples = [
+    [clearance, 0],
+    [-clearance, 0],
+    [0, clearance],
+    [0, -clearance],
+    [clearance * 0.7, clearance * 0.7],
+    [-clearance * 0.7, clearance * 0.7],
+    [clearance * 0.7, -clearance * 0.7],
+    [-clearance * 0.7, -clearance * 0.7],
+  ]
+  return samples.every(([dx, dy]) => isWalkable(rects, x + dx, y + dy, 8, dungeon))
+}
+
 export function resolveMove(
   rects: Rect[],
   x: number,
@@ -121,22 +185,69 @@ export function resolveMove(
   dungeon = false,
 ): { x: number; y: number } {
   if (!hits(rects, nx, ny, pad, dungeon)) return { x: nx, y: ny }
-  if (!hits(rects, nx, y, pad, dungeon)) return { x: nx, y }
-  if (!hits(rects, x, ny, pad, dungeon)) return { x, y: ny }
+  if (!hits(rects, nx, y, pad, dungeon)) {
+    if (!hits(rects, nx, ny, pad, dungeon)) return { x: nx, y: ny }
+    const slideY = y + (ny - y) * 0.55
+    if (!hits(rects, nx, slideY, pad, dungeon)) return { x: nx, y: slideY }
+    return { x: nx, y }
+  }
+  if (!hits(rects, x, ny, pad, dungeon)) {
+    if (!hits(rects, nx, ny, pad, dungeon)) return { x: nx, y: ny }
+    const slideX = x + (nx - x) * 0.55
+    if (!hits(rects, slideX, ny, pad, dungeon)) return { x: slideX, y: ny }
+    return { x, y: ny }
+  }
+  const hx = x + (nx - x) * 0.5
+  const hy = y + (ny - y) * 0.5
+  if (!hits(rects, hx, hy, pad, dungeon)) return { x: hx, y: hy }
+  if (!hits(rects, hx, y, pad, dungeon)) return { x: hx, y }
+  if (!hits(rects, x, hy, pad, dungeon)) return { x, y: hy }
   return { x, y }
 }
 
 export function nearestWalkable(rects: Rect[], x: number, y: number, dungeon = false): { x: number; y: number } {
-  if (!hits(rects, x, y, 10, dungeon)) return { x, y }
-  for (let r = NAV_CELL; r <= 240; r += NAV_CELL) {
-    for (let a = 0; a < 16; a++) {
-      const ang = (a / 16) * Math.PI * 2
+  if (isWalkable(rects, x, y, 10, dungeon)) return { x, y }
+  for (let r = 8; r <= 280; r += 8) {
+    for (let a = 0; a < 24; a++) {
+      const ang = (a / 24) * Math.PI * 2
       const nx = x + Math.cos(ang) * r
       const ny = y + Math.sin(ang) * r
-      if (!hits(rects, nx, ny, 10, dungeon)) return { x: nx, y: ny }
+      if (isWalkable(rects, nx, ny, 10, dungeon)) return { x: nx, y: ny }
     }
   }
   return { x, y }
+}
+
+export function snapLootPosition(rects: Rect[], x: number, y: number, dungeon = false): { x: number; y: number } {
+  if (hasClearance(rects, x, y, LOOT_CLEARANCE, dungeon)) return { x, y }
+  const origin = nearestWalkable(rects, x, y, dungeon)
+  if (hasClearance(rects, origin.x, origin.y, LOOT_CLEARANCE, dungeon)) return origin
+  for (let r = NAV_CELL; r <= 300; r += 10) {
+    for (let a = 0; a < 28; a++) {
+      const ang = (a / 28) * Math.PI * 2
+      const nx = origin.x + Math.cos(ang) * r
+      const ny = origin.y + Math.sin(ang) * r
+      if (hasClearance(rects, nx, ny, LOOT_CLEARANCE, dungeon)) return { x: nx, y: ny }
+    }
+  }
+  return nearestWalkable(rects, origin.x, origin.y, dungeon)
+}
+
+function lineWalkable(
+  rects: Rect[],
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  dungeon: boolean,
+): boolean {
+  const d = Math.hypot(x1 - x0, y1 - y0)
+  const steps = Math.max(2, Math.ceil(d / 10))
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps
+    if (!isWalkable(rects, x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, 10, dungeon)) return false
+  }
+  return true
 }
 
 export function findPath(
@@ -152,6 +263,8 @@ export function findPath(
   const rows = Math.ceil(h / NAV_CELL)
   const start = nearestWalkable(rects, sx, sy, dungeon)
   const goal = nearestWalkable(rects, tx, ty, dungeon)
+  if (lineWalkable(rects, start.x, start.y, goal.x, goal.y, dungeon)) return [goal]
+
   const cellOf = (x: number, y: number) => ({
     c: Math.max(0, Math.min(cols - 1, Math.floor(x / NAV_CELL))),
     r: Math.max(0, Math.min(rows - 1, Math.floor(y / NAV_CELL))),
@@ -164,11 +277,11 @@ export function findPath(
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
       const p = cellCenter(c, r)
-      if (hits(rects, p.x, p.y, 8, dungeon)) blocked[key(c, r)] = 1
+      if (!isWalkable(rects, p.x, p.y, 8, dungeon)) blocked[key(c, r)] = 1
     }
   }
-  blocked[key(s.c, s.r)] = 0
-  blocked[key(g.c, g.r)] = 0
+  if (!isWalkable(rects, start.x, start.y, 8, dungeon)) blocked[key(s.c, s.r)] = 0
+  if (isWalkable(rects, goal.x, goal.y, 8, dungeon)) blocked[key(g.c, g.r)] = 0
 
   const open: number[] = [key(s.c, s.r)]
   const came = new Int32Array(cols * rows).fill(-1)
@@ -200,9 +313,12 @@ export function findPath(
     const cc = current % cols
     const cr = Math.floor(current / cols)
     for (const [dc, dr] of dirs) {
-      const nc = cc + dc
-      const nr = cr + dr
+      const nc = cc + dc!
+      const nr = cr + dr!
       if (nc < 0 || nr < 0 || nc >= cols || nr >= rows) continue
+      if (dc !== 0 && dr !== 0) {
+        if (blocked[key(cc + dc!, cr)] || blocked[key(cc, cr + dr!)]) continue
+      }
       const nk = key(nc, nr)
       if (blocked[nk] || closed[nk]) continue
       const step = dc !== 0 && dr !== 0 ? 1.414 : 1
@@ -216,7 +332,10 @@ export function findPath(
   }
 
   const end = key(g.c, g.r)
-  if (came[end] < 0 && end !== key(s.c, s.r)) return [goal]
+  if (came[end] < 0 && end !== key(s.c, s.r)) {
+    const fallback = nearestWalkable(rects, goal.x, goal.y, dungeon)
+    return lineWalkable(rects, start.x, start.y, fallback.x, fallback.y, dungeon) ? [fallback] : [start]
+  }
   const cells: number[] = []
   let cur = end
   while (cur >= 0) {
@@ -225,7 +344,16 @@ export function findPath(
     cur = came[cur]!
   }
   cells.reverse()
-  const path = cells.map((k) => cellCenter(k % cols, Math.floor(k / cols)))
-  path.push(goal)
-  return path
+  const raw = cells.map((k) => cellCenter(k % cols, Math.floor(k / cols)))
+  raw.push(goal)
+  const path: { x: number; y: number }[] = []
+  let anchor = start
+  for (let i = 0; i < raw.length; i++) {
+    const next = raw[i]!
+    const look = raw[i + 1]
+    if (look && lineWalkable(rects, anchor.x, anchor.y, look.x, look.y, dungeon)) continue
+    path.push(next)
+    anchor = next
+  }
+  return path.length ? path : [goal]
 }
