@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type CSSProperties } from 'react'
 import {
   BAG_CAP,
   BAG_COLS,
@@ -50,7 +50,19 @@ import { CharacterPanel } from './CharacterPanel'
 import { MeridianPanel } from './MeridianPanel'
 import { RankPanel } from './RankPanel'
 import { WorldMap } from './WorldMap'
-import { ARTIFACT_ART, ARTIFACT_ORDER, ARTIFACTS, HIDDEN_ART, HIDDEN_ORDER, HIDDENS, artifactStarCost, hiddenRankCost } from '../game/relics'
+import {
+  ARTIFACT_ART,
+  ARTIFACT_ORDER,
+  ARTIFACT_PALETTE,
+  ARTIFACTS,
+  HIDDEN_ART,
+  HIDDEN_ORDER,
+  HIDDEN_PALETTE,
+  HIDDENS,
+  artifactStarCost,
+  hiddenRankCost,
+  type RelicPalette,
+} from '../game/relics'
 import type { ArtifactId, HiddenId } from '../game/types'
 
 interface Props {
@@ -83,23 +95,84 @@ function relicTierLabel(star: number, awakened: boolean): string {
   return `★${star} 初醒靈器`
 }
 
+function hiddenTierLabel(rank: number, forged: boolean): string {
+  if (!forged || rank <= 0) return '未鍛造'
+  if (rank >= 7) return `${rank}階 至尊神兵`
+  if (rank >= 4) return `${rank}階 仙品靈寶`
+  return `${rank}階 初醒靈器`
+}
+
+function relicPaletteStyle(palette: RelicPalette): CSSProperties {
+  return {
+    ['--relic-glow' as string]: palette.glow,
+    ['--relic-border' as string]: palette.border,
+    ['--relic-accent' as string]: palette.accent,
+  }
+}
+
+function panelMeta(
+  panel: PanelId,
+  hud: HudSnapshot,
+  enhanceTab: 'forge' | 'gem',
+  mountTab: 'mount' | 'bow' | 'qinggong',
+): string {
+  if (panel === 'artifact') {
+    return `神器精華 ${hud.artifactEssence} · 銅幣 ${hud.gold} · 真氣 ${Math.floor(hud.qi)} · 當前 ${hud.artifactName}`
+  }
+  if (panel === 'hidden') {
+    return `暗器礦砂 ${hud.hiddenOre} · 銅幣 ${hud.gold} · 當前 ${hud.hiddenName}`
+  }
+  if (panel === 'meridian') {
+    const opened = Object.values(hud.meridians).reduce((sum, lv) => sum + lv, 0)
+    return `境界 ${hud.realmName} · 真氣 ${Math.floor(hud.qi)} · 修為 ${Math.floor(hud.xiuwei)} · 經脈 ${opened}/48 · 銅人 ${hud.copperMen}`
+  }
+  if (panel === 'character') {
+    return `戰力 ${hud.power} · ${hud.name} · Lv.${hud.level} · ${hud.realmName}`
+  }
+  if (panel === 'mount' || panel === 'qinggong') {
+    if (panel === 'mount' && mountTab === 'bow') {
+      return `神弓 ${hud.bowName} · 進階石 ${hud.bowStones} · 戰力 ${hud.power}`
+    }
+    if (panel === 'qinggong' || mountTab === 'qinggong') {
+      return `輕功 ${hud.qinggongName} · 修為 ${Math.floor(hud.xiuwei)} · 銅幣 ${hud.gold}`
+    }
+    return `坐騎 ${hud.mountName} · 進階丹 ${hud.pills} · 戰力 ${hud.power}`
+  }
+  if (panel === 'rank') {
+    return `戰力 ${hud.power} · 最佳名次 第 ${hud.bestRank} 名`
+  }
+  if (panel === 'bag') return `銅幣 ${hud.gold} · 戰力 ${hud.power}`
+  if (panel === 'enhance') {
+    return enhanceTab === 'gem'
+      ? `戰力 ${hud.power} · 先點選寶石，再點孔位鑲嵌`
+      : `強化石 ${hud.stones} · 精鐵 ${hud.iron} · 銅幣 ${hud.gold} · 戰力 ${hud.power}`
+  }
+  if (panel === 'martial') return `真氣 ${Math.floor(hud.qi)} · 銀兩 ${hud.gold}`
+  if (panel === 'escort') return `銀兩 ${hud.gold} · 當前鏢旗 ${CART_NAMES[hud.escortQuality]}`
+  if (panel === 'system') return `銅幣 ${hud.gold} · 真氣 ${Math.floor(hud.qi)} · 所在 ${hud.mapName}`
+  if (panel === 'dungeon') return hud.dungeon ? `目前身在 ${hud.dungeon.name}` : `建議依等級挑戰副本`
+  return ''
+}
+
 function RelicShowcase({
   src,
   alt,
   hidden = false,
+  palette,
 }: {
   src: string
   alt: string
   hidden?: boolean
+  palette: RelicPalette
 }) {
   return (
-    <div className={`relic-frame ${hidden ? 'hidden' : ''}`}>
-      <i className="relic-rune" aria-hidden="true" />
-      <i className="relic-rune relic-rune-rev" aria-hidden="true" />
-      <i className="relic-halo" aria-hidden="true" />
+    <div className={`relic-frame ${hidden ? 'hidden' : ''}`} style={relicPaletteStyle(palette)}>
       <img src={src} alt={alt} />
+      <i className="relic-vignette" aria-hidden="true" />
+      <i className="relic-halo" aria-hidden="true" />
       <i className="relic-sheen" aria-hidden="true" />
       <i className="relic-motes" aria-hidden="true" />
+      <em className="relic-element-tag">{palette.tag}</em>
     </div>
   )
 }
@@ -153,25 +226,28 @@ export function Panels({ panel, hud, engine, onClose, onReset, onOpen }: Props) 
   return (
     <div className="panel-mask" onClick={onClose}>
       <div className="panel" onClick={(e) => e.stopPropagation()}>
-        <header>
-          <h2>
-            {panel === 'bag' && '行囊'}
-            {panel === 'enhance' && (enhanceTab === 'gem' ? '寶石鑲嵌' : '鍛造強化')}
-            {panel === 'meridian' && '奇經八脈'}
-            {panel === 'mount' && (mountTab === 'bow' ? '神弓進階' : mountTab === 'qinggong' ? '輕功心法' : '坐騎進階')}
-            {panel === 'qinggong' && '輕功心法'}
-            {panel === 'martial' && '武學秘笈'}
-            {panel === 'dungeon' && '江湖副本'}
-            {panel === 'escort' && '鏢局運鏢'}
-            {panel === 'system' && '系統'}
-            {panel === 'character' && '角色裝備'}
-            {panel === 'artifact' && '神器祭煉'}
-            {panel === 'hidden' && '暗器鍛造'}
-            {panel === 'rank' && '江湖排行榜'}
-          </h2>
-          <button className="btn ghost" onClick={onClose}>
-            關閉
-          </button>
+        <header className="panel-head">
+          <div className="panel-head-row">
+            <h2>
+              {panel === 'bag' && '行囊'}
+              {panel === 'enhance' && (enhanceTab === 'gem' ? '寶石鑲嵌' : '鍛造強化')}
+              {panel === 'meridian' && '奇經八脈'}
+              {panel === 'mount' && (mountTab === 'bow' ? '神弓進階' : mountTab === 'qinggong' ? '輕功心法' : '坐騎進階')}
+              {panel === 'qinggong' && '輕功心法'}
+              {panel === 'martial' && '武學秘笈'}
+              {panel === 'dungeon' && '江湖副本'}
+              {panel === 'escort' && '鏢局運鏢'}
+              {panel === 'system' && '系統'}
+              {panel === 'character' && '角色裝備'}
+              {panel === 'artifact' && '神器祭煉'}
+              {panel === 'hidden' && '暗器鍛造'}
+              {panel === 'rank' && '江湖排行榜'}
+            </h2>
+            <button className="btn ghost" onClick={onClose}>
+              關閉
+            </button>
+          </div>
+          <p className="panel-head-meta">{panelMeta(panel, hud, enhanceTab, mountTab)}</p>
         </header>
 
         {panel === 'character' && (
@@ -705,26 +781,26 @@ export function Panels({ panel, hud, engine, onClose, onReset, onOpen }: Props) 
 
         {panel === 'artifact' && (
           <div className="panel-body relic-showcase">
-            <p>
-              神器精華 {hud.artifactEssence} · 銅幣 {hud.gold} · 真氣 {Math.floor(hud.qi)} · 當前 {hud.artifactName}
-            </p>
             <div className="relic-grid">
               {ARTIFACT_ORDER.map((id: ArtifactId) => {
                 const def = ARTIFACTS[id]
+                const pal = ARTIFACT_PALETTE[id]
                 const st = hud.artifacts[id]
                 const star = st?.star ?? 0
                 const cost = artifactStarCost(Math.max(1, star))
+                const tierLabel = relicTierLabel(star, !!st?.awakened)
                 return (
                   <div
                     key={id}
                     className={`relic-pedestal ${hud.artifactId === id ? 'on' : ''} ${st?.awakened ? 'awake' : ''} ${relicTierClass(star, !!st?.awakened)}`}
+                    style={relicPaletteStyle(pal)}
                   >
-                    <RelicShowcase src={assetUrl(ARTIFACT_ART[id])} alt={def.name} />
-                    {star >= 5 && st?.awakened ? <em className="relic-supreme-badge">至尊神兵</em> : null}
+                    <RelicShowcase src={assetUrl(ARTIFACT_ART[id])} alt={def.name} palette={pal} />
+                    <em className={`relic-tier-badge ${relicTierClass(star, !!st?.awakened)}`}>{tierLabel}</em>
                     <strong>{def.name}</strong>
                     <small>{def.desc}</small>
                     <small>
-                      {st?.awakened ? `已覺醒 · ${relicTierLabel(star, true)}` : `未覺醒 · 需 Lv.${def.unlockLevel}`}
+                      {st?.awakened ? `已覺醒 · ${tierLabel}` : `未覺醒 · 需 Lv.${def.unlockLevel}`}
                     </small>
                     <small>
                       攻{def.atk} 防{def.def} 血{def.hp} · {def.proc}
@@ -749,26 +825,26 @@ export function Panels({ panel, hud, engine, onClose, onReset, onOpen }: Props) 
 
         {panel === 'hidden' && (
           <div className="panel-body relic-showcase">
-            <p>
-              暗器礦砂 {hud.hiddenOre} · 銅幣 {hud.gold} · 當前 {hud.hiddenName}
-            </p>
             <div className="relic-grid hidden-grid">
               {HIDDEN_ORDER.map((id: HiddenId) => {
                 const def = HIDDENS[id]
+                const pal = HIDDEN_PALETTE[id]
                 const st = hud.hiddenWeapons[id]
                 const rank = st?.rank ?? 0
                 const cost = hiddenRankCost(Math.max(1, rank))
+                const tierLabel = hiddenTierLabel(rank, !!st?.forged)
                 return (
                   <div
                     key={id}
                     className={`relic-pedestal ${hud.hiddenId === id ? 'on' : ''} ${st?.forged ? 'awake' : ''} ${hiddenTierClass(rank, !!st?.forged)}`}
+                    style={relicPaletteStyle(pal)}
                   >
-                    <RelicShowcase src={assetUrl(HIDDEN_ART[id])} alt={def.name} hidden />
-                    {rank >= 7 && st?.forged ? <em className="relic-supreme-badge">至尊神兵</em> : null}
+                    <RelicShowcase src={assetUrl(HIDDEN_ART[id])} alt={def.name} hidden palette={pal} />
+                    <em className={`relic-tier-badge ${hiddenTierClass(rank, !!st?.forged)}`}>{tierLabel}</em>
                     <strong>{def.name}</strong>
                     <small>{def.desc}</small>
                     <small>
-                      {st?.forged ? `已鍛造 · ${rank} 階` : `未鍛造 · 需 Lv.${def.unlockLevel}`} · 會心+{(def.crit * 100).toFixed(1)}% · {def.statusLabel}
+                      {st?.forged ? `已鍛造 · ${tierLabel}` : `未鍛造 · 需 Lv.${def.unlockLevel}`} · 會心+{(def.crit * 100).toFixed(1)}% · {def.statusLabel}
                     </small>
                     <div className="row-btns">
                       <button className="btn gold" onClick={() => engine.forgeHidden(id)}>

@@ -12,7 +12,7 @@ import {
   weaponRarity,
 } from './gearLook'
 import { CART_COLORS, CART_NAMES, MAPS, MOUNTS, REALM_NAMES, SECTS } from './data'
-import { ARTIFACT_ART, ARTIFACTS, HIDDEN_ART } from './relics'
+import { ARTIFACT_ART, ARTIFACT_PALETTE, ARTIFACTS, HIDDEN_ART } from './relics'
 import { equippedTitle, TITLES } from './titles'
 import { clamp } from './formulas'
 import { npcMark, titleBadge } from './quests'
@@ -43,6 +43,9 @@ const WALK12_ANCHOR = 77
 const BACK12_ANCHOR = 91
 const HERO_H = 88
 const MOUNT_H = 124
+const MOUNTED_MOUNT_H = Math.round(MOUNT_H * 0.89)
+const RIDER_H = 92
+const RIDER_HIP = 0.5
 const NPC_H = 86
 const MOB_H = 74
 const BOSS_H = 176
@@ -85,8 +88,8 @@ function mountHover(tier: number, time: number): number {
   return tier >= 5 ? 10 + Math.sin(time * 3.1) * 2.2 : 0
 }
 
-export function mountFacesLeft(tier: number): boolean {
-  return mountLook(tier).art === 'mounts/mount_wolf.webp'
+export function mountFacesLeft(_tier: number): boolean {
+  return false
 }
 
 function tintedMountArt(tier: number): SpriteSource {
@@ -114,14 +117,14 @@ function shouldFlip(naturalLeft: boolean, faceRight: boolean): boolean {
 }
 
 const MOUNT_SADDLE: { x: number; y: number }[] = [
+  { x: 0.36, y: 0.24 },
+  { x: 0.36, y: 0.24 },
+  { x: 0.38, y: 0.2 },
+  { x: 0.38, y: 0.2 },
+  { x: 0.48, y: 0.36 },
   { x: 0.42, y: 0.24 },
+  { x: 0.38, y: 0.2 },
   { x: 0.42, y: 0.24 },
-  { x: 0.38, y: 0.18 },
-  { x: 0.4, y: 0.2 },
-  { x: 0.5, y: 0.38 },
-  { x: 0.4, y: 0.22 },
-  { x: 0.38, y: 0.18 },
-  { x: 0.4, y: 0.22 },
 ]
 
 function mountSaddle(tier: number): { x: number; y: number } {
@@ -139,17 +142,20 @@ function drawSeatedRider(
 ): void {
   const scale = height / image.height
   const w = image.width * scale
-  const srcH = image.height * 0.46
-  const destH = height * 0.46
+  const hipFromTop = height * RIDER_HIP
   ctx.save()
   ctx.translate(x, y)
   if (flip) ctx.scale(-1, 1)
   const src = maybeFlash(image, `rider:${image.width}x${image.height}`, flash)
-  ctx.beginPath()
-  ctx.rect(-w / 2, -destH, w, destH + 2)
-  ctx.clip()
-  ctx.drawImage(src, 0, 0, src.width, srcH, -w / 2, -destH, w, destH)
+  ctx.drawImage(src, -w / 2, -hipFromTop, w, height)
   ctx.restore()
+}
+
+function saddleContactShadow(ctx: CanvasRenderingContext2D, x: number, y: number): void {
+  ctx.fillStyle = 'rgba(16, 10, 6, 0.48)'
+  ctx.beginPath()
+  ctx.ellipse(x, y + 1.6, 13.5, 4.8, 0, 0, Math.PI * 2)
+  ctx.fill()
 }
 
 function saddleWorld(
@@ -167,7 +173,7 @@ function saddleWorld(
   const localX = (saddle.x - 0.5) * w
   return {
     x: x + (mountFlip ? -localX : localX),
-    y: y - mountH * (1 - saddle.y) + bob - 8,
+    y: y - mountH * (1 - saddle.y) + bob,
   }
 }
 
@@ -189,10 +195,11 @@ function drawMountedPair(
   const bob = Math.sin(phase) * (moving ? 3.2 : 1.15) + mountHover(tier, phase * 0.28)
   const mountY = y + bob
   const look = mountLook(tier)
-  const mountH = MOUNT_H * look.scale
+  const mountH = MOUNTED_MOUNT_H * look.scale
   drawMountBody(ctx, mountImage, x, mountY, mountH, mountFlip, look.anim, phase, Math.max(0.2, moveBlend), flash)
   const seat = saddleWorld(mountImage, tier, x, y, mountH, mountFlip, bob)
-  drawSeatedRider(ctx, riderImage, seat.x, seat.y, 80, riderFlip, flash)
+  saddleContactShadow(ctx, seat.x, seat.y)
+  drawSeatedRider(ctx, riderImage, seat.x, seat.y, RIDER_H, riderFlip, flash)
   return { saddleX: seat.x, saddleY: seat.y, riderFlip }
 }
 
@@ -490,7 +497,7 @@ export function drawWorld(g: GameEngine): void {
     const a = clamp(g.hiddenFlash / 0.28, 0, 1)
     ctx.save()
     ctx.globalAlpha = a
-    ctx.drawImage(flash, g.px - 22, g.py - 78, 44, 44)
+    drawClippedRelic(ctx, flash, g.px, g.py - 56, 44)
     ctx.restore()
   }
 
@@ -634,10 +641,29 @@ function drawMapAtmosphere(g: GameEngine): void {
   }
 }
 
+function drawClippedRelic(
+  ctx: CanvasRenderingContext2D,
+  sprite: CanvasImageSource,
+  x: number,
+  y: number,
+  size: number,
+): void {
+  const radius = Math.max(5, size * 0.18)
+  ctx.save()
+  ctx.beginPath()
+  ctx.roundRect(x - size / 2, y - size / 2, size, size, radius)
+  ctx.clip()
+  ctx.imageSmoothingEnabled = true
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(sprite, x - size / 2, y - size / 2, size, size)
+  ctx.restore()
+}
+
 function drawOrbitArtifact(ctx: CanvasRenderingContext2D, x: number, y: number, g: GameEngine): void {
   const id = g.save.artifactId
   if (!id || !g.save.artifacts?.[id]?.awakened) return
   const def = ARTIFACTS[id]
+  const pal = ARTIFACT_PALETTE[id]
   const star = g.save.artifacts[id]?.star ?? 1
   const supreme = star >= 5
   const spirit = star >= 3
@@ -652,31 +678,27 @@ function drawOrbitArtifact(ctx: CanvasRenderingContext2D, x: number, y: number, 
   ctx.save()
   ctx.globalCompositeOperation = 'lighter'
   ctx.globalAlpha = (supreme ? 0.5 : spirit ? 0.4 : 0.28) + Math.sin(g.time * 5) * 0.08
-  ctx.drawImage(glowSprite(supreme ? '#ffd36a' : '#ffe7a8', glowR), ox - glowR, oy - glowR, glowR * 2, glowR * 2)
+  ctx.drawImage(glowSprite(pal.glow, glowR), ox - glowR, oy - glowR, glowR * 2, glowR * 2)
   if (supreme) {
     ctx.globalAlpha = 0.32 + Math.sin(g.time * 4.2) * 0.08
-    ctx.drawImage(glowSprite('#ffb347', 56), ox - 56, oy - 56, 112, 112)
+    ctx.drawImage(glowSprite(pal.accent, 56), ox - 56, oy - 56, 112, 112)
   }
   ctx.restore()
   ctx.save()
-  ctx.strokeStyle = supreme ? '#ffe08a' : spirit ? '#e0b0ff' : '#f0d9a0'
+  ctx.strokeStyle = supreme ? pal.glow : spirit ? pal.accent : pal.border
   ctx.lineWidth = supreme ? 2.4 : 1.6
   ctx.globalAlpha = 0.7
   ctx.beginPath()
   ctx.ellipse(ox, oy, size * 0.62, size * 0.28, g.time * 1.4, 0, Math.PI * 2)
   ctx.stroke()
   if (spirit) {
-    ctx.strokeStyle = supreme ? '#ffb347' : '#ffd36a'
+    ctx.strokeStyle = pal.glow
     ctx.beginPath()
     ctx.ellipse(ox, oy, size * 0.78, size * 0.34, -g.time * 1.8, 0, Math.PI * 2)
     ctx.stroke()
   }
   ctx.restore()
-  ctx.save()
-  ctx.imageSmoothingEnabled = true
-  ctx.imageSmoothingQuality = 'high'
-  ctx.drawImage(sprite, ox - size / 2, oy - size / 2, size, size)
-  ctx.restore()
+  drawClippedRelic(ctx, sprite, ox, oy, size)
   ctx.save()
   ctx.globalCompositeOperation = 'lighter'
   const motes = supreme ? 10 : spirit ? 7 : 5
@@ -1362,7 +1384,7 @@ function drawJianghu(ctx: CanvasRenderingContext2D, p: JianghuActor, time: numbe
       faceRight: p.faceRight,
     })
   }
-  nameplate(ctx, p.x, p.y - (mounted ? 156 : 102), p.title.replace(/[【】]/g, ''), '#ffe08a')
+  nameplate(ctx, p.x, p.y - (mounted ? 168 : 102), p.title.replace(/[【】]/g, ''), '#ffe08a')
 }
 
 const FRONT_SWORD: [number, number, number, number][] = [
@@ -1433,7 +1455,7 @@ function drawShoulderTrim(ctx: CanvasRenderingContext2D, x: number, y: number, m
   ctx.strokeStyle = look.trim
   ctx.lineWidth = look.goldEdge ? 2.2 : 1.5
   ctx.globalAlpha = 0.8
-  const lift = mounted ? 92 : 70
+  const lift = mounted ? 108 : 70
   ctx.beginPath()
   ctx.ellipse(x - 10, y - lift, 7, 3.2, -0.4, 0, Math.PI * 2)
   ctx.ellipse(x + 10, y - lift, 7, 3.2, 0.4, 0, Math.PI * 2)
@@ -1664,7 +1686,7 @@ function drawHero(
   }
 
   if (!ghost) {
-    const top = mounted ? yy - 148 : yy - 102 - hover
+    const top = mounted ? yy - 164 : yy - 102 - hover
     drawTitlePlaque(ctx, x, top - 16, g)
     nameplate(ctx, x, top, g.save.name, sect.accent, titleBadge(g.save))
     ctx.fillStyle = '#5a3a16'

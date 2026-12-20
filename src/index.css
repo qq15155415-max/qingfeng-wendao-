@@ -616,18 +616,38 @@ img { display: block; max-width: 100%; }
   border-radius: 16px;
   padding: 14px;
 }
-.panel header {
+.panel > header,
+.world-scroll > header,
+.panel-head {
+  display: grid;
+  gap: 6px;
+}
+.panel-head-row {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 10px;
+}
+.panel > header,
+.world-scroll > header,
+.panel-head {
   position: sticky;
   top: 0;
-  z-index: 4;
+  z-index: 20;
   margin: -14px -14px 0;
-  padding: 14px 14px 10px;
-  background: var(--panel);
+  padding: 12px 14px 10px;
+  background: linear-gradient(180deg, #122826, #0b1416);
+  border-bottom: 1px solid rgba(212, 176, 106, 0.72);
+  border-radius: 15px 15px 0 0;
+  box-shadow: 0 10px 18px rgba(0, 0, 0, 0.28);
 }
-.panel h2 { margin: 0; font-family: "Noto Serif TC", serif; color: var(--gold-2); }
+.panel-head-meta {
+  margin: 0;
+  color: #d8efe4;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.panel h2, .world-scroll h2 { margin: 0; font-family: "Noto Serif TC", serif; color: var(--gold-2); }
 .panel-body { display: grid; gap: 10px; margin-top: 10px; }
 .row-btns { display: flex; gap: 8px; flex-wrap: wrap; }
 .gear-preview-row {
@@ -1552,6 +1572,7 @@ img { display: block; max-width: 100%; }
   overflow: auto;
   padding: 14px;
   border-radius: 16px;
+  background: linear-gradient(180deg, #122826, #0b1416);
 }
 .world-scroll-stage {
   position: relative;
@@ -1824,152 +1845,168 @@ img { display: block; max-width: 100%; }
   gap: 10px;
 }
 .relic-pedestal {
+  --relic-glow: #ffc83d;
+  --relic-border: #e8b23a;
+  --relic-accent: #1e8f6a;
   display: grid;
   gap: 6px;
   justify-items: center;
-  padding: 10px 8px;
-  border: 1px solid #8a6232;
-  border-radius: 12px;
+  padding: 10px 8px 12px;
+  border: 1px solid color-mix(in srgb, var(--relic-border) 72%, #1a2422);
+  border-radius: 16px;
   background:
-    radial-gradient(circle at 50% 78%, rgba(255, 196, 90, 0.16), transparent 46%),
-    linear-gradient(180deg, #1a2a28, #0c1210);
+    radial-gradient(circle at 50% 18%, color-mix(in srgb, var(--relic-glow) 22%, transparent), transparent 52%),
+    linear-gradient(180deg, #162422, #0b1212);
   text-align: center;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
 }
-.relic-pedestal.on { border-color: #ffe7a8; box-shadow: 0 0 0 1px #7dcea0; }
-.relic-pedestal strong { color: #ffe7a8; font-family: "Noto Serif TC", serif; }
+.relic-pedestal:hover,
+.relic-pedestal.on {
+  border-color: var(--relic-border);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--relic-glow) 55%, transparent),
+    0 0 22px color-mix(in srgb, var(--relic-glow) 38%, transparent);
+  transform: translateY(-2px);
+}
+.relic-pedestal strong { color: var(--relic-glow); font-family: "Noto Serif TC", serif; }
 .relic-pedestal small { color: #b7a88a; font-size: 11px; line-height: 1.35; }
 .relic-frame {
   position: relative;
-  width: 132px;
-  height: 132px;
-  display: grid;
-  place-items: center;
+  width: min(100%, 176px);
+  aspect-ratio: 1 / 1;
   overflow: hidden;
-  border-radius: 16px 16px 28px 28px;
-  border: 2px solid #8a6232;
-  background:
-    radial-gradient(circle at 50% 80%, rgba(80, 180, 160, 0.12), transparent 50%),
-    linear-gradient(180deg, #142422, #070c0c);
-  box-shadow: inset 0 0 0 1px rgba(255, 220, 150, 0.16), 0 8px 16px rgba(0,0,0,0.35);
+  border-radius: 18px;
+  border: 2px solid var(--relic-border);
+  background: #070c0c;
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--relic-accent) 45%, transparent),
+    0 10px 18px rgba(0, 0, 0, 0.4);
 }
 .relic-frame img {
-  position: relative;
-  z-index: 2;
-  width: 112px;
-  height: 112px;
-  object-fit: contain;
-  animation: relic-levitate 2.8s ease-in-out infinite;
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: cover;
+  object-position: center;
+  transform: translateZ(0) scale(1.04);
+  animation: relic-zoom-breath 3.4s ease-in-out infinite;
 }
-.relic-rune,
-.relic-rune-rev,
+.relic-vignette,
 .relic-halo,
 .relic-sheen,
 .relic-motes {
   position: absolute;
   pointer-events: none;
 }
-.relic-rune {
-  inset: 10px;
-  border-radius: 50%;
-  border: 1.5px dashed rgba(212, 176, 106, 0.55);
-  box-shadow: inset 0 0 0 6px rgba(18, 28, 26, 0.2);
-  animation: relic-spin 14s linear infinite;
-  opacity: 0.35;
-}
-.relic-rune-rev {
-  inset: 18px;
-  border-style: dotted;
-  animation-direction: reverse;
-  animation-duration: 18s;
-  opacity: 0;
+.relic-vignette {
+  inset: 0;
+  z-index: 2;
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--relic-accent) 55%, transparent),
+    inset 0 0 34px rgba(0, 0, 0, 0.58),
+    inset 0 0 18px color-mix(in srgb, var(--relic-glow) 28%, transparent);
 }
 .relic-halo {
-  inset: 22px;
+  inset: 8%;
+  z-index: 2;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(255, 214, 110, 0.18), transparent 68%);
+  background: radial-gradient(circle, color-mix(in srgb, var(--relic-glow) 28%, transparent), transparent 70%);
   animation: relic-breathe 2.4s ease-in-out infinite;
-  opacity: 0.35;
+  opacity: 0.4;
 }
 .relic-sheen {
   inset: 0;
-  background: linear-gradient(115deg, transparent 32%, rgba(255, 236, 190, 0.28) 48%, transparent 62%);
+  z-index: 3;
+  background: linear-gradient(115deg, transparent 32%, rgba(255, 246, 220, 0.34) 48%, transparent 62%);
   transform: translateX(-70%);
   animation: relic-sheen 3.8s linear infinite;
-  z-index: 3;
 }
 .relic-motes {
   inset: 0;
+  z-index: 3;
   opacity: 0;
   background:
-    radial-gradient(circle at 30% 70%, rgba(255, 220, 140, 0.7) 0 1.4px, transparent 1.6px),
-    radial-gradient(circle at 68% 62%, rgba(255, 236, 190, 0.65) 0 1.2px, transparent 1.5px),
-    radial-gradient(circle at 48% 78%, rgba(255, 196, 90, 0.7) 0 1.3px, transparent 1.6px);
+    radial-gradient(circle at 30% 70%, color-mix(in srgb, var(--relic-glow) 80%, white) 0 1.4px, transparent 1.6px),
+    radial-gradient(circle at 68% 62%, color-mix(in srgb, var(--relic-accent) 80%, white) 0 1.2px, transparent 1.5px),
+    radial-gradient(circle at 48% 78%, var(--relic-glow) 0 1.3px, transparent 1.6px);
   animation: relic-motes 2.6s ease-in-out infinite;
-  z-index: 3;
 }
-.relic-supreme-badge {
+.relic-element-tag {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 4;
+  font-style: normal;
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  padding: 2px 7px;
+  border-radius: 99px;
+  color: var(--relic-glow);
+  border: 1px solid color-mix(in srgb, var(--relic-border) 80%, white);
+  background: rgba(8, 12, 12, 0.78);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--relic-accent) 35%, transparent);
+}
+.relic-tier-badge {
   font-style: normal;
   font-size: 11px;
-  letter-spacing: 0.12em;
-  color: #fff4cc;
+  letter-spacing: 0.08em;
   padding: 2px 8px;
   border-radius: 99px;
-  border: 1px solid #ffe08a;
-  background: linear-gradient(180deg, #8a5a12, #4a2a08);
-  box-shadow: 0 0 12px rgba(255, 196, 80, 0.55);
+  color: #f4ead4;
+  border: 1px solid color-mix(in srgb, var(--relic-border) 70%, #3a2a18);
+  background: rgba(10, 16, 16, 0.78);
+}
+.relic-tier-badge.tier-awake {
+  color: var(--relic-glow);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--relic-glow) 28%, transparent);
+}
+.relic-tier-badge.tier-spirit {
+  color: var(--relic-accent);
+  border-color: var(--relic-glow);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--relic-glow) 42%, transparent);
+}
+.relic-tier-badge.tier-supreme {
+  color: #fff6d8;
+  border-color: var(--relic-glow);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--relic-glow) 42%, #3a2208), #1a1008);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--relic-glow) 55%, transparent);
 }
 .relic-pedestal.tier-dormant .relic-frame {
-  border-color: #8a6232;
-  box-shadow: inset 0 0 0 1px rgba(180, 140, 80, 0.18);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--relic-border) 35%, transparent),
+    0 8px 14px rgba(0, 0, 0, 0.35);
 }
-.relic-pedestal.tier-dormant .relic-halo { opacity: 0.18; }
+.relic-pedestal.tier-dormant .relic-halo { opacity: 0.22; }
 .relic-pedestal.tier-awake .relic-frame {
-  border-color: #d4b06a;
-  box-shadow: 0 0 12px rgba(125, 206, 160, 0.28), inset 0 0 0 1px rgba(255, 220, 150, 0.22);
+  box-shadow:
+    0 0 14px color-mix(in srgb, var(--relic-glow) 32%, transparent),
+    inset 0 0 0 1px color-mix(in srgb, var(--relic-accent) 50%, transparent);
 }
-.relic-pedestal.tier-awake .relic-rune { opacity: 0.7; }
-.relic-pedestal.tier-awake .relic-halo { opacity: 0.55; background: radial-gradient(circle, rgba(255, 196, 90, 0.28), transparent 68%); }
+.relic-pedestal.tier-awake .relic-halo { opacity: 0.55; }
 .relic-pedestal.tier-spirit .relic-frame {
-  border-color: #e0b0ff;
-  box-shadow: 0 0 16px rgba(196, 132, 252, 0.4), 0 0 10px rgba(255, 180, 72, 0.28);
+  animation: relic-border-radiance 2.2s ease-in-out infinite;
+  box-shadow:
+    0 0 18px color-mix(in srgb, var(--relic-glow) 48%, transparent),
+    0 0 10px color-mix(in srgb, var(--relic-accent) 28%, transparent);
 }
-.relic-pedestal.tier-spirit .relic-rune { opacity: 0.9; border-color: rgba(224, 176, 255, 0.8); }
-.relic-pedestal.tier-spirit .relic-rune-rev { opacity: 0.75; border-color: rgba(255, 211, 106, 0.8); }
-.relic-pedestal.tier-spirit .relic-halo {
-  opacity: 0.8;
-  background: radial-gradient(circle, rgba(196, 132, 252, 0.28), rgba(255, 196, 90, 0.16) 46%, transparent 70%);
-}
+.relic-pedestal.tier-spirit .relic-halo { opacity: 0.78; }
 .relic-pedestal.tier-spirit .relic-motes { opacity: 0.85; }
 .relic-pedestal.tier-supreme .relic-frame {
-  border-color: #ffe08a;
+  animation: relic-border-radiance 1.6s ease-in-out infinite;
   box-shadow:
-    0 0 0 1px #ffb347,
-    0 0 22px rgba(255, 196, 80, 0.7),
-    0 0 36px rgba(255, 140, 40, 0.35);
+    0 0 0 1px var(--relic-accent),
+    0 0 24px color-mix(in srgb, var(--relic-glow) 68%, transparent),
+    0 0 38px color-mix(in srgb, var(--relic-glow) 32%, transparent);
 }
-.relic-pedestal.tier-supreme .relic-rune {
-  opacity: 1;
-  border-color: rgba(255, 224, 138, 0.95);
-  animation-duration: 9s;
-}
-.relic-pedestal.tier-supreme .relic-rune-rev {
-  opacity: 0.9;
-  border-color: rgba(255, 179, 71, 0.9);
-}
-.relic-pedestal.tier-supreme .relic-halo {
-  opacity: 1;
-  inset: 14px;
-  background: radial-gradient(circle, rgba(255, 220, 120, 0.42), rgba(255, 140, 40, 0.18) 50%, transparent 72%);
-}
+.relic-pedestal.tier-supreme .relic-halo { opacity: 1; }
 .relic-pedestal.tier-supreme .relic-motes { opacity: 1; }
 .relic-pedestal.tier-supreme .relic-sheen { animation-duration: 2.6s; }
-@keyframes relic-levitate {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-7px); }
-}
-@keyframes relic-spin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
+@keyframes relic-zoom-breath {
+  0%, 100% { transform: translateZ(0) scale(1.04) translateY(0); }
+  50% { transform: translateZ(0) scale(1.1) translateY(-4px); }
 }
 @keyframes relic-breathe {
   0%, 100% { opacity: 0.35; transform: scale(0.96); }
@@ -1983,6 +2020,10 @@ img { display: block; max-width: 100%; }
   0%, 100% { transform: translateY(6px); opacity: 0.35; }
   50% { transform: translateY(-8px); opacity: 0.95; }
 }
+@keyframes relic-border-radiance {
+  0%, 100% { border-color: var(--relic-border); }
+  50% { border-color: var(--relic-glow); }
+}
 .star-row { display: flex; gap: 4px; }
 .star-row i {
   width: 10px;
@@ -1991,7 +2032,11 @@ img { display: block; max-width: 100%; }
   background: #2a3330;
   border: 1px solid #6a5a32;
 }
-.star-row i.on { background: #ffe7a8; border-color: #fff6d8; }
+.star-row i.on {
+  background: var(--relic-glow, #ffe7a8);
+  border-color: var(--relic-accent, #fff6d8);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--relic-glow, #ffe7a8) 55%, transparent);
+}
 
 .char-panel.showcase { grid-template-columns: 132px 1fr 132px; gap: 8px; }
 .char-panel.showcase .char-stats { gap: 4px 12px; }
@@ -2052,7 +2097,13 @@ img { display: block; max-width: 100%; }
 .title-plaque.style-dragon { background: linear-gradient(180deg, #4a3208, #1a1006); color: #ffe08a; }
 .title-plaque.style-wing { background: linear-gradient(180deg, #3a1858, #14081c); color: #e0b0ff; }
 .title-plaque.style-imperial { background: linear-gradient(180deg, #6a1808, #2a0c06); color: #ffe08a; }
-.char-relics img, .char-slot.relic img { width: 42px; height: 42px; object-fit: contain; }
+.char-relics img, .char-slot.relic img {
+  width: 42px;
+  height: 42px;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid rgba(212, 176, 106, 0.55);
+}
 .char-relic-slots { display: flex; gap: 10px; }
 .char-slot.relic { min-width: 92px; }
 
@@ -2171,8 +2222,12 @@ img { display: block; max-width: 100%; }
     margin-top: 0;
   }
   .relic-grid { grid-template-columns: 1fr 1fr; }
-  .relic-frame { width: 112px; height: 112px; }
-  .relic-frame img { width: 92px; height: 92px; }
+  .relic-frame { width: min(100%, 156px); }
+  .panel > header,
+  .world-scroll > header,
+  .panel-head {
+    padding-top: max(12px, env(safe-area-inset-top));
+  }
   .meridian-body-lock { width: min(100%, 280px); }
   .body-acu-name { font-size: 10px; }
 }

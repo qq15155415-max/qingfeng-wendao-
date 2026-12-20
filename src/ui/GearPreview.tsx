@@ -86,7 +86,12 @@ export function GearPreview({ engine, ornate = false }: { engine: GameEngine; or
         const ox = cx + Math.cos(ang) * 52
         const oy = (ornate ? 128 : 86) + Math.sin(ang) * 16
         const size = ornate ? 36 : 28
+        ctx.save()
+        ctx.beginPath()
+        ctx.roundRect(ox - size / 2, oy - size / 2, size, size, 6)
+        ctx.clip()
         ctx.drawImage(sprite, ox - size / 2, oy - size / 2, size, size)
+        ctx.restore()
       }
 
       if (!ornate) {
