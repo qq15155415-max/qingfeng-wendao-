@@ -229,45 +229,11 @@ export function drawMountBody(
   ctx.translate(x, y)
   if (flip) ctx.scale(-1, 1)
 
-  if (tier >= 5) {
-    // Azure dragon / sacred beast: 4-segment serpentine wave.
-    const segs = 4
-    for (let i = 0; i < segs; i++) {
-      const sy = (image.height / segs) * i
-      const sh = image.height / segs
-      const wave = Math.sin(phase * 1.4 + i * 0.9) * (4 + blend * 5)
-      blit(ctx, image, 0, sy, image.width, sh, -w / 2 + wave, -height + (height / segs) * i, w, height / segs)
-    }
-  } else if (tier >= 4) {
-    // Qilin / phoenix: left wing, body, right wing flap.
-    const flap = Math.sin(phase * 1.8) * (8 + blend * 10)
-    const third = image.width / 3
-    blit(ctx, image, 0, 0, third, image.height, -w / 2, -height - flap, w / 3, height)
-    blit(ctx, image, third, 0, third, image.height, -w / 6, -height + Math.sin(phase) * 2, w / 3, height)
-    blit(ctx, image, third * 2, 0, third, image.height, w / 6, -height + flap, w / 3, height)
-  } else {
-    // Horse / wolf: front half and rear half gallop out of phase, body pitches.
-    const pitch = Math.sin(phase) * 0.06 * blend
-    ctx.rotate(pitch)
-    const front = Math.sin(phase)
-    const rear = Math.sin(phase + Math.PI * 0.7)
-    const half = image.width / 2
-    blit(ctx, image, 0, 0, half, image.height, -w / 2 + rear * 5 * blend, -height + Math.max(0, rear) * 3 * blend, w / 2, height)
-    blit(ctx, image, half, 0, half, image.height, front * 6 * blend, -height + Math.max(0, -front) * 3.5 * blend, w / 2, height)
-    // Mane / head bob on the leading half.
-    blit(
-      ctx,
-      image,
-      half,
-      0,
-      half,
-      image.height * 0.38,
-      front * 6 * blend,
-      -height + Math.sin(phase * 1.2) * 2.4 * blend,
-      w / 2,
-      height * 0.38,
-    )
-  }
+  // Draw each mount as one intact sprite so gallop/wing/segment offsets cannot split the body.
+  const bob = Math.sin(phase * (tier >= 5 ? 1.4 : 1.8)) * (tier >= 4 ? 1.6 : 1.1) * blend
+  const pitch = tier < 4 ? Math.sin(phase) * 0.025 * blend : 0
+  if (pitch) ctx.rotate(pitch)
+  ctx.drawImage(image, -w / 2, -height + bob, w, height)
 
   if (flash) {
     ctx.globalCompositeOperation = 'lighter'

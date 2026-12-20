@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { assetUrl, V3_ICONS } from '../game/assets'
 import { GameEngine } from '../game/engine'
 import type { HudSnapshot, PanelId, PersistState } from '../game/types'
+import { MenuIcon } from './MenuIcons'
 import { Minimap } from './Minimap'
 import { OrnateVitals } from './OrnateVitals'
 import { Panels } from './Panels'
@@ -434,15 +435,15 @@ export function GameScreen({ save, onReset }: Props) {
           <div className="aojian-sysdock">
             {(
               [
-                ['character', '角色', 'C', V3_ICONS.meridian, hud.upgradeDots.character],
-                ['bag', '背包', 'B', V3_ICONS.gem, hud.upgradeDots.bag],
-                ['meridian', '沖穴', 'N', V3_ICONS.meridian, hud.upgradeDots.meridian],
-                ['mount', '坐騎', 'T', V3_ICONS.mount, hud.upgradeDots.mount],
-                ['artifact', '神器', 'G', V3_ICONS.bow, hud.upgradeDots.artifact],
-                ['hidden', '暗器', 'H', V3_ICONS.skill3, hud.upgradeDots.hidden],
-                ['martial', '武學', 'K', V3_ICONS.martial, hud.upgradeDots.martial],
-                ['enhance', '強化', 'U', V3_ICONS.gem, hud.upgradeDots.enhance],
-                ['rank', '排行', 'R', V3_ICONS.auto, false],
+                ['character', '角色', 'C', 'character', hud.upgradeDots.character],
+                ['bag', '背包', 'B', 'bag', hud.upgradeDots.bag],
+                ['meridian', '沖穴', 'N', 'meridian', hud.upgradeDots.meridian],
+                ['mount', '坐騎', 'T', 'mount', hud.upgradeDots.mount],
+                ['artifact', '神器', 'G', 'artifact', hud.upgradeDots.artifact],
+                ['hidden', '暗器', 'H', 'hidden', hud.upgradeDots.hidden],
+                ['martial', '武學', 'K', 'martial', hud.upgradeDots.martial],
+                ['enhance', '強化', 'U', 'enhance', hud.upgradeDots.enhance],
+                ['rank', '排行', 'R', 'rank', false],
               ] as const
             ).map(([id, label, key, icon, dot]) => (
               <button
@@ -453,7 +454,7 @@ export function GameScreen({ save, onReset }: Props) {
                   setPanel(id)
                 }}
               >
-                <img src={assetUrl(icon)} alt="" />
+                <MenuIcon id={icon} />
                 <b>{label}</b>
                 <i>{key}</i>
                 {dot && <em className="red-dot" />}
