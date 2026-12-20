@@ -36,11 +36,14 @@ export function WorldMap({ hud, engine, onClose }: Props) {
   return (
     <div className="panel-mask" onClick={onClose}>
       <div className="world-scroll ornate" onClick={(e) => e.stopPropagation()}>
-        <header>
-          <h2>江湖世界地圖</h2>
-          <button className="btn ghost" onClick={onClose}>
-            關閉
-          </button>
+        <header className="panel-head">
+          <div className="panel-head-row">
+            <h2>江湖世界地圖</h2>
+            <button className="btn ghost" onClick={onClose}>
+              關閉
+            </button>
+          </div>
+          <p className="panel-head-meta">所在 {hud.mapName} · 點選已開啟之地即可傳送</p>
         </header>
         <p className="muted">水墨長卷標盡八方山河。點選已開啟之地，即可一鍵傳送。</p>
         <div className="world-scroll-stage">
