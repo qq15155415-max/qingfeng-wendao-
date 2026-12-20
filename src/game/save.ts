@@ -45,7 +45,7 @@ export function createNewSave(name: string, sect: SectId): PersistState {
     qinggongTier: 0,
     mountTier: 0,
     mountBlessing: 0,
-    mounted: false,
+    mounted: true,
     autoMount: true,
     muted: false,
     playTime: 0,
@@ -59,7 +59,7 @@ export function createNewSave(name: string, sect: SectId): PersistState {
     questKills: 0,
     questLooted: false,
     snakeGalls: 0,
-    mountUnlocked: false,
+    mountUnlocked: true,
     dailyKills: 0,
     dailyDone: false,
     talkedNpcs: [],
@@ -87,7 +87,7 @@ function migrate(data: PersistState): PersistState {
   if (data.mpPotions == null) data.mpPotions = 3
   if (data.bestCombo == null) data.bestCombo = 0
   const spawn = layoutOf(data.mapId)
-  if (data.px == null || data.py == null) {
+  if (data.px == null || data.py == null || data.px > 2200 || data.py > 1220) {
     data.px = spawn.spawnX
     data.py = spawn.spawnY
   }
@@ -102,8 +102,9 @@ function migrate(data: PersistState): PersistState {
   if (data.questKills == null) data.questKills = 0
   if (data.questLooted == null) data.questLooted = false
   if (data.snakeGalls == null) data.snakeGalls = 0
-  if (data.mountUnlocked == null) data.mountUnlocked = data.mountTier > 0 || data.mounted || (data.mainQuest ?? 1) >= 4
-  if (!data.mountUnlocked) data.mounted = false
+  if (data.mountUnlocked == null) data.mountUnlocked = true
+  data.mountUnlocked = true
+  if (data.mounted == null) data.mounted = true
   if (data.dailyKills == null) data.dailyKills = 0
   if (data.dailyDone == null) data.dailyDone = false
   if (!data.talkedNpcs) data.talkedNpcs = []
@@ -117,7 +118,7 @@ function migrate(data: PersistState): PersistState {
       'earth-slash': 1,
       'vajra-shield': 1,
     }
-    data.hotbarSkills = ['sect-starter', 'earth-slash', 'flame-palm', 'basic-strike']
+    data.hotbarSkills = ['sect-starter', 'earth-slash', 'flame-palm', 'basic-strike', null]
   }
   const mer = emptyMeridians()
   for (const id of MERIDIAN_ORDER) mer[id] = data.meridians?.[id] ?? 0

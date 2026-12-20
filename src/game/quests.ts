@@ -57,7 +57,7 @@ export const MAIN_QUESTS: MainQuestDef[] = [
     step: 3,
     id: 'mq-3',
     title: '向村長覆命',
-    desc: '回青雲村向村長覆命，領取第一匹戰馬坐騎。',
+    desc: '回青雲城向村長覆命，領取坐騎鞍韉與犒賞。',
     kind: 'talk',
     need: 1,
     giver: 'chief',
@@ -377,7 +377,7 @@ export function dialogueFor(save: PersistState, npc: NpcActor): DialogueState {
 
 function acceptLine(def: MainQuestDef): string {
   if (def.step === 1) return '初入江湖，先收下這柄兵器與盤纏，再去村外歷練。'
-  if (def.step === 3) return '山賊已除，本村上下感念。這匹棗紅駿馬，便贈予少俠。'
+  if (def.step === 3) return '山賊已除，本城上下感念。青雲駿馬本已備好，再贈少俠一副鞍韉。'
   return def.desc
 }
 

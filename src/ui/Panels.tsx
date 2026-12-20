@@ -56,6 +56,7 @@ import {
 } from '../game/skills'
 import type { GameEngine } from '../game/engine'
 import type { GemId, HudSnapshot, Item, PanelId, SlotId } from '../game/types'
+import { GearPreview } from './GearPreview'
 
 interface Props {
   panel: PanelId
@@ -131,6 +132,13 @@ export function Panels({ panel, hud, engine, onClose, onReset }: Props) {
 
         {panel === 'bag' && (
           <div className="panel-body">
+            <div className="gear-preview-row">
+              <GearPreview engine={engine} />
+              <div className="gear-preview-copy">
+                <b>目前外觀</b>
+                <small>戰甲會改衣色與飄帶，兵刃會亮出劍氣，飾品會繞出內息光環。</small>
+              </div>
+            </div>
             <div className="equip-grid">
               {SLOT_ORDER.map((slot) => {
                 const item = hud.equipment[slot]
@@ -607,7 +615,7 @@ export function Panels({ panel, hud, engine, onClose, onReset }: Props) {
                       )}
                       {learned &&
                         def.kind === 'active' &&
-                        ([0, 1, 2, 3] as const).map((slot) => (
+                        ([0, 1, 2, 3, 4] as const).map((slot) => (
                           <button key={slot} className="btn jade" onClick={() => engine.assignHotbar(slot, def.id)}>
                             裝配{slot + 1}
                           </button>

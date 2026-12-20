@@ -14,8 +14,10 @@ import type {
 } from './types'
 
 export const SAVE_KEY = 'qingfeng-wendao-save-v1'
-export const WORLD_W = 2400
-export const WORLD_H = 1500
+export const WORLD_W = 2240
+export const WORLD_H = 1260
+export const DUNGEON_W = 1920
+export const DUNGEON_H = 1080
 export const COMBO_WINDOW = 4.2
 export const BAG_CAP = 48
 export const BAG_COLS = 8
@@ -237,51 +239,51 @@ export const SECTS: Record<SectId, SectDef> = {
 export const MAPS: Record<MapId, MapDef> = {
   bamboo: {
     id: 'bamboo',
-    name: '竹林幽徑',
-    desc: '翠竹夾道，盜匪出沒。初入江湖的試煉之地。',
+    name: '青雲城・竹林城郊',
+    desc: '白石廣場、蓮渠拱橋與朱柱亭台。初入江湖的試煉之地。',
     unlockLevel: 1,
-    sky: ['#163024', '#0d1a14'],
-    ground: ['#1d3b2c', '#14281e'],
-    fog: 'rgba(140, 200, 160, 0.08)',
+    sky: ['#d8efe4', '#b7d8c8'],
+    ground: ['#d9d3c4', '#c4bba8'],
+    fog: 'rgba(255, 244, 214, 0.02)',
     enemies: ['竹葉盜', '青竹蛇', '迷途刀客'],
     boss: '竹林鎮守',
-    art: 'maps/map_bamboo.webp',
+    art: 'v3/map_city_plaza.webp',
   },
   desert: {
     id: 'desert',
     name: '大漠孤煙',
     desc: '黃沙萬里，馬賊與沙蠍橫行。',
     unlockLevel: 5,
-    sky: ['#4a3018', '#1c120c'],
-    ground: ['#8a6232', '#5c3d1c'],
-    fog: 'rgba(255, 210, 140, 0.08)',
+    sky: ['#f0d7a0', '#d7b06a'],
+    ground: ['#e0b56a', '#c4924a'],
+    fog: 'rgba(255, 220, 150, 0.03)',
     enemies: ['沙蠍', '荒原馬賊', '荒漠石衛'],
     boss: '赤沙蠍王',
-    art: 'maps/map_desert.webp',
+    art: 'v3/map_desert_camp.webp',
   },
   frost: {
     id: 'frost',
     name: '寒潭絕壁',
     desc: '冰崖千仞，寒潭深處潛伏異獸。',
     unlockLevel: 10,
-    sky: ['#1a3348', '#0b1520'],
-    ground: ['#6f93a8', '#3d5d72'],
-    fog: 'rgba(190, 230, 255, 0.1)',
+    sky: ['#d7eef8', '#9ec8dc'],
+    ground: ['#c5dde8', '#8fb4c6'],
+    fog: 'rgba(190, 230, 255, 0.06)',
     enemies: ['冰魄蝠', '霜甲衛', '寒潭蛟奴'],
     boss: '寒潭妖將',
-    art: 'maps/map_cliff.webp',
+    art: 'v3/map_dungeon_arena.webp',
   },
   altar: {
     id: 'altar',
     name: '玄冥祭壇',
     desc: '古壇幽火不熄，祭主率傀儡鎮守禁地。',
     unlockLevel: 15,
-    sky: ['#241428', '#0d0810'],
-    ground: ['#3a2438', '#22141f'],
-    fog: 'rgba(180, 90, 160, 0.1)',
+    sky: ['#efe0b8', '#c4a46a'],
+    ground: ['#d8c49a', '#8a7048'],
+    fog: 'rgba(255, 196, 90, 0.05)',
     enemies: ['祭壇傀儡', '玄冥祭司', '血符衛'],
     boss: '鎮殿魔王',
-    art: 'maps/map_altar.webp',
+    art: 'v3/map_dungeon_arena.webp',
   },
 }
 
@@ -361,7 +363,7 @@ export const QINGGONG = [
 ]
 
 export const MOUNTS = [
-  { name: '棗紅駿馬', spd: 1.12, atk: 4, hp: 20, power: 40, color: '#a14a32', mane: '#5a2418' },
+  { name: '青雲駿馬', spd: 1.12, atk: 4, hp: 20, power: 40, color: '#a14a32', mane: '#5a2418' },
   { name: '踏雪白駒', spd: 1.2, atk: 8, hp: 40, power: 90, color: '#e8eef4', mane: '#b7c4d0' },
   { name: '蒼狼戰騎', spd: 1.28, atk: 14, hp: 70, power: 160, color: '#6d7c8a', mane: '#2f3a44' },
   { name: '赤焰麒麟', spd: 1.36, atk: 24, hp: 110, power: 260, color: '#e25822', mane: '#ffb347' },
@@ -455,8 +457,8 @@ export const DUNGEONS: Record<
     desc: '限時三息百息之內連破八波精英與魔頭，專為疊加連斬絕技而設。',
     recLevel: 1,
     viewMap: 'bamboo',
-    spawnX: 1200,
-    spawnY: 780,
+    spawnX: 960,
+    spawnY: 540,
     maxWave: 8,
     timeLimit: 180,
     reward: '大量經驗、銀兩、秘笈與寶石',
@@ -467,8 +469,8 @@ export const DUNGEONS: Record<
     desc: '五重迷蹤陣法，守護者層層加劇。通關可獲經脈銅人、坐騎進階丹與精鐵寶石。',
     recLevel: 4,
     viewMap: 'frost',
-    spawnX: 1200,
-    spawnY: 760,
+    spawnX: 960,
+    spawnY: 540,
     maxWave: 5,
     timeLimit: 0,
     reward: '經脈銅人、坐騎進階丹、精鐵與寶石',
@@ -479,8 +481,8 @@ export const DUNGEONS: Record<
     desc: '依序挑戰青龍、白虎、朱雀、玄武。聖獸各懷元素殺招，通關必得紫金裝、高階寶石與秘笈。',
     recLevel: 8,
     viewMap: 'altar',
-    spawnX: 1200,
-    spawnY: 760,
+    spawnX: 960,
+    spawnY: 540,
     maxWave: 4,
     timeLimit: 0,
     reward: '紫／金裝、高階寶石、秘笈',

@@ -67,7 +67,14 @@ export interface MapDef {
   fog: string
   enemies: string[]
   boss: string
-  art: 'maps/map_bamboo.webp' | 'maps/map_desert.webp' | 'maps/map_cliff.webp' | 'maps/map_altar.webp'
+  art:
+    | 'maps/map_bamboo.webp'
+    | 'maps/map_desert.webp'
+    | 'maps/map_cliff.webp'
+    | 'maps/map_altar.webp'
+    | 'v3/map_city_plaza.webp'
+    | 'v3/map_desert_camp.webp'
+    | 'v3/map_dungeon_arena.webp'
 }
 
 export interface Item {
@@ -134,7 +141,7 @@ export interface PersistState {
   talkedNpcs?: string[]
   learnedSkills?: Record<string, number>
   skillMastery?: Record<string, number>
-  hotbarSkills?: [string | null, string | null, string | null, string | null]
+  hotbarSkills?: [string | null, string | null, string | null, string | null, string | null]
   gems?: GemBag
   sockets?: SocketMap
   copperMen?: number
@@ -292,10 +299,10 @@ export interface HudSnapshot {
   qinggongTier: number
   stamina: number
   maxStamina: number
-  skillCds: [number, number, number, number]
-  skillMax: [number, number, number, number]
-  skillNames: [string, string, string, string]
-  hotbarSkills: [string | null, string | null, string | null, string | null]
+  skillCds: [number, number, number, number, number]
+  skillMax: [number, number, number, number, number]
+  skillNames: [string, string, string, string, string]
+  hotbarSkills: [string | null, string | null, string | null, string | null, string | null]
   learnedSkills: Record<string, number>
   inventory: Item[]
   equipment: Record<SlotId, Item | null>
@@ -400,6 +407,9 @@ export interface Enemy {
   aura?: string
   noRespawn?: boolean
   escortBandit?: boolean
+  dying?: number
+  attackAnim?: number
+  lean?: number
 }
 
 export interface LootDrop {
@@ -469,7 +479,21 @@ export interface Afterimage {
   color: string
 }
 
-export type SkillFxKind = 'blade' | 'fire' | 'ice' | 'shield' | 'seal'
+export type SkillFxKind =
+  | 'blade'
+  | 'fire'
+  | 'ice'
+  | 'shield'
+  | 'seal'
+  | 'crescent'
+  | 'cross'
+  | 'whirl'
+  | 'beams'
+  | 'firedragon'
+  | 'lightning'
+  | 'frost'
+  | 'swordrain'
+  | 'shock'
 
 export interface SkillFx {
   kind: SkillFxKind
@@ -493,7 +517,7 @@ export interface BrushPop {
 }
 
 export interface WorldProp {
-  kind: 'pillar' | 'tree' | 'lantern'
+  kind: 'pillar' | 'tree' | 'lantern' | 'pavilion' | 'archway'
   x: number
   y: number
   scale: number
@@ -518,6 +542,19 @@ export interface MountTrail {
   life: number
   color: string
   size: number
+}
+
+export interface HoofFx {
+  kind: 'scorch' | 'wisp' | 'spark' | 'shimmer'
+  x: number
+  y: number
+  vx: number
+  vy: number
+  life: number
+  max: number
+  size: number
+  phase: number
+  curl: number
 }
 
 export interface NpcActor {
