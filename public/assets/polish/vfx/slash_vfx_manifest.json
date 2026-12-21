@@ -1,0 +1,89 @@
+{
+  "source": "OpenGameArt Slash Effect Collection",
+  "sourceUrl": "https://opengameart.org/content/slash-effect-collection",
+  "author": "MetaShinryu",
+  "license": "CC0",
+  "note": "Each frame is cropped to its own content and centered in a uniform cell. Play left to right.",
+  "sheets": [
+    {
+      "file": "vfx/slash_vfx_0.webp",
+      "name": "circular_sweep",
+      "description": "Circular sword-arc sweep, 3 frames, opens into a full ring",
+      "frames": 3,
+      "frameWidth": 196,
+      "frameHeight": 183,
+      "sheetWidth": 588,
+      "sheetHeight": 183,
+      "layout": "horizontal",
+      "anchor": "center",
+      "bytes": 7880,
+      "hasTransparency": true,
+      "cornerAlpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "vfx/slash_vfx_1.webp",
+      "name": "downward_arc",
+      "description": "Downward crescent arc, 5 frames",
+      "frames": 5,
+      "frameWidth": 108,
+      "frameHeight": 114,
+      "sheetWidth": 540,
+      "sheetHeight": 114,
+      "layout": "horizontal",
+      "anchor": "center",
+      "bytes": 5776,
+      "hasTransparency": true,
+      "cornerAlpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "vfx/slash_vfx_2.webp",
+      "name": "rising_arc",
+      "description": "Rising diagonal slash that flattens into a horizontal crescent, 6 frames",
+      "frames": 6,
+      "frameWidth": 157,
+      "frameHeight": 133,
+      "sheetWidth": 942,
+      "sheetHeight": 133,
+      "layout": "horizontal",
+      "anchor": "center",
+      "bytes": 6864,
+      "hasTransparency": true,
+      "cornerAlpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "file": "vfx/slash_vfx_3.webp",
+      "name": "vertical_crescent",
+      "description": "Vertical crescent slash, 4 frames",
+      "frames": 4,
+      "frameWidth": 90,
+      "frameHeight": 132,
+      "sheetWidth": 360,
+      "sheetHeight": 132,
+      "layout": "horizontal",
+      "anchor": "center",
+      "bytes": 4528,
+      "hasTransparency": true,
+      "cornerAlpha": [
+        0,
+        0,
+        0,
+        0
+      ]
+    }
+  ]
+}

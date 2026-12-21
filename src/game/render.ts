@@ -10,6 +10,7 @@ import { layoutOf } from './world'
 import type { GameEngine } from './engine'
 import { PETS } from './pets'
 import type { ArtifactId, Enemy, JianghuActor, LootDrop, NpcActor, SkillFx, WorldProp } from './types'
+import { drawSlashVfx } from './slashVfx'
 import { computeHeroAppearanceTier, riderHeroPath, worldHeroPath } from './heroAppearance'
 import {
   HERO_ANIM_CELL_H,
@@ -46,6 +47,7 @@ import {
 } from './relicVfx'
 import { drawOcclusionPiece } from './mapOcclusion'
 
+const BRUSH_FONT = '"Qingfeng Brush", "Noto Serif TC", "Songti TC", serif'
 const nameWidthCache = new Map<string, number>()
 
 const HERO_ART: Record<string, AssetPath> = {
@@ -650,7 +652,7 @@ export function drawWorld(g: GameEngine): void {
     ctx.translate(b.x, b.y - t * 28)
     ctx.scale(scale, scale)
     ctx.globalAlpha = clamp(b.life * 2.2, 0, 1)
-    ctx.font = '900 36px "Noto Serif TC", serif'
+    ctx.font = `900 36px ${BRUSH_FONT}`
     ctx.textAlign = 'center'
     ctx.lineWidth = 6
     ctx.strokeStyle = 'rgba(20,8,4,0.8)'
@@ -665,6 +667,7 @@ export function drawWorld(g: GameEngine): void {
   for (const fx of g.relicFx) drawRelicFx(ctx, fx)
 
   for (const fx of g.skillFx) drawSkillFx(ctx, fx)
+  for (const fx of g.slashFxList) drawSlashVfx(ctx, fx)
   if (g.levelUpFx > 0) drawLevelPillar(ctx, g)
 
   ctx.restore()
@@ -794,12 +797,12 @@ function drawTitlePlaque(ctx: CanvasRenderingContext2D, x: number, y: number, g:
   ctx.translate(x, y)
   ctx.scale(uiScale(g), uiScale(g))
   ctx.translate(-x, -y)
-  ctx.font = '700 11px "Noto Serif TC", serif'
+  ctx.font = `700 13px ${BRUSH_FONT}`
   ctx.textAlign = 'center'
   const label = def.plaque
   const textW = ctx.measureText(label).width
   const w = Math.max(78, textW + 28)
-  const h = 18
+  const h = 20
   const left = x - w / 2
   const top = y - 16
   const wing = def.style === 'jade' ? 14 : def.style === 'imperial' ? 26 : 20

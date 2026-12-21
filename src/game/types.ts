@@ -176,6 +176,7 @@ export interface PersistState {
   mounted: boolean
   autoMount: boolean
   muted: boolean
+  audioVolume?: number
   playTime: number
   claimedQuests?: string[]
   mpPotions?: number
@@ -392,6 +393,8 @@ export interface HudSnapshot {
   autoQuestStatus: string
   meditating: boolean
   muted: boolean
+  audioVolume: number
+  announceBanner: string
   mounted: boolean
   autoMount: boolean
   mountUnlocked: boolean
@@ -675,6 +678,18 @@ export interface SkillFx {
   size: number
   rot: number
   spin: number
+}
+
+export interface SlashVfx {
+  sheet: 0 | 1 | 2 | 3
+  x: number
+  y: number
+  facing: number
+  life: number
+  max: number
+  scale: number
+  tint: string
+  flip: boolean
 }
 
 export interface BrushPop {

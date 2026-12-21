@@ -28,6 +28,8 @@ function hudUnchanged(a: HudSnapshot, b: HudSnapshot): boolean {
     a.autoQuest === b.autoQuest &&
     a.autoBattle === b.autoBattle &&
     a.muted === b.muted &&
+    a.audioVolume === b.audioVolume &&
+    a.announceBanner === b.announceBanner &&
     a.mapId === b.mapId &&
     a.inSafeZone === b.inSafeZone &&
     a.appearanceTier === b.appearanceTier &&
@@ -94,6 +96,7 @@ export function GameScreen({ save, onReset }: Props) {
     }
     engine.resize()
     engine.start()
+    void document.fonts?.load('36px "Qingfeng Brush"').catch(() => undefined)
 
     const onResize = () => engine.resize()
     const onKeyDown = (e: KeyboardEvent) => {
@@ -516,7 +519,8 @@ export function GameScreen({ save, onReset }: Props) {
             <span>EXP {Math.round(expPct)}%</span>
           </div>
 
-          {hud.comboBanner && <div className={`combo-banner ornate ${hud.comboBanner === '無敵' ? 'wudi' : ''}`}>{hud.comboBanner}</div>}
+          {hud.announceBanner && <div className="announce-banner">{hud.announceBanner}</div>}
+          {hud.comboBanner && <div className={`combo-banner ornate ${hud.comboBanner.includes('無敵') ? 'wudi' : ''}`}>{hud.comboBanner}</div>}
           {hud.toast && <div className="toast ornate">{hud.toast}</div>}
           {hud.dead && <div className="toast dead ornate">正在調息回營……</div>}
 

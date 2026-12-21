@@ -56,16 +56,67 @@ const SYSTEM_MIN_INTERVAL_MS = 120
 const SKILL_SLASH_PITCH = [0.96, 1.0, 1.05] as const
 const SKILL_ULT_PITCH = [0.97, 1.04] as const
 
+const POLISH_SFX = ['sfx_sword_clash.mp3', 'sfx_gong.mp3', 'sfx_guzheng_chime.mp3', 'sfx_gallop.mp3'] as const
+type PolishSfx = (typeof POLISH_SFX)[number]
+
+type BgmScene = 'town' | 'battle'
+
+function assetBase(): string {
+  const base = import.meta.env.BASE_URL || './'
+  return base.endsWith('/') ? base : `${base}/`
+}
+
 function sfxUrl(file: SfxFile): string {
-  return import.meta.env.BASE_URL + 'assets/sfx/' + file
+  return assetBase() + 'assets/sfx/' + file
+}
+
+function polishUrl(file: PolishSfx): string {
+  return assetBase() + 'assets/polish/sfx/' + file
+}
+
+function bgmUrl(scene: BgmScene): string {
+  return assetBase() + (scene === 'town' ? 'assets/polish/bgm/bgm_town.mp3' : 'assets/polish/bgm/bgm_battle.mp3')
+}
+
+function ignorePlay(play: Promise<void> | undefined): void {
+  if (play) void play.catch(() => undefined)
+}
+
+let sharedUnlockCtx: AudioContext | null = null
+
+export function unlockBrowserAudio(): void {
+  try {
+    const Ctx = window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+    if (!Ctx) return
+    if (!sharedUnlockCtx) sharedUnlockCtx = new Ctx()
+    if (sharedUnlockCtx.state === 'suspended') void sharedUnlockCtx.resume().catch(() => undefined)
+    const buffer = sharedUnlockCtx.createBuffer(1, 1, 22050)
+    const src = sharedUnlockCtx.createBufferSource()
+    src.buffer = buffer
+    src.connect(sharedUnlockCtx.destination)
+    src.start(0)
+  } catch {
+    // Autoplay policies differ; later taps retry unlock.
+  }
+  try {
+    const silent = new Audio(
+      'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=',
+    )
+    silent.volume = 0.01
+    ignorePlay(silent.play())
+  } catch {
+    // HTMLAudio unlock is best-effort on first gesture.
+  }
 }
 
 export class GameAudio {
   private ctx: AudioContext | null = null
   private master: AudioNode | null = null
+  private masterGain: GainNode | null = null
   private noiseShort: AudioBuffer | null = null
   private noiseLong: AudioBuffer | null = null
   private buffers = new Map<SfxFile, AudioBuffer>()
+  private polishBuffers = new Map<PolishSfx, AudioBuffer>()
   private loadPromise: Promise<void> | null = null
   private loadStartedAt = 0
   private lastSwing = -1
@@ -76,21 +127,97 @@ export class GameAudio {
   private lastLootAt = 0
   private lastUiAt = 0
   private lastSystemAt = 0
+  private lastClashAt = 0
+  private lastGongAt = 0
+  private lastChimeAt = 0
+  private townBgm: HTMLAudioElement | null = null
+  private battleBgm: HTMLAudioElement | null = null
+  private townVol = 0
+  private battleVol = 0
+  private scene: BgmScene = 'town'
+  private gallopSrc: AudioBufferSourceNode | null = null
+  private gallopGain: GainNode | null = null
+  private gallopOn = false
   muted = false
+  volume = 1
 
   setMuted(muted: boolean): void {
     this.muted = muted
+    this.applyMasterGain()
+    this.applyBgmVolumes()
+    if (muted) this.stopGallop()
+  }
+
+  setVolume(volume: number): void {
+    this.volume = Math.max(0, Math.min(1, volume))
+    this.applyMasterGain()
+    this.applyBgmVolumes()
   }
 
   unlock(): void {
+    unlockBrowserAudio()
     const ctx = this.ensure()
-    if (ctx.state === 'suspended') void ctx.resume()
+    if (ctx.state === 'suspended') void ctx.resume().catch(() => undefined)
     this.preload()
+    this.ensureBgm()
+    this.syncBgmPlayback()
+  }
+
+  tick(dt: number): void {
+    const speed = 1.6
+    const townTarget = !this.muted && this.scene === 'town' ? 0.42 * this.volume : 0
+    const battleTarget = !this.muted && this.scene === 'battle' ? 0.4 * this.volume : 0
+    this.townVol += (townTarget - this.townVol) * Math.min(1, dt * speed * 4)
+    this.battleVol += (battleTarget - this.battleVol) * Math.min(1, dt * speed * 4)
+    if (Math.abs(this.townVol - townTarget) < 0.01) this.townVol = townTarget
+    if (Math.abs(this.battleVol - battleTarget) < 0.01) this.battleVol = battleTarget
+    this.applyBgmVolumes()
+    this.syncBgmPlayback()
+  }
+
+  setScene(scene: BgmScene): void {
+    this.scene = scene
+    this.ensureBgm()
+  }
+
+  setGallop(active: boolean): void {
+    if (!active || this.muted || this.volume <= 0.01) {
+      this.stopGallop()
+      return
+    }
+    if (this.gallopOn) return
+    this.startGallop()
+  }
+
+  clash(): void {
+    if (this.muted) return
+    const nowMs = performance.now()
+    if (nowMs - this.lastClashAt < 48) return
+    this.lastClashAt = nowMs
+    this.playPolish('sfx_sword_clash.mp3', randRange(0.94, 1.06), gainJitter(0.5, 0.06))
+  }
+
+  gong(): void {
+    if (this.muted) return
+    const nowMs = performance.now()
+    if (nowMs - this.lastGongAt < 280) return
+    this.lastGongAt = nowMs
+    this.playPolish('sfx_gong.mp3', randRange(0.97, 1.03), gainJitter(0.62, 0.04))
+  }
+
+  chime(): void {
+    if (this.muted) return
+    const nowMs = performance.now()
+    if (nowMs - this.lastChimeAt < 90) return
+    this.lastChimeAt = nowMs
+    this.playPolish('sfx_guzheng_chime.mp3', randRange(0.96, 1.05), gainJitter(0.46, 0.05))
   }
 
   private ensure(): AudioContext {
     if (!this.ctx) {
       const ctx = new AudioContext()
+      const masterGain = ctx.createGain()
+      masterGain.gain.value = this.muted ? 0 : this.volume
       const compressor = ctx.createDynamicsCompressor()
       compressor.threshold.value = -16
       compressor.knee.value = 10
@@ -99,10 +226,12 @@ export class GameAudio {
       compressor.release.value = 0.14
       const makeup = ctx.createGain()
       makeup.gain.value = 1.18
+      masterGain.connect(compressor)
       compressor.connect(makeup)
       makeup.connect(ctx.destination)
       this.ctx = ctx
-      this.master = compressor
+      this.masterGain = masterGain
+      this.master = masterGain
       this.noiseShort = this.makeNoise(ctx, 0.22)
       this.noiseLong = this.makeNoise(ctx, 0.7)
       this.preload()
@@ -110,12 +239,17 @@ export class GameAudio {
     return this.ctx
   }
 
+  private applyMasterGain(): void {
+    if (!this.masterGain) return
+    this.masterGain.gain.value = this.muted ? 0 : this.volume
+  }
+
   private preload(): void {
     if (this.loadPromise) return
     const ctx = this.ensure()
     this.loadStartedAt = performance.now()
-    this.loadPromise = Promise.all(
-      SFX_FILES.map(async (file) => {
+    this.loadPromise = Promise.all([
+      ...SFX_FILES.map(async (file) => {
         try {
           const res = await fetch(sfxUrl(file))
           if (!res.ok) return
@@ -126,7 +260,104 @@ export class GameAudio {
           // Missing or undecodable clips stay unloaded; combat falls back only briefly.
         }
       }),
-    ).then(() => undefined)
+      ...POLISH_SFX.map(async (file) => {
+        try {
+          const res = await fetch(polishUrl(file))
+          if (!res.ok) return
+          const data = await res.arrayBuffer()
+          const buffer = await ctx.decodeAudioData(data.slice(0))
+          this.polishBuffers.set(file, buffer)
+        } catch {
+          // Polish clips are optional overlays on the existing recorded SFX.
+        }
+      }),
+    ]).then(() => undefined)
+  }
+
+  private playPolish(file: PolishSfx, rate: number, peak: number): boolean {
+    if (this.muted) return true
+    this.preload()
+    const buffer = this.polishBuffers.get(file)
+    if (!buffer) return false
+    const ctx = this.ensure()
+    const src = ctx.createBufferSource()
+    src.buffer = buffer
+    src.playbackRate.value = rate
+    const g = ctx.createGain()
+    g.gain.value = peak
+    src.connect(g)
+    g.connect(this.out())
+    src.start()
+    return true
+  }
+
+  private ensureBgm(): void {
+    if (typeof Audio === 'undefined') return
+    if (!this.townBgm) {
+      this.townBgm = new Audio(bgmUrl('town'))
+      this.townBgm.loop = true
+      this.townBgm.preload = 'auto'
+      this.townBgm.volume = 0
+    }
+    if (!this.battleBgm) {
+      this.battleBgm = new Audio(bgmUrl('battle'))
+      this.battleBgm.loop = true
+      this.battleBgm.preload = 'auto'
+      this.battleBgm.volume = 0
+    }
+  }
+
+  private applyBgmVolumes(): void {
+    if (this.townBgm) this.townBgm.volume = Math.max(0, Math.min(1, this.townVol))
+    if (this.battleBgm) this.battleBgm.volume = Math.max(0, Math.min(1, this.battleVol))
+  }
+
+  private syncBgmPlayback(): void {
+    if (this.muted || this.volume <= 0.01) {
+      this.townBgm?.pause()
+      this.battleBgm?.pause()
+      return
+    }
+    if (this.townVol > 0.01 && this.townBgm?.paused) ignorePlay(this.townBgm.play())
+    if (this.battleVol > 0.01 && this.battleBgm?.paused) ignorePlay(this.battleBgm.play())
+    if (this.townVol <= 0.01) this.townBgm?.pause()
+    if (this.battleVol <= 0.01) this.battleBgm?.pause()
+  }
+
+  private startGallop(): void {
+    const buffer = this.polishBuffers.get('sfx_gallop.mp3')
+    if (!buffer) {
+      this.preload()
+      return
+    }
+    const ctx = this.ensure()
+    this.stopGallop()
+    const src = ctx.createBufferSource()
+    src.buffer = buffer
+    src.loop = true
+    const g = ctx.createGain()
+    g.gain.value = 0.28
+    src.connect(g)
+    g.connect(this.out())
+    src.start()
+    this.gallopSrc = src
+    this.gallopGain = g
+    this.gallopOn = true
+  }
+
+  private stopGallop(): void {
+    if (this.gallopSrc) {
+      try {
+        this.gallopSrc.stop()
+      } catch {
+        // Already stopped.
+      }
+      this.gallopSrc.disconnect()
+    }
+    this.gallopGain?.disconnect()
+    this.gallopSrc = null
+    this.gallopGain = null
+    this.gallopOn = false
   }
 
   private makeNoise(ctx: AudioContext, seconds: number): AudioBuffer {
@@ -249,6 +480,7 @@ export class GameAudio {
     if (nowMs - this.lastHitAt < HIT_MIN_INTERVAL_MS) return
     if (this.hitVoices >= HIT_MAX_VOICES) return
     this.lastHitAt = nowMs
+    this.clash()
     const picked = pickCycle(HIT_FILES, this.lastHit)
     this.lastHit = picked.index
     this.hitVoices += 1
@@ -265,6 +497,7 @@ export class GameAudio {
 
   crit(): void {
     if (this.muted) return
+    this.clash()
     if (this.playSample('sword_crit.mp3', randRange(0.95, 1.05), gainJitter(0.58, 0.05))) return
     if (!this.allowFallback()) return
     this.playNoise(0.03, gainJitter(0.11), 'highpass', jitter(2800, 0.07), jitter(1400, 0.05), 0.7)
@@ -369,6 +602,7 @@ export class GameAudio {
   }
 
   levelup(): void {
+    this.gong()
     if (this.playSystem('level_up.mp3', 0.62)) return
     if (!this.allowFallback()) return
     this.playTone('sine', 392, 396, 0.14, 0.04)
@@ -387,26 +621,31 @@ export class GameAudio {
   }
 
   meridianBreakthrough(): void {
+    this.chime()
     if (this.playSystem('meridian_breakthrough.mp3', 0.58)) return
     this.success()
   }
 
   gearEnhance(): void {
+    this.chime()
     if (this.playSystem('gear_enhance.mp3', 0.55)) return
     this.success()
   }
 
   skillLearn(): void {
+    this.chime()
     if (this.playSystem('skill_learn.mp3', 0.56)) return
     this.success()
   }
 
   equipGear(): void {
+    this.chime()
     if (this.playSystem('equip_gear.mp3', 0.5)) return
     this.ui()
   }
 
   boss(): void {
+    this.gong()
     this.playTone('sine', 92, 48, 0.38, 0.08, 0.01)
     this.playNoise(0.28, 0.05, 'lowpass', 420, 140, 0.7, true)
   }
@@ -419,6 +658,10 @@ export class GameAudio {
     if (this.playSample('ui_click.mp3', randRange(0.97, 1.04), gainJitter(0.34, 0.05))) return
     if (!this.allowFallback()) return
     this.playTone('sine', jitter(520, 0.03), jitter(480, 0.03), 0.05, 0.022)
+  }
+
+  highlight(): void {
+    this.chime()
   }
 
   combo(): void {
