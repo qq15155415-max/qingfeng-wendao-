@@ -58,15 +58,14 @@ export function LiveHeroPreviewCanvas({ engine, compact = false }: Props) {
           <video
             key={videoSrc}
             className="hero-appearance-media"
+            src={videoSrc}
             autoPlay
             loop
             muted
             playsInline
             poster={posterSrc}
             onError={() => setFailedSrc(videoSrc)}
-          >
-            <source src={videoSrc} type="video/mp4" />
-          </video>
+          />
         )}
       </div>
       {!compact ? <p className="hero-appearance-caption">{caption}</p> : null}
