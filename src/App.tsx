@@ -30,8 +30,8 @@ export default function App() {
     }
   }, [])
 
-  const start = (name: string, sect: SectId) => {
-    const next = createNewSave(name, sect)
+  const start = (name: string, sect: SectId, portraitId = 0) => {
+    const next = createNewSave(name, sect, portraitId)
     writeSave(next)
     setSeenSave(true)
     setSave(next)

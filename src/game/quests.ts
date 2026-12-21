@@ -556,6 +556,8 @@ export function npcMatchesKey(npc: { id: string; role: NpcActor['role'] }, key: 
   if (key === 'tamer' && npc.role === 'mount') return true
   if (key === 'lore' && (npc.role === 'lore' || npc.role === 'daily')) return true
   if (key === 'daily' && (npc.role === 'daily' || npc.role === 'lore' || npc.role === 'chief')) return true
+  if (key === 'escort' && npc.role === 'escort') return true
+  if (key === 'mount' && npc.role === 'mount') return true
   return false
 }
 

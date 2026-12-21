@@ -1,0 +1,69 @@
+{
+  "pack": "qf-sects-pets-art",
+  "game": "青鋒問道",
+  "style": "hand-painted 2010-2012 classic Chinese wuxia MMORPG art, muted mineral pigments, crisp ink linework, flat dark ink-slate background #0c1619, zero text",
+  "background": "#0c1619",
+  "sects": [
+    {
+      "id": "qinglian", "order": 0, "name": "青蓮劍宗", "title": "蓮心劍意",
+      "weapon": "青鋒長劍", "color": "#7dcea0", "accent": "#d8f3e4", "robe": "#1f6b52",
+      "desc": "以柔克剛，劍走青蓮。攻守均衡，連斬與會心皆有所長。",
+      "stats": {"hp": 1, "atk": 1, "def": 1, "crit": 0.08, "spd": 1},
+      "aojianArchetype": "全真教 (balanced sword sect)",
+      "aojianSectEmblemColor": "blue-grey",
+      "art": "sect_qinglian.webp", "size": [512, 640],
+      "lore": "青蓮劍宗弟子以蓮心悟劍，劍招綿密如蓮開並蒂，攻守兼備。"
+    },
+    {
+      "id": "cangming", "order": 1, "name": "蒼冥影閣", "title": "夜行無聲",
+      "weapon": "蒼冥雙刃", "color": "#b08cff", "accent": "#eadfff", "robe": "#3a2466",
+      "desc": "身法迅捷，刃走偏鋒。會心極高，適合連斬與游鬥。",
+      "stats": {"hp": 0.86, "atk": 1.06, "def": 0.86, "crit": 0.16, "spd": 1.16},
+      "aojianArchetype": "古墓派 (agile assassin / high crit)",
+      "aojianSectEmblemColor": "purple",
+      "art": "sect_cangming.webp", "size": [512, 640],
+      "lore": "蒼冥影閣行走於夜色之間，雙刃出鞘無聲，一擊穿心。"
+    },
+    {
+      "id": "xuanyang", "order": 2, "name": "玄陽霸刀", "title": "一刀開山",
+      "weapon": "玄陽重刀", "color": "#ff8a4c", "accent": "#ffe0c2", "robe": "#8a2e16",
+      "desc": "刀勢沉雄，氣血雄厚。攻擊與防禦出眾，適合正面硬撼。",
+      "stats": {"hp": 1.22, "atk": 1.16, "def": 1.18, "crit": 0.05, "spd": 0.9},
+      "aojianArchetype": "少林派 (sturdy frontline / high HP & DEF)",
+      "aojianSectEmblemColor": "green",
+      "art": "sect_xuanyang.webp", "size": [512, 640],
+      "lore": "玄陽霸刀弟子身披重甲，一柄重刀開山裂石，正面硬撼群敵。"
+    },
+    {
+      "id": "hanshuang", "order": 3, "name": "寒霜靈谷", "title": "霜華凝息",
+      "weapon": "寒霜靈杖", "color": "#8fd4ff", "accent": "#e8f7ff", "robe": "#1d4f78",
+      "desc": "靈谷心法，霜勁綿長。技能範圍廣，能遲滯敵軍。",
+      "stats": {"hp": 0.94, "atk": 1.08, "def": 0.96, "crit": 0.1, "spd": 1.02},
+      "aojianArchetype": "桃花島 (ranged spirit-arts / control)",
+      "aojianSectEmblemColor": "pink",
+      "art": "sect_hanshuang.webp", "size": [512, 640],
+      "lore": "寒霜靈谷傳承霜華心法，靈杖所指，寒霜凝針，遲滯來敵。"
+    }
+  ],
+  "pets": [
+    {"index": 0, "id": "linghu", "name": "靈狐", "title": "靈慧迅捷", "element": "風靈", "role": "敏捷型",
+     "aptitude": {"atk": 4, "def": 2, "hp": 2, "spd": 5, "crit": 4},
+     "lore": "山間靈狐通人性，身形輕捷，隨主遊走江湖。", "art": "pet_0.webp", "size": [512, 512]},
+    {"index": 1, "id": "baiyuan", "name": "白猿", "title": "通臂神猿", "element": "木靈", "role": "均衡型",
+     "aptitude": {"atk": 4, "def": 3, "hp": 3, "spd": 4, "crit": 3},
+     "lore": "白猿力大通臂，善使短棍，忠勇護主。", "art": "pet_1.webp", "size": [512, 512]},
+    {"index": 2, "id": "jindiao", "name": "金雕", "title": "凌空金羽", "element": "金煞", "role": "攻擊型",
+     "aptitude": {"atk": 5, "def": 2, "hp": 2, "spd": 5, "crit": 5},
+     "lore": "金雕翱翔九霄，俯衝如箭，爪裂金石。", "art": "pet_2.webp", "size": [512, 512]},
+    {"index": 3, "id": "xuanwu_linggui", "name": "玄武靈龜", "title": "玄甲鎮嶽", "element": "玄水", "role": "防禦型",
+     "aptitude": {"atk": 2, "def": 5, "hp": 5, "spd": 1, "crit": 1},
+     "lore": "玄武靈龜背負玄甲，龜蛇相纏，替主人承受傷害。", "art": "pet_3.webp", "size": [512, 512]},
+    {"index": 4, "id": "chiyan_huofeng", "name": "赤焰火鳳", "title": "涅槃離火", "element": "離火", "role": "法術型",
+     "aptitude": {"atk": 5, "def": 3, "hp": 3, "spd": 4, "crit": 4},
+     "lore": "赤焰火鳳浴火而生，尾羽燃焰，焚盡邪祟。", "art": "pet_4.webp", "size": [512, 512]}
+  ],
+  "notes": {
+    "existingAssets": "Game currently uses public/assets/heroes/hero_<id>.webp and portraits/portrait_<id>.webp; these new sect_<id>.webp are full-body creation-screen artworks and do not overwrite them.",
+    "beastConflict": "BEASTS in data.ts (qinglong/baihu/zhuque/xuanwu) are the 四聖獸副本 bosses, not companion pets; pet ids here are separate."
+  }
+}

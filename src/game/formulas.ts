@@ -11,6 +11,7 @@ import { socketBonuses } from './gems'
 import { relicBonuses } from './relics'
 import { passiveBonuses } from './skills'
 import { titleBonuses } from './titles'
+import { applyPetStats } from './pets'
 import type { DerivedStats, Item, PersistState, RarityId, SlotId } from './types'
 
 export function clamp(n: number, a: number, b: number): number {
@@ -189,7 +190,7 @@ export function computeStats(save: PersistState, combo: number): DerivedStats {
       SLOT_ORDER.reduce((s, slot) => s + (save.equipment[slot]?.enhance ?? 0) * 10, 0),
   )
 
-  return {
+  return applyPetStats(save, {
     maxHp: Math.floor(maxHp),
     maxMp: Math.floor(maxMp),
     atk: Math.floor(atk),
@@ -203,7 +204,7 @@ export function computeStats(save: PersistState, combo: number): DerivedStats {
     comboExp: tier.exp,
     comboEliteMul: tier.eliteMul,
     qiRegen,
-  }
+  })
 }
 
 export function emptyEquipment(): Record<SlotId, Item | null> {

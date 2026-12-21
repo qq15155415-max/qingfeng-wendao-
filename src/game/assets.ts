@@ -162,6 +162,15 @@ export const ASSET_PATHS = [
   'skills/skill_dugu-intent.webp',
   'skills/skill_iron-shirt.webp',
   'skills/skill_gale-qi.webp',
+  'sects_pets/sect_qinglian.webp',
+  'sects_pets/sect_cangming.webp',
+  'sects_pets/sect_xuanyang.webp',
+  'sects_pets/sect_hanshuang.webp',
+  'sects_pets/pet_0.webp',
+  'sects_pets/pet_1.webp',
+  'sects_pets/pet_2.webp',
+  'sects_pets/pet_3.webp',
+  'sects_pets/pet_4.webp',
 ] as const
 
 export type AssetPath = (typeof ASSET_PATHS)[number]

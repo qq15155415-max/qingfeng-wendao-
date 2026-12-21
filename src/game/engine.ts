@@ -45,7 +45,6 @@ import {
   comboTier,
   computeStats,
   dist,
-  enhanceChance,
   enhanceCost,
   expNeed,
   meridianChance,
@@ -56,7 +55,7 @@ import {
   realmNeed,
   totalMeridian,
 } from './formulas'
-import { addGem, ensureGems, firstOpenSocket, synthesizeGems, takeGem } from './gems'
+import { addGem, ensureGems, firstOpenSocket, synthesizeGems, synthesizeGemOnce, takeGem } from './gems'
 import { makeItem, rollRarity, sectWeaponName, strongerThanEquipped } from './loot'
 import {
   BASIC_STRIKE_ID,
@@ -88,6 +87,7 @@ import {
   npcMark,
   npcMatchesKey,
   questViews,
+  resolveNpcTarget,
   titleBadge,
 } from './quests'
 import { bestPlayerRank, buildLeaderboard } from './leaderboard'
@@ -114,6 +114,43 @@ import {
 } from './nav'
 import { drawWorld } from './render'
 import { writeSave } from './save'
+import {
+  PETS,
+  ensurePets,
+  feedCost,
+  petById,
+  petExpNeed,
+  rankCost,
+} from './pets'
+import {
+  ENHANCE_TRY_CAP,
+  LUCKY_MAX,
+  applyAffixes,
+  enhanceTries,
+  findGear,
+  forgeEnhanceChance,
+  forgeEnhanceCost,
+  gemSynthChance,
+  nextRarity,
+  removeGear,
+  resetAffixChance,
+  resetEnhanceChance,
+  rollAffixes,
+} from './forge'
+import {
+  ONLINE_MILESTONES,
+  SIGNIN_REWARDS,
+  bumpDaily,
+  dailyCount,
+  ensureDaily,
+  eventUnlocked,
+  eventsNeedDot,
+  isChestHour,
+  isDoubleExpHour,
+  isWorldBossHour,
+  TODAY_EVENTS,
+  DUNGEON_EVENTS,
+} from './events'
 import { JIANGHU_NAMES, layoutOf, portalLabel } from './world'
 import type {
   Afterimage,
@@ -155,6 +192,7 @@ import type {
   Telegraph,
   TitleId,
   WorldProp,
+  PetId,
 } from './types'
 
 interface InputState {
@@ -297,6 +335,13 @@ export class GameEngine {
   hoofFx: HoofFx[] = []
   hoofStrike = [0, 0, 0, 0]
   hoofIdleAcc = 0
+  petX = 0
+  petY = 0
+  petFaceRight = true
+  petAtkCd = 0
+  petDash = 0
+  eventChestsReady = false
+  worldBossReady = false
   logs: CombatLog[] = []
   destRing: DestRing | null = null
   pathWaypoints: { x: number; y: number }[] = []
@@ -345,6 +390,10 @@ export class GameEngine {
     this.audio.setMuted(save.muted)
     ensureSkillSave(this.save)
     ensureGems(this.save)
+    ensurePets(this.save)
+    ensureDaily(this.save)
+    this.petX = this.save.px ?? 1120
+    this.petY = this.save.py ?? 780
     this.stats = computeStats(save, 0)
     this.save.hp = clamp(this.save.hp, 1, this.stats.maxHp)
     this.save.mp = clamp(this.save.mp, 0, this.stats.maxMp)
@@ -353,6 +402,8 @@ export class GameEngine {
     const layout = layoutOf(this.save.mapId)
     this.px = save.px ?? layout.spawnX
     this.py = save.py ?? layout.spawnY
+    this.petX = this.px - 28
+    this.petY = this.py + 10
     this.mouseWorld = { x: this.px, y: this.py }
     this.loadMapActors()
     this.ribbons = makeRibbons(this.px, this.py)
@@ -751,6 +802,7 @@ export class GameEngine {
       this.save.xiuwei += DAILY_QUEST.xiuwei
       this.gainExp(DAILY_QUEST.exp)
       this.save.dailyDone = true
+      bumpDaily(this.save, 'daily-hunt')
       this.note('日常懸賞已了')
       this.pushLog('完成日常除魔懸賞', 'quest')
       this.audio.questComplete()
@@ -923,30 +975,7 @@ export class GameEngine {
       this.note('此部位尚未裝備')
       return
     }
-    if (item.enhance >= 15) {
-      this.note('已達強化上限 +15')
-      return
-    }
-    const cost = enhanceCost(item.enhance)
-    if (this.save.stones < cost.stones || this.save.gold < cost.gold) {
-      this.note('強化石或銅幣不足')
-      this.audio.fail()
-      return
-    }
-    this.save.stones -= cost.stones
-    this.save.gold -= cost.gold
-    if (Math.random() <= enhanceChance(item.enhance)) {
-      item.enhance += 1
-      this.gearFlash = 0.7
-      this.note(`${item.name} 強化成功 +${item.enhance}`)
-      this.audio.gearEnhance()
-    } else {
-      this.note(`${item.name} 強化失敗，材料已耗`)
-      this.audio.fail()
-    }
-    this.refreshStats()
-    this.persist()
-    this.emitHud()
+    this.forgeEnhance(item.id, 0)
   }
 
   upgradeMeridian(id: MeridianId): void {
@@ -1239,6 +1268,7 @@ export class GameEngine {
   }
 
   persist(): void {
+    ensureDaily(this.save)
     if (this.dungeon) {
       this.save.mapId = this.dungeon.returnMap
       this.save.px = this.dungeon.returnX
@@ -1442,6 +1472,20 @@ export class GameEngine {
         : null,
       escortQuality: escortQ,
       dungeonClears: { combo: 0, maze: 0, beasts: 0, ...(this.save.dungeonClears ?? {}) },
+      portraitId: this.save.portraitId ?? 0,
+      pets: (this.save.pets ?? []).map((p) => ({ ...p })),
+      activePetId: this.save.activePetId ?? null,
+      luckyCrystals: this.save.luckyCrystals ?? 0,
+      refineStones: this.save.refineStones ?? 0,
+      washStones: this.save.washStones ?? 0,
+      upgradeStones: this.save.upgradeStones ?? 0,
+      dailyKey: this.save.dailyKey ?? '',
+      dailyCounters: { ...(this.save.dailyCounters ?? {}) },
+      signInDay: this.save.signInDay ?? 0,
+      signInClaimed: this.save.signInClaimedKey === this.save.dailyKey,
+      onlineSecondsToday: this.save.onlineSecondsToday ?? 0,
+      onlineClaimed: [...(this.save.onlineClaimed ?? [])],
+      eventsDot: eventsNeedDot(this.save),
     }
   }
 
@@ -1691,6 +1735,10 @@ export class GameEngine {
   private update(dt: number): void {
     this.time += dt
     this.save.playTime += dt
+    ensureDaily(this.save)
+    this.save.onlineSecondsToday = (this.save.onlineSecondsToday ?? 0) + dt
+    this.updateCompanion(dt)
+    this.updateTimedEvents()
     this.toastLife = Math.max(0, this.toastLife - dt)
     this.hiddenFlash = Math.max(0, this.hiddenFlash - dt)
     this.rankToastCd = Math.max(0, this.rankToastCd - dt)
@@ -2371,8 +2419,14 @@ export class GameEngine {
       this.hitStop = Math.max(this.hitStop, 0.055)
     }
     if (this.dungeon) this.onDungeonKill()
-    const exp = Math.floor((e.boss ? 48 : 10) * (1 + this.save.level * 0.08) * (1 + this.stats.comboExp))
+    const exp = Math.floor((e.boss ? 48 : 10) * (1 + this.save.level * 0.08) * (1 + this.stats.comboExp) * (isDoubleExpHour() ? 2 : 1))
     this.gainExp(exp)
+    if (e.boss && isWorldBossHour() && dailyCount(this.save, 'worldboss') < 1) {
+      bumpDaily(this.save, 'worldboss')
+      addGem(this.save, 'ruby', 3, 1)
+      this.save.refineStones = (this.save.refineStones ?? 0) + 1
+      this.note('世界首領伏誅，獲得高階寶石與精煉石')
+    }
     this.save.gold += e.boss ? 40 + this.save.level * 4 : 3 + Math.floor(this.save.level * 0.6)
     this.save.qi += e.boss ? 10 : 1 + (Math.random() < 0.35 ? 1 : 0)
     this.save.xiuwei += e.boss ? 6 : Math.random() < 0.25 ? 1 : 0
@@ -2574,6 +2628,10 @@ export class GameEngine {
     } else if (drop.kind === 'gold') {
       this.save.gold += drop.amount
       this.note(`拾取銅錢 ×${drop.amount}`)
+      if (drop.label === '天降寶箱') {
+        bumpDaily(this.save, 'chests')
+        if (Math.random() < 0.45) this.save.luckyCrystals = (this.save.luckyCrystals ?? 0) + 1
+      }
     } else if (drop.kind === 'qi') {
       this.save.qi += drop.amount
       this.note('拾取真氣丹')
@@ -2583,6 +2641,10 @@ export class GameEngine {
     } else if (drop.kind === 'gem' && drop.gem) {
       addGem(this.save, drop.gem, drop.gemLv ?? 1, drop.amount)
       this.note(`拾取 ${drop.label}`)
+      if (drop.label === '天降寶箱') {
+        bumpDaily(this.save, 'chests')
+        if (Math.random() < 0.45) this.save.luckyCrystals = (this.save.luckyCrystals ?? 0) + 1
+      }
     } else if (drop.kind === 'copper') {
       this.save.copperMen = (this.save.copperMen ?? 0) + drop.amount
       this.note('拾取經脈銅人')
@@ -4212,6 +4274,15 @@ export class GameEngine {
       this.note('運鏢途中無法進入副本')
       return
     }
+    ensureDaily(this.save)
+    const cap = id === 'beasts' ? 2 : 3
+    const key = id === 'combo' ? 'dung-combo' : id === 'maze' ? 'dung-maze' : 'dung-beasts'
+    if (dailyCount(this.save, key) >= cap) {
+      this.note('今日次數已用完')
+      return
+    }
+    bumpDaily(this.save, key)
+    if (id === 'combo') bumpDaily(this.save, 'combo-trial')
     const def = DUNGEONS[id]
     this.pauseAutoQuest('自動任務已暫停')
     this.meditating = false
@@ -4392,6 +4463,12 @@ export class GameEngine {
       this.note('鏢車已在途中')
       return
     }
+    ensureDaily(this.save)
+    if (dailyCount(this.save, 'escort') >= 3) {
+      this.note('今日次數已用完')
+      return
+    }
+    bumpDaily(this.save, 'escort')
     const quality = this.save.escortQuality ?? 'white'
     this.pauseAutoQuest('自動任務已暫停')
     this.meditating = false
@@ -5124,6 +5201,8 @@ export class GameEngine {
       hidden: hidReady,
       martial: martialReady,
       enhance: enhanceReady,
+      pet: (this.save.pets ?? []).some((p) => p.owned && p.level < 10),
+      events: eventsNeedDot(this.save),
     }
   }
 
@@ -5208,6 +5287,508 @@ export class GameEngine {
     this.lastHitSfx = this.time
     if (crit) this.audio.crit()
     else this.audio.hit()
+  }
+
+  organizeBag(): void {
+    this.save.inventory.sort((a, b) => {
+      const ak = a.kind === 'skillbook' ? 1 : 0
+      const bk = b.kind === 'skillbook' ? 1 : 0
+      if (ak !== bk) return ak - bk
+      return (b.level + b.enhance) - (a.level + a.enhance)
+    })
+    this.note('行囊已整理')
+    this.persist()
+    this.emitHud()
+  }
+
+  forgeEnhance(itemId: string, lucky: number): void {
+    const found = findGear(this.save, itemId)
+    if (!found) {
+      this.note('請先放入裝備')
+      return
+    }
+    const item = found.item
+    if (enhanceTries(item) >= ENHANCE_TRY_CAP) {
+      this.note('強化等級達到10級以後裝備將無法再次強化')
+      return
+    }
+    const useLucky = Math.max(0, Math.min(LUCKY_MAX, lucky, this.save.luckyCrystals ?? 0))
+    const cost = forgeEnhanceCost(item)
+    if (this.save.stones < cost.stones || this.save.gold < cost.gold) {
+      this.note('金剛石或銅幣不足')
+      this.audio.fail()
+      return
+    }
+    this.save.stones -= cost.stones
+    this.save.gold -= cost.gold
+    this.save.qi = Math.max(0, this.save.qi - Math.min(this.save.qi, cost.qi))
+    if (useLucky) this.save.luckyCrystals = (this.save.luckyCrystals ?? 0) - useLucky
+    item.enhanceTries = enhanceTries(item) + 1
+    if (Math.random() <= forgeEnhanceChance(item, useLucky)) {
+      item.enhance += 1
+      this.gearFlash = 0.7
+      this.note(`${item.name} 強化成功 ★${item.enhance}`)
+      this.audio.gearEnhance()
+    } else {
+      item.enhanceFails = (item.enhanceFails ?? 0) + 1
+      this.note(`${item.name} 強化失敗，裝備屬性保持不變`)
+      this.audio.fail()
+    }
+    this.refreshStats()
+    this.persist()
+    this.emitHud()
+  }
+
+  forgeResetEnhance(itemId: string, lucky: number): void {
+    const found = findGear(this.save, itemId)
+    if (!found) {
+      this.note('請先放入裝備')
+      return
+    }
+    if ((this.save.washStones ?? 0) < 1) {
+      this.note('洗煉石不足')
+      this.audio.fail()
+      return
+    }
+    const useLucky = Math.max(0, Math.min(LUCKY_MAX, lucky, this.save.luckyCrystals ?? 0))
+    this.save.washStones = (this.save.washStones ?? 0) - 1
+    if (useLucky) this.save.luckyCrystals = (this.save.luckyCrystals ?? 0) - useLucky
+    this.save.qi = Math.max(0, this.save.qi - 9)
+    if (Math.random() <= resetEnhanceChance(useLucky)) {
+      found.item.enhance = 0
+      found.item.enhanceTries = 0
+      found.item.enhanceFails = 0
+      if (Math.random() < 0.18 + useLucky * 0.02) applyAffixes(found.item, rollAffixes(useLucky))
+      this.note(`${found.item.name} 強化等級已清零`)
+      this.audio.success()
+    } else if (Math.random() < Math.max(0.02, 0.1 - useLucky * 0.008)) {
+      removeGear(this.save, itemId)
+      this.note('重置失敗，裝備破碎消失')
+      this.audio.fail()
+    } else {
+      this.note('重置強化等級失敗')
+      this.audio.fail()
+    }
+    this.refreshStats()
+    this.persist()
+    this.emitHud()
+  }
+
+  forgeResetAffix(itemId: string, lucky: number): void {
+    const found = findGear(this.save, itemId)
+    if (!found) {
+      this.note('請先放入裝備')
+      return
+    }
+    if ((this.save.refineStones ?? 0) < 1) {
+      this.note('精煉石不足')
+      this.audio.fail()
+      return
+    }
+    const useLucky = Math.max(0, Math.min(LUCKY_MAX, lucky, this.save.luckyCrystals ?? 0))
+    this.save.refineStones = (this.save.refineStones ?? 0) - 1
+    if (useLucky) this.save.luckyCrystals = (this.save.luckyCrystals ?? 0) - useLucky
+    this.save.qi = Math.max(0, this.save.qi - 9)
+    if (Math.random() <= resetAffixChance(useLucky)) {
+      if (Math.random() < 0.35 + useLucky * 0.03) found.item.rarity = nextRarity(found.item.rarity, 1)
+      applyAffixes(found.item, rollAffixes(useLucky))
+      this.note(`${found.item.name} 附加屬性已重置`)
+      this.audio.success()
+    } else {
+      if (Math.random() < 0.25) found.item.rarity = nextRarity(found.item.rarity, -1)
+      this.note('重置附加屬性失敗')
+      this.audio.fail()
+    }
+    this.refreshStats()
+    this.persist()
+    this.emitHud()
+  }
+
+  socketGemAt(slot: SlotId, index: number, gem: GemId, lv: number): void {
+    ensureGems(this.save)
+    if (!this.save.equipment[slot]) {
+      this.note('此部位尚未裝備，無法鑲嵌')
+      return
+    }
+    if (this.save.sockets![slot]![index]) {
+      this.note('此孔已有寶石，請先摘除')
+      return
+    }
+    if (!takeGem(this.save, gem, lv, 1)) {
+      this.note('寶石不足')
+      this.audio.fail()
+      return
+    }
+    this.save.sockets![slot]![index] = { gem, lv }
+    this.refreshStats()
+    this.note(`${GEM_NAMES[gem]} Lv.${lv} 鑲嵌成功`)
+    this.audio.success()
+    this.persist()
+    this.emitHud()
+  }
+
+  synthGemOnce(gem: GemId, lv: number, lucky: number): void {
+    const useLucky = Math.max(0, Math.min(LUCKY_MAX, lucky, this.save.luckyCrystals ?? 0))
+    if (useLucky) this.save.luckyCrystals = (this.save.luckyCrystals ?? 0) - useLucky
+    const result = synthesizeGemOnce(this.save, gem, lv, gemSynthChance(lv, useLucky))
+    if (result.ok) {
+      this.note(`寶石合成成功，獲得${GEM_NAMES[gem]} Lv.${lv + 1}`)
+      this.audio.success()
+    } else if (result.refund) {
+      this.note('合成失敗，回收兩顆並退還一顆')
+      this.audio.fail()
+    } else {
+      this.note('需要三顆同級寶石')
+      this.audio.fail()
+    }
+    this.persist()
+    this.emitHud()
+  }
+
+  unlockPet(id: PetId): void {
+    ensurePets(this.save)
+    const pet = petById(this.save, id)
+    const def = PETS[id]
+    if (!pet || pet.owned) return
+    const byLevel = this.save.level >= def.unlockLevel
+    if (!byLevel && this.save.gold < def.unlockGold) {
+      this.note(def.unlockHint)
+      this.audio.fail()
+      return
+    }
+    if (!byLevel) this.save.gold -= def.unlockGold
+    pet.owned = true
+    this.note(`馴服靈寵：${def.name}`)
+    this.audio.success()
+    this.persist()
+    this.emitHud()
+  }
+
+  deployPet(id: PetId): void {
+    const pet = petById(this.save, id)
+    if (!pet?.owned) {
+      this.note('尚未擁有此靈寵')
+      return
+    }
+    this.save.activePetId = id
+    this.petX = this.px - 28
+    this.petY = this.py + 10
+    this.refreshStats()
+    this.note(`${PETS[id].name} 出戰`)
+    this.audio.ui()
+    this.persist()
+    this.emitHud()
+  }
+
+  recallPet(): void {
+    if (!this.save.activePetId) {
+      this.note('目前沒有出戰靈寵')
+      return
+    }
+    const name = PETS[this.save.activePetId].name
+    this.save.activePetId = null
+    this.refreshStats()
+    this.note(`${name} 已召回`)
+    this.persist()
+    this.emitHud()
+  }
+
+  feedPet(id: PetId): void {
+    const pet = petById(this.save, id)
+    if (!pet?.owned) return
+    const cost = feedCost(pet)
+    if (this.save.gold < cost.gold || this.save.pills < cost.pills) {
+      this.note('銀兩或進階丹不足')
+      this.audio.fail()
+      return
+    }
+    this.save.gold -= cost.gold
+    this.save.pills -= cost.pills
+    pet.exp += 24 + pet.level * 4
+    while (pet.exp >= petExpNeed(pet.level) && pet.level < 40) {
+      pet.exp -= petExpNeed(pet.level)
+      pet.level += 1
+      pet.insight = Math.min(100, pet.insight + 2)
+    }
+    this.refreshStats()
+    this.note(`${PETS[id].name} 馴養成功，等級 ${pet.level}`)
+    this.audio.success()
+    this.persist()
+    this.emitHud()
+  }
+
+  rankPet(id: PetId): void {
+    const pet = petById(this.save, id)
+    if (!pet?.owned) return
+    if (pet.rank >= 4) {
+      this.note('已達神品')
+      return
+    }
+    const cost = rankCost(pet)
+    if (this.save.gold < cost.gold || this.save.pills < cost.pills) {
+      this.note('銀兩或進階丹不足')
+      this.audio.fail()
+      return
+    }
+    this.save.gold -= cost.gold
+    this.save.pills -= cost.pills
+    pet.rank += 1
+    pet.aptAtk += 12
+    pet.aptDef += 10
+    pet.aptSpd += 10
+    pet.aptHp += 12
+    this.refreshStats()
+    this.note(`${PETS[id].name} 進階成功`)
+    this.audio.success()
+    this.persist()
+    this.emitHud()
+  }
+
+  travelToNpc(role: string): void {
+    const hit = resolveNpcTarget(this.save, role)
+    if (!hit) {
+      this.note('找不到發布人')
+      return
+    }
+    if (hit.mapId !== this.save.mapId) {
+      if (!this.save.unlockedMaps.includes(hit.mapId)) this.save.unlockedMaps.push(hit.mapId)
+      this.switchMap(hit.mapId, { x: hit.npc.x, y: hit.npc.y + 18 })
+    }
+    this.pathTo(hit.npc.x, hit.npc.y + 18)
+    this.pending = { kind: 'npc', id: hit.npc.id, x: hit.npc.x, y: hit.npc.y }
+    this.note(`自動尋路前往${hit.npc.name}`)
+  }
+
+  runEvent(action: string): void {
+    ensureDaily(this.save)
+    const row = [...TODAY_EVENTS, ...DUNGEON_EVENTS].find((e) => e.action === action || e.id === action)
+    if (row) {
+      const gate = eventUnlocked(this.save, row)
+      if (!gate.ok) {
+        this.note(gate.reason)
+        return
+      }
+    }
+    if (action === 'daily' || action === 'daily-hunt') {
+      this.travelToNpc('daily')
+      return
+    }
+    if (action === 'escort') {
+      this.travelToNpc('escort')
+      return
+    }
+    if (action === 'meditate') {
+      if (!this.meditating) this.toggleMeditate()
+      return
+    }
+    if (action === 'combo' || action === 'dungeon-combo' || action === 'combo-trial') {
+      this.enterDungeon('combo')
+      return
+    }
+    if (action === 'dungeon-maze') {
+      this.enterDungeon('maze')
+      return
+    }
+    if (action === 'dungeon-beasts') {
+      this.enterDungeon('beasts')
+      return
+    }
+    if (action === 'chests') {
+      this.spawnEventChests()
+      return
+    }
+    if (action === 'double') {
+      this.note(isDoubleExpHour() ? '雙倍收益進行中，斬妖經驗加倍' : '尚未到雙倍收益時段')
+      return
+    }
+    if (action === 'worldboss') {
+      this.spawnWorldBossEvent()
+    }
+  }
+
+  claimSignIn(): void {
+    ensureDaily(this.save)
+    if (this.save.signInClaimedKey === this.save.dailyKey) {
+      this.note('今日已簽到')
+      return
+    }
+    const day = ((this.save.signInDay ?? 0) % 7) + 1
+    const reward = SIGNIN_REWARDS[day - 1]!
+    this.save.gold += reward.gold ?? 0
+    this.save.stones += reward.stones ?? 0
+    this.save.luckyCrystals = (this.save.luckyCrystals ?? 0) + (reward.lucky ?? 0)
+    this.save.washStones = (this.save.washStones ?? 0) + (reward.wash ?? 0)
+    this.save.refineStones = (this.save.refineStones ?? 0) + (reward.refine ?? 0)
+    this.save.upgradeStones = (this.save.upgradeStones ?? 0) + (reward.upgrade ?? 0)
+    if (reward.gem) addGem(this.save, 'ruby', 1, 1)
+    this.save.signInDay = day
+    this.save.signInClaimedKey = this.save.dailyKey
+    this.note(`簽到成功，第${day}日：${reward.text}`)
+    this.audio.success()
+    this.persist()
+    this.emitHud()
+  }
+
+  claimOnline(sec: number): void {
+    ensureDaily(this.save)
+    const mile = ONLINE_MILESTONES.find((m) => m.sec === sec)
+    if (!mile) return
+    if ((this.save.onlineSecondsToday ?? 0) < sec) {
+      this.note('在線時長尚未達到')
+      return
+    }
+    if ((this.save.onlineClaimed ?? []).includes(sec)) {
+      this.note('此檔獎勵已領取')
+      return
+    }
+    this.save.gold += mile.gold ?? 0
+    this.save.qi += mile.qi ?? 0
+    this.save.stones += mile.stones ?? 0
+    this.save.luckyCrystals = (this.save.luckyCrystals ?? 0) + (mile.lucky ?? 0)
+    this.save.washStones = (this.save.washStones ?? 0) + (mile.wash ?? 0)
+    this.save.onlineClaimed = [...(this.save.onlineClaimed ?? []), sec]
+    this.note(`領取在線獎勵：${mile.label}`)
+    this.audio.success()
+    this.persist()
+    this.emitHud()
+  }
+
+  private updateCompanion(dt: number): void {
+    const pet = petById(this.save, this.save.activePetId)
+    if (!pet?.owned) return
+    const side = this.faceRight ? -1 : 1
+    const tx = this.px + side * (this.save.mounted ? 52 : 36)
+    const ty = this.py + 16
+    const dx = tx - this.petX
+    const dy = ty - this.petY
+    const distFollow = Math.hypot(dx, dy)
+    const speed = distFollow > 90 ? 220 : 140
+    if (distFollow > 2) {
+      this.petX += (dx / distFollow) * Math.min(distFollow, speed * dt)
+      this.petY += (dy / distFollow) * Math.min(distFollow, speed * dt)
+    }
+    if (Math.abs(dx) > 2) this.petFaceRight = dx > 0
+    this.petDash = Math.max(0, this.petDash - dt)
+    this.petAtkCd = Math.max(0, this.petAtkCd - dt)
+    if (this.petAtkCd > 0 || this.dead) return
+    const target = this.enemies.find((e) => e.alive && Math.hypot(e.x - this.px, e.y - this.py) < 210)
+    if (!target) return
+    this.petAtkCd = 1.55 - pet.rank * 0.12
+    this.petDash = 0.28
+    const ang = Math.atan2(target.y - this.petY, target.x - this.petX)
+    this.projectiles.push({
+      x: this.petX,
+      y: this.petY - 10,
+      vx: Math.cos(ang) * 380,
+      vy: Math.sin(ang) * 380,
+      life: 0.55,
+      radius: 12,
+      damage: this.stats.atk * (0.28 + pet.level * 0.012 + pet.rank * 0.04),
+      color: PETS[pet.id].color,
+      fromPlayer: true,
+      pet: true,
+    })
+    pet.exp += 2
+    if (pet.exp >= petExpNeed(pet.level) && pet.level < 40) {
+      pet.exp -= petExpNeed(pet.level)
+      pet.level += 1
+      this.refreshStats()
+    }
+  }
+
+  private updateTimedEvents(): void {
+    if (isChestHour() && dailyCount(this.save, 'chests') < 5 && !this.eventChestsReady) this.spawnEventChests()
+    if (isWorldBossHour() && dailyCount(this.save, 'worldboss') < 1 && !this.worldBossReady) this.spawnWorldBossEvent()
+    if (!isChestHour()) this.eventChestsReady = false
+    if (!isWorldBossHour()) this.worldBossReady = false
+  }
+
+  private spawnEventChests(): void {
+    if (!isChestHour()) {
+      this.note('尚未到天降寶箱時段')
+      return
+    }
+    if (this.eventChestsReady) {
+      this.note('寶箱已散落附近，請拾取')
+      return
+    }
+    this.eventChestsReady = true
+    for (let i = 0; i < 5; i++) {
+      const ang = (Math.PI * 2 * i) / 5
+      this.loot.push({
+        id: this.nextId++,
+        x: this.px + Math.cos(ang) * (70 + i * 8),
+        y: this.py + Math.sin(ang) * (50 + i * 6),
+        z: 18,
+        vx: 0,
+        vy: 0,
+        vz: 0,
+        settled: true,
+        kind: i % 2 === 0 ? 'gold' : 'gem',
+        amount: 18 + this.save.level * 2,
+        rarity: 'blue',
+        life: 90,
+        label: '天降寶箱',
+        gem: 'jade',
+        gemLv: 1,
+      })
+    }
+    this.note('天降寶箱已現世')
+  }
+
+  private spawnWorldBossEvent(): void {
+    if (!isWorldBossHour()) {
+      this.note('尚未到世界首領時段')
+      return
+    }
+    if (this.save.level < 20) {
+      this.note('需達 20 級方可挑戰世界首領')
+      return
+    }
+    if (this.enemies.some((e) => e.alive && e.boss && e.name.includes('世界'))) {
+      this.note('世界首領已現世')
+      return
+    }
+    this.worldBossReady = true
+    const layout = layoutOf(this.viewMapId())
+    this.enemies.push({
+      id: this.nextId++,
+      name: `世界首領・${layout.boss.name}`,
+      x: layout.boss.x,
+      y: layout.boss.y,
+      homeX: layout.boss.x,
+      homeY: layout.boss.y,
+      campId: 'worldboss',
+      hp: 900 + this.save.level * 80,
+      maxHp: 900 + this.save.level * 80,
+      atk: 28 + this.save.level * 2,
+      def: 12 + this.save.level,
+      spd: 70,
+      radius: 28,
+      boss: true,
+      elite: true,
+      level: Math.max(20, this.save.level),
+      color: '#8a2e16',
+      accent: '#ffb347',
+      attackCd: 0,
+      skillCd: 2,
+      hitFlash: 0,
+      slow: 0,
+      alive: true,
+      facing: 0,
+      faceRight: false,
+      sprite: 'boss',
+      aggro: false,
+      ai: 'idle',
+      patrolX: layout.boss.x,
+      patrolY: layout.boss.y,
+      idleTimer: 0,
+      respawn: 0,
+      tagged: false,
+      noRespawn: true,
+    })
+    this.pathTo(layout.boss.x, layout.boss.y + 24)
+    this.note('世界首領現世')
   }
 
   draw(): void {

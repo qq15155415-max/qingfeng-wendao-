@@ -328,6 +328,9 @@ export function CharacterPanel({
             <button type="button" className="btn gold" onClick={onEnhance}>
               前往強化
             </button>
+            <button type="button" className="btn jade" onClick={() => onOpen('pet')}>
+              靈寵
+            </button>
             <button type="button" className="btn ghost" onClick={onBag}>
               打開背包
             </button>

@@ -23,6 +23,9 @@ export type PanelId =
   | 'artifact'
   | 'hidden'
   | 'rank'
+  | 'pet'
+  | 'events'
+export type PetId = 'linghu' | 'baiyuan' | 'jindiao' | 'linggui' | 'huofeng'
 export type CursorKind = 'default' | 'attack' | 'talk' | 'loot' | 'portal'
 export type NpcMark = '' | '!' | '?'
 export type QuestKind = 'talk' | 'kill' | 'enhance' | 'boss' | 'travel' | 'upgrade' | 'daily'
@@ -118,6 +121,22 @@ export interface Item {
   crit: number
   kind?: 'equip' | 'skillbook'
   skillId?: string
+  enhanceTries?: number
+  enhanceFails?: number
+  bonusAffixes?: { key: string; value: number }[]
+}
+
+export interface PetState {
+  id: PetId
+  owned: boolean
+  level: number
+  exp: number
+  rank: number
+  insight: number
+  aptAtk: number
+  aptDef: number
+  aptSpd: number
+  aptHp: number
 }
 
 export type GemBag = Record<GemId, [number, number, number, number, number]>
@@ -191,6 +210,19 @@ export interface PersistState {
   titleId?: TitleId
   unlockedTitles?: TitleId[]
   bestRank?: number
+  portraitId?: number
+  pets?: PetState[]
+  activePetId?: PetId | null
+  luckyCrystals?: number
+  refineStones?: number
+  washStones?: number
+  upgradeStones?: number
+  dailyKey?: string
+  dailyCounters?: Record<string, number>
+  signInDay?: number
+  signInClaimedKey?: string
+  onlineSecondsToday?: number
+  onlineClaimed?: number[]
 }
 
 export interface DerivedStats {
@@ -416,11 +448,27 @@ export interface HudSnapshot {
     hidden: boolean
     martial: boolean
     enhance: boolean
+    pet: boolean
+    events: boolean
   }
   dungeon: DungeonHud | null
   escort: EscortHud | null
   escortQuality: CartQuality
   dungeonClears: Record<DungeonId, number>
+  portraitId: number
+  pets: PetState[]
+  activePetId: PetId | null
+  luckyCrystals: number
+  refineStones: number
+  washStones: number
+  upgradeStones: number
+  dailyKey: string
+  dailyCounters: Record<string, number>
+  signInDay: number
+  signInClaimed: boolean
+  onlineSecondsToday: number
+  onlineClaimed: number[]
+  eventsDot: boolean
 }
 
 export interface FloatText {
@@ -554,6 +602,7 @@ export interface Projectile {
   hiddenId?: HiddenId
   poison?: boolean
   bleed?: boolean
+  pet?: boolean
 }
 
 export interface Telegraph {

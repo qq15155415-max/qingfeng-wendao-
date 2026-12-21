@@ -95,6 +95,23 @@ export function synthesizeGems(save: PersistState): number {
   return made
 }
 
+export function synthesizeGemOnce(
+  save: PersistState,
+  gem: GemId,
+  lv: number,
+  chance: number,
+): { ok: boolean; refund: number; remain: number } {
+  ensureGems(save)
+  if (lv < 1 || lv >= GEM_MAX_LV) return { ok: false, refund: 0, remain: gemCount(save, gem, lv) }
+  if (!takeGem(save, gem, lv, 3)) return { ok: false, refund: 0, remain: gemCount(save, gem, lv) }
+  if (Math.random() <= chance) {
+    addGem(save, gem, lv + 1, 1)
+    return { ok: true, refund: 0, remain: gemCount(save, gem, lv) }
+  }
+  addGem(save, gem, lv, 1)
+  return { ok: false, refund: 1, remain: gemCount(save, gem, lv) }
+}
+
 export function firstOpenSocket(save: PersistState, slot: SlotId): number {
   ensureGems(save)
   return (save.sockets![slot] ?? []).findIndex((s) => !s)
