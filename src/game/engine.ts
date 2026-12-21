@@ -45,6 +45,7 @@ import {
   comboTier,
   computeStats,
   dist,
+  emptyEquipment,
   enhanceCost,
   expNeed,
   meridianChance,
@@ -387,7 +388,10 @@ export class GameEngine {
     this.canvas = canvas
     this.ctx = ctx
     this.save = save
-    this.audio.setMuted(save.muted)
+    this.audio.setMuted(!!save.muted)
+    if (!this.save.equipment) this.save.equipment = emptyEquipment()
+    else this.save.equipment = { ...emptyEquipment(), ...this.save.equipment }
+    this.save.qinggongTier = Math.max(0, Math.min(QINGGONG.length - 1, this.save.qinggongTier ?? 0))
     ensureSkillSave(this.save)
     ensureGems(this.save)
     ensurePets(this.save)
@@ -395,10 +399,10 @@ export class GameEngine {
     this.petX = this.save.px ?? 1120
     this.petY = this.save.py ?? 780
     this.stats = computeStats(save, 0)
-    this.save.hp = clamp(this.save.hp, 1, this.stats.maxHp)
-    this.save.mp = clamp(this.save.mp, 0, this.stats.maxMp)
+    this.save.hp = clamp(this.save.hp ?? 1, 1, this.stats.maxHp)
+    this.save.mp = clamp(this.save.mp ?? 0, 0, this.stats.maxMp)
     this.syncTitlesAndRanks()
-    this.stamina = QINGGONG[this.save.qinggongTier]!.stamina
+    this.stamina = (QINGGONG[this.save.qinggongTier] ?? QINGGONG[0]!).stamina
     const layout = layoutOf(this.save.mapId)
     this.px = save.px ?? layout.spawnX
     this.py = save.py ?? layout.spawnY

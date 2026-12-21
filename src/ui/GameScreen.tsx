@@ -71,11 +71,18 @@ export function GameScreen({ save, onReset }: Props) {
   const [stick, setStick] = useState({ x: 0, y: 0 })
   const [questOpen, setQuestOpen] = useState(() => window.innerWidth > 820)
   const [logOpen, setLogOpen] = useState(() => window.innerWidth > 820)
+  const [bootError, setBootError] = useState('')
 
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
-    const engine = new GameEngine(canvas, save)
+    let engine: GameEngine
+    try {
+      engine = new GameEngine(canvas, save)
+    } catch (err) {
+      setBootError(err instanceof Error ? err.message : '江湖開啟失敗')
+      return
+    }
     engineRef.current = engine
     setEngine(engine)
     engine.onHud = (snap) => {
@@ -206,6 +213,18 @@ export function GameScreen({ save, onReset }: Props) {
         onPointerMove={onCanvasMove}
         onContextMenu={(e) => e.preventDefault()}
       />
+      {bootError && (
+        <div className="loading-screen">
+          <div className="loading-card ornate">
+            <p className="eyebrow">江湖未啟</p>
+            <h1>青鋒問道</h1>
+            <p className="lead">{bootError}</p>
+            <button type="button" className="btn gold wide" onClick={() => window.location.reload()}>
+              重新展開畫卷
+            </button>
+          </div>
+        </div>
+      )}
 
       {hud && (
         <>
