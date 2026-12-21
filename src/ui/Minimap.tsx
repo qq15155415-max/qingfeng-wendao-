@@ -70,6 +70,22 @@ function drawRadar(
   const toX = (x: number) => cx - radius + (x / frame.worldW) * radius * 2
   const toY = (y: number) => cy - radius + (y / frame.worldH) * radius * 2
 
+  if (frame.mapId === 'bamboo' && !frame.dungeon) {
+    const sx = toX(frame.worldW * 0.455)
+    const sy = toY(frame.worldH * 0.485)
+    const srx = (frame.worldW * 0.205 / frame.worldW) * radius * 2
+    const sry = (frame.worldH * 0.225 / frame.worldH) * radius * 2
+    ctx.save()
+    ctx.fillStyle = 'rgba(92, 186, 132, 0.28)'
+    ctx.strokeStyle = 'rgba(168, 220, 176, 0.85)'
+    ctx.lineWidth = 1.4
+    ctx.beginPath()
+    ctx.ellipse(sx, sy, srx, sry, 0, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.stroke()
+    ctx.restore()
+  }
+
   const paintDot = (d: MinimapDot) => {
     const x = toX(d.x)
     const y = toY(d.y)
@@ -269,6 +285,7 @@ export function Minimap({ engine, hud, onOpenMap }: Props) {
         <span>
           ({Math.round(hud.px)}, {Math.round(hud.py)})
         </span>
+        <em className={`aojian-zone-pill ${hud.inSafeZone ? 'safe' : 'wild'}`}>{hud.inSafeZone ? '安全區' : '戰鬥區'}</em>
       </div>
       <div className="aojian-minimap-stage">
         <button className="aojian-mini-btn west-n" onClick={onOpenMap} title="江湖地圖">

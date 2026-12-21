@@ -8,6 +8,7 @@ import type { GameEngine } from '../game/engine'
 import type { GemId, HudSnapshot, Item, PanelId, SlotId } from '../game/types'
 import { GearIcon } from './GearIcon'
 import { LiveHeroPreviewCanvas } from './LiveHeroPreviewCanvas'
+import { APPEARANCE_TIER_NAMES, computeHeroAppearanceTier } from '../game/heroAppearance'
 
 type ExtraId = 'mount' | 'bow' | 'meridian' | 'qinggong' | 'title' | 'rank'
 
@@ -146,6 +147,7 @@ export function CharacterPanel({
   const martialNow = ranks.reduce((a, b) => a + b, 0)
   const martialMax = MARTIAL_SKILLS.length * 10
   const martialPct = martialMax > 0 ? (martialNow / martialMax) * 100 : 0
+  const appearanceTier = computeHeroAppearanceTier(engine.save)
 
   const combatRows: { label: string; value: string; speed?: boolean }[] = [
     { label: '生命上限', value: String(Math.round(hud.maxHp)) },
@@ -170,7 +172,7 @@ export function CharacterPanel({
   ]
 
   return (
-    <div className="aojian-char">
+    <div className="aojian-char" data-appearance-tier={appearanceTier}>
       <header className="aojian-char-title">
         <h2>人物屬性</h2>
         <button type="button" className="aojian-char-close" onClick={onClose} aria-label="關閉">
@@ -263,6 +265,7 @@ export function CharacterPanel({
             <div className="aojian-hero-well">
               <LiveHeroPreviewCanvas engine={engine} />
             </div>
+            <p className="hero-appearance-caption">{APPEARANCE_TIER_NAMES[appearanceTier]}</p>
             <div className="aojian-relic-row">
               <span className="aojian-cloud-orn left" />
               <button type="button" className="aojian-relic-slot" onClick={onArtifact} title="神器">

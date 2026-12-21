@@ -101,6 +101,10 @@ export interface MapDef {
     | 'maps/map_bamboo_valley.webp'
     | 'maps/map_kunlun_snow.webp'
     | 'maps/map_city_hd.webp'
+    | 'maps/map_qingyun_city.webp'
+    | 'maps/map_bamboo_forest.webp'
+    | 'maps/map_taohua_valley.webp'
+    | 'maps/map_flame_peak.webp'
     | 'v3/map_city_plaza.webp'
     | 'v3/map_desert_camp.webp'
     | 'v3/map_dungeon_arena.webp'
@@ -366,6 +370,8 @@ export interface HudSnapshot {
   mapId: MapId
   mapName: string
   zoneName: string
+  inSafeZone: boolean
+  appearanceTier: 0 | 1 | 2 | 3
   unlockedMaps: MapId[]
   combo: number
   comboTimer: number
@@ -792,6 +798,13 @@ export interface PortalDef {
   recLevel: number
 }
 
+export interface SafeEllipseDef {
+  x: number
+  y: number
+  rx: number
+  ry: number
+}
+
 export interface MapLayout {
   spawnX: number
   spawnY: number
@@ -802,6 +815,7 @@ export interface MapLayout {
   portals: PortalDef[]
   roads: { x: number; y: number }[][]
   boss: { name: string; x: number; y: number }
+  safeEllipse?: SafeEllipseDef | null
 }
 
 export interface PendingAction {

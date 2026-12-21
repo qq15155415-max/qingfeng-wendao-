@@ -29,6 +29,9 @@ function hudUnchanged(a: HudSnapshot, b: HudSnapshot): boolean {
     a.autoBattle === b.autoBattle &&
     a.muted === b.muted &&
     a.mapId === b.mapId &&
+    a.inSafeZone === b.inSafeZone &&
+    a.appearanceTier === b.appearanceTier &&
+    a.zoneName === b.zoneName &&
     a.facing === b.facing &&
     a.target?.hp === b.target?.hp &&
     a.target?.id === b.target?.id &&

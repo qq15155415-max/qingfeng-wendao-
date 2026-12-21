@@ -1,4 +1,5 @@
 import { MAP_LINKS, MAPS, WORLD_H, WORLD_SCALE_X, WORLD_SCALE_Y, WORLD_W } from './data'
+import { isPaintedMap, pctPoint, pctX, pctY, qingyunSafeEllipse } from './mapSpace'
 import type { MapId, MapLayout, NpcDef, PortalDef } from './types'
 
 function sx(x: number): number {
@@ -12,57 +13,75 @@ function scaleNpc(n: NpcDef): NpcDef {
   return { ...n, x: sx(n.x), y: sy(n.y) }
 }
 
+function npcAt(
+  mapId: MapId,
+  def: Omit<NpcDef, 'x' | 'y'> & { xPercent: number; yPercent: number },
+): NpcDef {
+  const p = pctPoint(mapId, def.xPercent, def.yPercent)
+  return { ...def, x: p.x, y: p.y }
+}
+
 const BAMBOO_NPCS: NpcDef[] = [
-  {
+  npcAt('bamboo', {
     id: 'chief',
     name: '青雲村長',
     title: '青雲城',
-    x: 1308,
-    y: 584,
+    xPercent: 45.5,
+    yPercent: 31.5,
     portrait: 'portraits/portrait_qinglian.webp',
     role: 'chief',
     sect: 'qinglian',
-  },
-  {
+  }),
+  npcAt('bamboo', {
+    id: 'bounty',
+    name: '懸賞使者',
+    title: '江湖懸賞',
+    xPercent: 34.2,
+    yPercent: 36.8,
+    portrait: 'portraits/portrait_cangming.webp',
+    role: 'daily',
+    sect: 'cangming',
+  }),
+  npcAt('bamboo', {
     id: 'smith',
     name: '鍛造師・鐵山',
     title: '百鍊坊',
-    x: 1634,
-    y: 746,
+    xPercent: 29.4,
+    yPercent: 47.2,
     portrait: 'portraits/portrait_xuanyang.webp',
     role: 'smith',
     sect: 'xuanyang',
-  },
-  {
-    id: 'tamer',
-    name: '馴獸使者',
-    title: '馬廄',
-    x: 746,
-    y: 934,
-    portrait: 'portraits/portrait_hanshuang.webp',
-    role: 'mount',
-    sect: 'hanshuang',
-  },
-  {
+  }),
+  npcAt('bamboo', {
     id: 'lore',
     name: '江湖百曉生',
     title: '說書人',
-    x: 724,
-    y: 584,
+    xPercent: 60.8,
+    yPercent: 37.4,
     portrait: 'portraits/portrait_cangming.webp',
     role: 'lore',
     sect: 'cangming',
-  },
-  {
+  }),
+  npcAt('bamboo', {
+    id: 'tamer',
+    name: '馴獸使者',
+    title: '馬廄',
+    xPercent: 32.6,
+    yPercent: 60.4,
+    portrait: 'portraits/portrait_hanshuang.webp',
+    role: 'mount',
+    sect: 'hanshuang',
+  }),
+  npcAt('bamboo', {
     id: 'escort',
     name: '總鏢頭・鎮遠',
     title: '青雲鏢局',
-    x: 1494,
-    y: 980,
+    xPercent: 58.6,
+    yPercent: 61.8,
     portrait: 'portraits/portrait_xuanyang.webp',
     role: 'escort',
     sect: 'xuanyang',
-  },
+  }),
 ]
 
 function villageNpcs(prefix: string, ox: number, oy: number, chiefName: string): NpcDef[] {
@@ -139,6 +158,7 @@ function scaleLayout(layout: MapLayout): MapLayout {
     boss: { ...layout.boss, x: sx(layout.boss.x), y: sy(layout.boss.y) },
     npcs: layout.npcs.map(scaleNpc),
     portals: layout.portals.map((p) => ({ ...p, x: sx(p.x), y: sy(p.y) })),
+    safeEllipse: layout.safeEllipse ?? null,
   }
 }
 
@@ -147,71 +167,22 @@ const RAW_LAYOUTS: Record<MapId, MapLayout> = {
     spawnX: 1120,
     spawnY: 700,
     safeName: '青雲城',
-    zones: [
-      { id: 'safe', name: '青雲城', kind: 'safe', x: 1120, y: 700, radius: 280 },
-      { id: 'bandit', name: '橋頭刀客', kind: 'camp', x: 430, y: 980, radius: 110 },
-      { id: 'serpent', name: '東階蛇影', kind: 'camp', x: 1380, y: 1160, radius: 110 },
-      { id: 'golem', name: '北坪石衛', kind: 'camp', x: 1680, y: 560, radius: 100 },
-      { id: 'boss', name: '鎮守祭壇', kind: 'boss', x: 1280, y: 400, radius: 140 },
-    ],
-    camps: [
-      { id: 'bandit', name: '橋頭刀客', x: 430, y: 980, radius: 96, count: 14, mobName: '落草山賊', sprite: 'bandit' },
-      { id: 'serpent', name: '東階蛇影', x: 1380, y: 1160, radius: 96, count: 15, mobName: '碧鱗妖蛇', sprite: 'serpent' },
-      { id: 'golem', name: '北坪石衛', x: 1680, y: 560, radius: 88, count: 14, mobName: '青竹石衛', sprite: 'golem' },
-    ],
-    npcs: BAMBOO_NPCS,
-    portals: portals([
-      { id: 'to-desert', x: 1880, y: 700, dest: 'desert', recLevel: 5 },
-      { id: 'to-grove', x: 760, y: 980, dest: 'grove', recLevel: 6 },
-      { id: 'to-peach', x: 1680, y: 980, dest: 'peach', recLevel: 10 },
-    ]),
-    roads: [
-      [
-        { x: 760, y: 980 },
-        { x: 960, y: 820 },
-        { x: 1120, y: 700 },
-      ],
-      [
-        { x: 1120, y: 700 },
-        { x: 1400, y: 820 },
-        { x: 1680, y: 980 },
-      ],
-      [
-        { x: 1120, y: 700 },
-        { x: 1280, y: 500 },
-        { x: 1280, y: 400 },
-      ],
-    ],
+    zones: [],
+    camps: [],
+    npcs: [],
+    portals: [],
+    roads: [],
     boss: { name: '竹林鎮守', x: 1280, y: 400 },
   },
   grove: {
     spawnX: 420,
     spawnY: 780,
-    safeName: '竹林山門',
-    zones: [
-      { id: 'safe', name: '竹林山門', kind: 'safe', x: 420, y: 780, radius: 220 },
-      { id: 'bandit', name: '竹蔭刀客', kind: 'camp', x: 860, y: 520, radius: 150 },
-      { id: 'serpent', name: '青葉蛇窟', kind: 'camp', x: 1480, y: 820, radius: 150 },
-      { id: 'golem', name: '竹傀古陣', kind: 'camp', x: 1620, y: 460, radius: 148 },
-      { id: 'boss', name: '竹塚劍台', kind: 'boss', x: 1120, y: 400, radius: 160 },
-    ],
-    camps: [
-      { id: 'bandit', name: '竹蔭刀客', x: 860, y: 520, radius: 132, count: 14, mobName: '竹林刀客', sprite: 'bandit' },
-      { id: 'serpent', name: '青葉蛇窟', x: 1480, y: 820, radius: 132, count: 15, mobName: '青葉蛇', sprite: 'serpent' },
-      { id: 'golem', name: '竹傀古陣', x: 1620, y: 460, radius: 128, count: 14, mobName: '竹傀', sprite: 'golem' },
-    ],
-    npcs: villageNpcs('grove', 420, 780, '守林道人'),
-    portals: portals([
-      { id: 'to-bamboo', x: 180, y: 760, dest: 'bamboo', recLevel: 1 },
-      { id: 'to-valley', x: 2060, y: 640, dest: 'valley', recLevel: 22 },
-    ]),
-    roads: [
-      [
-        { x: 280, y: 900 },
-        { x: 640, y: 760 },
-        { x: 980, y: 620 },
-      ],
-    ],
+    safeName: '竹林秘境',
+    zones: [],
+    camps: [],
+    npcs: [],
+    portals: [],
+    roads: [],
     boss: { name: '竹塚劍魂', x: 1120, y: 400 },
   },
   desert: {
@@ -278,64 +249,24 @@ const RAW_LAYOUTS: Record<MapId, MapLayout> = {
   altar: {
     spawnX: 1120,
     spawnY: 700,
-    safeName: '祭壇外圍',
-    zones: [
-      { id: 'safe', name: '祭壇外圍', kind: 'safe', x: 1120, y: 700, radius: 200 },
-      { id: 'golem', name: '傀儡古陣', kind: 'camp', x: 760, y: 520, radius: 150 },
-      { id: 'serpent', name: '血符蛇窟', kind: 'camp', x: 1480, y: 760, radius: 150 },
-      { id: 'bandit', name: '祭司營地', kind: 'camp', x: 1500, y: 460, radius: 148 },
-      { id: 'boss', name: '鎮殿魔壇', kind: 'boss', x: 1120, y: 400, radius: 150 },
-    ],
-    camps: [
-      { id: 'golem', name: '傀儡古陣', x: 760, y: 520, radius: 132, count: 14, mobName: '祭壇傀儡', sprite: 'golem' },
-      { id: 'serpent', name: '血符蛇窟', x: 1480, y: 760, radius: 132, count: 16, mobName: '血符妖蛇', sprite: 'serpent' },
-      { id: 'bandit', name: '祭司營地', x: 1500, y: 460, radius: 128, count: 15, mobName: '玄冥祭司', sprite: 'bandit' },
-    ],
-    npcs: villageNpcs('altar', 1120, 700, '守壇道人'),
-    portals: portals([{ id: 'to-frost', x: 180, y: 640, dest: 'frost', recLevel: 10 }]),
-    roads: [
-      [
-        { x: 360, y: 1100 },
-        { x: 680, y: 900 },
-        { x: 980, y: 720 },
-      ],
-    ],
-    boss: { name: '鎮殿魔王', x: 1120, y: 400 },
+    safeName: '炎魔火山',
+    zones: [],
+    camps: [],
+    npcs: [],
+    portals: [],
+    roads: [],
+    boss: { name: '炎魔殿主', x: 1120, y: 400 },
   },
   peach: {
     spawnX: 700,
     spawnY: 620,
-    safeName: '桃花渡口',
-    zones: [
-      { id: 'safe', name: '桃花渡口', kind: 'safe', x: 700, y: 620, radius: 240 },
-      { id: 'bandit', name: '太湖水寨', kind: 'camp', x: 380, y: 860, radius: 160 },
-      { id: 'serpent', name: '畫舫劍奴', kind: 'camp', x: 1180, y: 900, radius: 150 },
-      { id: 'golem', name: '石橋伏兵', kind: 'camp', x: 1560, y: 420, radius: 148 },
-      { id: 'boss', name: '浪人碼頭', kind: 'boss', x: 1760, y: 760, radius: 160 },
-    ],
-    camps: [
-      { id: 'bandit', name: '太湖水寨', x: 380, y: 860, radius: 140, count: 15, mobName: '太湖水賊', sprite: 'bandit' },
-      { id: 'serpent', name: '畫舫劍奴', x: 1180, y: 900, radius: 136, count: 15, mobName: '桃花劍奴', sprite: 'serpent' },
-      { id: 'golem', name: '石橋伏兵', x: 1560, y: 420, radius: 128, count: 14, mobName: '桃花劍奴', sprite: 'golem', elite: true },
-    ],
-    npcs: villageNpcs('peach', 700, 620, '渡口船娘'),
-    portals: portals([
-      { id: 'to-bamboo', x: 220, y: 600, dest: 'bamboo', recLevel: 1 },
-      { id: 'to-valley', x: 2060, y: 380, dest: 'valley', recLevel: 22 },
-    ]),
-    roads: [
-      [
-        { x: 320, y: 720 },
-        { x: 700, y: 620 },
-        { x: 1120, y: 760 },
-      ],
-      [
-        { x: 1120, y: 760 },
-        { x: 1560, y: 520 },
-        { x: 1960, y: 420 },
-      ],
-    ],
-    boss: { name: '血手浪人', x: 1760, y: 760 },
+    safeName: '桃花幽谷',
+    zones: [],
+    camps: [],
+    npcs: [],
+    portals: [],
+    roads: [],
+    boss: { name: '桃花谷主', x: 1760, y: 760 },
   },
   valley: {
     spawnX: 460,
@@ -400,8 +331,246 @@ const RAW_LAYOUTS: Record<MapId, MapLayout> = {
   },
 }
 
+function paintedLayouts(): Record<'bamboo' | 'grove' | 'peach' | 'altar', MapLayout> {
+  const citySafe = qingyunSafeEllipse()
+  const citySpawn = pctPoint('bamboo', 45.5, 48.5)
+  const groveSpawn = pctPoint('grove', 28, 76)
+  const peachSpawn = pctPoint('peach', 36, 62)
+  const flameSpawn = pctPoint('altar', 26, 54)
+  const flameBoss = pctPoint('altar', 64, 46)
+  return {
+    bamboo: {
+      spawnX: citySpawn.x,
+      spawnY: citySpawn.y,
+      safeName: '安全區',
+      safeEllipse: citySafe,
+      zones: [
+        { id: 'safe', name: '安全區', kind: 'safe', x: citySafe.x, y: citySafe.y, radius: Math.round((citySafe.rx + citySafe.ry) / 2) },
+        { id: 'bandit', name: '南郊山賊', kind: 'camp', x: pctX('bamboo', 42), y: pctY('bamboo', 86), radius: 120 },
+        { id: 'serpent', name: '東橋蛇影', kind: 'camp', x: pctX('bamboo', 90), y: pctY('bamboo', 36), radius: 110 },
+        { id: 'golem', name: '東岸石衛', kind: 'camp', x: pctX('bamboo', 90), y: pctY('bamboo', 70), radius: 110 },
+        { id: 'boss', name: '南郊鎮守', kind: 'boss', x: pctX('bamboo', 54), y: pctY('bamboo', 88), radius: 130 },
+      ],
+      camps: [
+        { id: 'bandit', name: '南郊山賊', x: pctX('bamboo', 42), y: pctY('bamboo', 86), radius: 108, count: 14, mobName: '落草山賊', sprite: 'bandit' },
+        { id: 'serpent', name: '東橋蛇影', x: pctX('bamboo', 90), y: pctY('bamboo', 36), radius: 96, count: 15, mobName: '碧鱗妖蛇', sprite: 'serpent' },
+        { id: 'golem', name: '東岸石衛', x: pctX('bamboo', 90), y: pctY('bamboo', 70), radius: 96, count: 14, mobName: '青竹石衛', sprite: 'golem' },
+      ],
+      npcs: BAMBOO_NPCS,
+      portals: portals([
+        { id: 'to-grove', ...pctPoint('bamboo', 12, 50), dest: 'grove', recLevel: 6 },
+        { id: 'to-desert', ...pctPoint('bamboo', 93.5, 50), dest: 'desert', recLevel: 5 },
+        { id: 'to-peach', ...pctPoint('bamboo', 46, 93), dest: 'peach', recLevel: 10 },
+      ]),
+      roads: [
+        [pctPoint('bamboo', 12, 50), pctPoint('bamboo', 28, 49), citySpawn],
+        [citySpawn, pctPoint('bamboo', 68, 50), pctPoint('bamboo', 93.5, 50)],
+        [citySpawn, pctPoint('bamboo', 45.5, 73), pctPoint('bamboo', 46, 93)],
+      ],
+      boss: { name: '竹林鎮守', ...pctPoint('bamboo', 54, 88) },
+    },
+    grove: {
+      spawnX: groveSpawn.x,
+      spawnY: groveSpawn.y,
+      safeName: '竹林秘境',
+      safeEllipse: null,
+      zones: [
+        { id: 'bandit', name: '竹蔭刀客', kind: 'camp', x: pctX('grove', 52), y: pctY('grove', 52), radius: 140 },
+        { id: 'serpent', name: '青葉蛇窟', kind: 'camp', x: pctX('grove', 74), y: pctY('grove', 78), radius: 130 },
+        { id: 'golem', name: '竹傀古陣', kind: 'camp', x: pctX('grove', 70), y: pctY('grove', 28), radius: 128 },
+        { id: 'boss', name: '竹塚劍台', kind: 'boss', x: pctX('grove', 52), y: pctY('grove', 34), radius: 150 },
+      ],
+      camps: [
+        { id: 'bandit', name: '竹蔭刀客', x: pctX('grove', 52), y: pctY('grove', 52), radius: 124, count: 14, mobName: '竹林刀客', sprite: 'bandit' },
+        { id: 'serpent', name: '青葉蛇窟', x: pctX('grove', 74), y: pctY('grove', 78), radius: 112, count: 15, mobName: '青葉蛇', sprite: 'serpent' },
+        { id: 'golem', name: '竹傀古陣', x: pctX('grove', 70), y: pctY('grove', 28), radius: 112, count: 14, mobName: '竹傀', sprite: 'golem' },
+      ],
+      npcs: [
+        npcAt('grove', {
+          id: 'grove-chief',
+          name: '守林道人',
+          title: '驛丞',
+          xPercent: 24,
+          yPercent: 28,
+          portrait: 'portraits/portrait_qinglian.webp',
+          role: 'chief',
+          sect: 'qinglian',
+        }),
+        npcAt('grove', {
+          id: 'grove-smith',
+          name: '鍛造師・鐵山',
+          title: '隨營鐵匠',
+          xPercent: 30,
+          yPercent: 22,
+          portrait: 'portraits/portrait_xuanyang.webp',
+          role: 'smith',
+          sect: 'xuanyang',
+        }),
+        npcAt('grove', {
+          id: 'grove-tamer',
+          name: '馴獸使者',
+          title: '馬廄',
+          xPercent: 18,
+          yPercent: 26,
+          portrait: 'portraits/portrait_hanshuang.webp',
+          role: 'mount',
+          sect: 'hanshuang',
+        }),
+        npcAt('grove', {
+          id: 'grove-lore',
+          name: '江湖百曉生',
+          title: '說書人',
+          xPercent: 27,
+          yPercent: 34,
+          portrait: 'portraits/portrait_cangming.webp',
+          role: 'lore',
+          sect: 'cangming',
+        }),
+      ],
+      portals: portals([
+        { id: 'to-bamboo', ...pctPoint('grove', 18, 82), dest: 'bamboo', recLevel: 1 },
+        { id: 'to-valley', ...pctPoint('grove', 86, 42), dest: 'valley', recLevel: 22 },
+      ]),
+      roads: [[groveSpawn, pctPoint('grove', 40, 64), pctPoint('grove', 52, 52)]],
+      boss: { name: '竹塚劍魂', ...pctPoint('grove', 52, 34) },
+    },
+    peach: {
+      spawnX: peachSpawn.x,
+      spawnY: peachSpawn.y,
+      safeName: '桃花幽谷',
+      safeEllipse: null,
+      zones: [
+        { id: 'bandit', name: '落英刀客', kind: 'camp', x: pctX('peach', 22), y: pctY('peach', 78), radius: 130 },
+        { id: 'serpent', name: '水榭劍奴', kind: 'camp', x: pctX('peach', 76), y: pctY('peach', 24), radius: 120 },
+        { id: 'golem', name: '石橋伏兵', kind: 'camp', x: pctX('peach', 58), y: pctY('peach', 56), radius: 110 },
+        { id: 'boss', name: '比武石坪', kind: 'boss', x: pctX('peach', 38), y: pctY('peach', 42), radius: 140 },
+      ],
+      camps: [
+        { id: 'bandit', name: '落英刀客', x: pctX('peach', 22), y: pctY('peach', 78), radius: 116, count: 15, mobName: '桃花劍客', sprite: 'bandit' },
+        { id: 'serpent', name: '水榭劍奴', x: pctX('peach', 76), y: pctY('peach', 42), radius: 112, count: 15, mobName: '桃花劍奴', sprite: 'serpent' },
+        { id: 'golem', name: '石橋伏兵', x: pctX('peach', 62), y: pctY('peach', 70), radius: 108, count: 14, mobName: '桃花劍奴', sprite: 'golem', elite: true },
+      ],
+      npcs: [
+        npcAt('peach', {
+          id: 'peach-chief',
+          name: '谷中花娘',
+          title: '驛丞',
+          xPercent: 32,
+          yPercent: 54,
+          portrait: 'portraits/portrait_qinglian.webp',
+          role: 'chief',
+          sect: 'qinglian',
+        }),
+        npcAt('peach', {
+          id: 'peach-smith',
+          name: '鍛造師・鐵山',
+          title: '隨營鐵匠',
+          xPercent: 28,
+          yPercent: 60,
+          portrait: 'portraits/portrait_xuanyang.webp',
+          role: 'smith',
+          sect: 'xuanyang',
+        }),
+        npcAt('peach', {
+          id: 'peach-tamer',
+          name: '馴獸使者',
+          title: '馬廄',
+          xPercent: 40,
+          yPercent: 66,
+          portrait: 'portraits/portrait_hanshuang.webp',
+          role: 'mount',
+          sect: 'hanshuang',
+        }),
+        npcAt('peach', {
+          id: 'peach-lore',
+          name: '江湖百曉生',
+          title: '說書人',
+          xPercent: 44,
+          yPercent: 52,
+          portrait: 'portraits/portrait_cangming.webp',
+          role: 'lore',
+          sect: 'cangming',
+        }),
+      ],
+      portals: portals([
+        { id: 'to-bamboo', ...pctPoint('peach', 18, 70), dest: 'bamboo', recLevel: 1 },
+        { id: 'to-valley', ...pctPoint('peach', 82, 18), dest: 'valley', recLevel: 22 },
+      ]),
+      roads: [[peachSpawn, pctPoint('peach', 38, 58), pctPoint('peach', 58, 56), pctPoint('peach', 76, 24)]],
+      boss: { name: '桃花谷主', ...pctPoint('peach', 38, 42) },
+    },
+    altar: {
+      spawnX: flameSpawn.x,
+      spawnY: flameSpawn.y,
+      safeName: '炎魔火山',
+      safeEllipse: null,
+      zones: [
+        { id: 'golem', name: '炎岩古陣', kind: 'camp', x: pctX('altar', 38), y: pctY('altar', 62), radius: 120 },
+        { id: 'serpent', name: '熔核蛇窟', kind: 'camp', x: pctX('altar', 50), y: pctY('altar', 84), radius: 120 },
+        { id: 'bandit', name: '炎魔祭司', kind: 'camp', x: pctX('altar', 78), y: pctY('altar', 62), radius: 118 },
+        { id: 'boss', name: '玄武岩王庭', kind: 'boss', x: flameBoss.x, y: flameBoss.y, radius: 160 },
+      ],
+      camps: [
+        { id: 'golem', name: '炎岩古陣', x: pctX('altar', 38), y: pctY('altar', 62), radius: 108, count: 14, mobName: '炎岩傀儡', sprite: 'golem' },
+        { id: 'serpent', name: '熔核蛇窟', x: pctX('altar', 50), y: pctY('altar', 84), radius: 108, count: 16, mobName: '熔核妖蛇', sprite: 'serpent' },
+        { id: 'bandit', name: '炎魔祭司', x: pctX('altar', 78), y: pctY('altar', 62), radius: 104, count: 15, mobName: '炎魔祭司', sprite: 'bandit' },
+      ],
+      npcs: [
+        npcAt('altar', {
+          id: 'altar-chief',
+          name: '守焰道人',
+          title: '驛丞',
+          xPercent: 22,
+          yPercent: 50,
+          portrait: 'portraits/portrait_qinglian.webp',
+          role: 'chief',
+          sect: 'qinglian',
+        }),
+        npcAt('altar', {
+          id: 'altar-smith',
+          name: '鍛造師・鐵山',
+          title: '隨營鐵匠',
+          xPercent: 28,
+          yPercent: 58,
+          portrait: 'portraits/portrait_xuanyang.webp',
+          role: 'smith',
+          sect: 'xuanyang',
+        }),
+        npcAt('altar', {
+          id: 'altar-tamer',
+          name: '馴獸使者',
+          title: '馬廄',
+          xPercent: 18,
+          yPercent: 58,
+          portrait: 'portraits/portrait_hanshuang.webp',
+          role: 'mount',
+          sect: 'hanshuang',
+        }),
+        npcAt('altar', {
+          id: 'altar-lore',
+          name: '江湖百曉生',
+          title: '說書人',
+          xPercent: 30,
+          yPercent: 48,
+          portrait: 'portraits/portrait_cangming.webp',
+          role: 'daily',
+          sect: 'cangming',
+        }),
+      ],
+      portals: portals([{ id: 'to-frost', ...pctPoint('altar', 12, 54), dest: 'frost', recLevel: 10 }]),
+      roads: [[flameSpawn, pctPoint('altar', 40, 52), flameBoss]],
+      boss: { name: '炎魔殿主', ...flameBoss },
+    },
+  }
+}
+
+const PAINTED_LAYOUTS = paintedLayouts()
+
 export const MAP_LAYOUTS: Record<MapId, MapLayout> = Object.fromEntries(
-  (Object.keys(RAW_LAYOUTS) as MapId[]).map((id) => [id, scaleLayout(RAW_LAYOUTS[id]!)]),
+  (Object.keys(RAW_LAYOUTS) as MapId[]).map((id) => [
+    id,
+    isPaintedMap(id) ? PAINTED_LAYOUTS[id as 'bamboo' | 'grove' | 'peach' | 'altar'] : scaleLayout(RAW_LAYOUTS[id]!),
+  ]),
 ) as Record<MapId, MapLayout>
 
 export function layoutOf(mapId: MapId): MapLayout {
@@ -416,10 +585,11 @@ export function linkedMaps(id: MapId): MapId[] {
   return MAP_LINKS[id] ?? []
 }
 
-export function clampWorld(x: number, y: number): { x: number; y: number } {
+export function clampWorld(x: number, y: number, mapId: MapId = 'desert'): { x: number; y: number } {
+  const size = isPaintedMap(mapId) ? { w: 1920, h: 1280 } : { w: WORLD_W, h: WORLD_H }
   return {
-    x: Math.max(40, Math.min(WORLD_W - 40, x)),
-    y: Math.max(40, Math.min(WORLD_H - 40, y)),
+    x: Math.max(40, Math.min(size.w - 40, x)),
+    y: Math.max(40, Math.min(size.h - 40, y)),
   }
 }
 
