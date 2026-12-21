@@ -180,14 +180,14 @@ export function CreateScreen({ hasSave, onContinue, onStart }: Props) {
         <aside className="create-panel">
           <header className="create-panel-title">創建角色</header>
           {hasSave && (
-            <button className="create-continue" onClick={onContinue}>
+            <button type="button" className="create-continue" onClick={onContinue}>
               繼續江湖
             </button>
           )}
           <p className="create-label">請選擇你的門派</p>
           <div className="create-sects">
             {SECT_ORDER.map((id) => (
-              <button key={id} className={`create-sect ${sect === id ? 'on' : ''}`} onClick={() => setSect(id)}>
+              <button type="button" key={id} className={`create-sect ${sect === id ? 'on' : ''}`} onClick={() => setSect(id)}>
                 <SectEmblem id={id} on={sect === id} />
                 <span style={{ color: sect === id ? SECTS[id].color : '#c8c0b0' }}>{SECTS[id].name}</span>
               </button>
@@ -207,6 +207,7 @@ export function CreateScreen({ hasSave, onContinue, onStart }: Props) {
           <div className="create-portraits">
             {PORTRAITS.map((p, i) => (
               <button
+                type="button"
                 key={p.src + i}
                 className={`create-face ${portraitId === i ? 'on' : ''} ${i >= 4 && i <= 7 ? 'sect-crop' : ''}`}
                 onClick={() => setPortraitId(i)}
@@ -217,8 +218,18 @@ export function CreateScreen({ hasSave, onContinue, onStart }: Props) {
           </div>
           <p className="create-label">請輸入你的角色名稱</p>
           <div className="create-name-row">
-            <input value={name} maxLength={8} onChange={(e) => setName(e.target.value)} placeholder="請輸入名號" />
+            <input
+              value={name}
+              maxLength={8}
+              enterKeyHint="done"
+              autoComplete="off"
+              autoCorrect="off"
+              spellCheck={false}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="請輸入名號"
+            />
             <button
+              type="button"
               className="create-dice"
               title="隨機名號"
               onClick={() => setName(NAMES[Math.floor(Math.random() * NAMES.length)]!)}
@@ -226,9 +237,11 @@ export function CreateScreen({ hasSave, onContinue, onStart }: Props) {
               骰
             </button>
           </div>
-          <button className="create-cta" onClick={() => onStart(name, sect, portraitId)}>
-            創建角色
-          </button>
+          <div className="create-cta-dock">
+            <button type="button" className="create-cta" onClick={() => onStart(name, sect, portraitId)}>
+              創建角色
+            </button>
+          </div>
         </aside>
       </div>
     </div>

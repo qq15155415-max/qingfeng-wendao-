@@ -1,4 +1,4 @@
-import { BOWS, CART_ORDER, MAP_ORDER, MERIDIAN_ORDER, MOUNTS, SAVE_KEY, SECTS, WORLD_H, WORLD_W } from './data'
+import { BOWS, CART_ORDER, MAP_ORDER, MERIDIAN_ORDER, MOUNTS, QINGGONG, SAVE_KEY, SECTS, WORLD_H, WORLD_W } from './data'
 import { emptyArtifacts, emptyHiddens } from './relics'
 import { emptyEquipment, makeStarterArmor, makeStarterWeapon } from './formulas'
 import { emptyGemBag, emptySockets, ensureGems } from './gems'
@@ -107,6 +107,28 @@ export function createNewSave(name: string, sect: SectId, portraitId = 0): Persi
 }
 
 function migrate(data: PersistState): PersistState {
+  if (!data.name?.trim()) data.name = '無名俠客'
+  if (data.level == null || data.level < 1) data.level = 1
+  if (data.exp == null) data.exp = 0
+  if (data.hp == null) data.hp = 160
+  if (data.mp == null) data.mp = 60
+  if (data.gold == null) data.gold = 80
+  if (data.qi == null) data.qi = 20
+  if (data.xiuwei == null) data.xiuwei = 8
+  if (data.stones == null) data.stones = 0
+  if (data.pills == null) data.pills = 0
+  if (data.potions == null) data.potions = 3
+  if (data.kills == null) data.kills = 0
+  if (data.bosses == null) data.bosses = 0
+  if (!data.inventory) data.inventory = []
+  if (!data.equipment) data.equipment = emptyEquipment()
+  else data.equipment = { ...emptyEquipment(), ...data.equipment }
+  if (!data.realm) data.realm = 'houtian'
+  data.qinggongTier = Math.max(0, Math.min(QINGGONG.length - 1, data.qinggongTier ?? 0))
+  if (data.muted == null) data.muted = false
+  if (data.playTime == null) data.playTime = 0
+  if (data.autoMount == null) data.autoMount = true
+  if (data.mountBlessing == null) data.mountBlessing = 0
   if (!data.unlockedMaps?.length) data.unlockedMaps = ['bamboo']
   if (!MAP_ORDER.includes(data.mapId)) data.mapId = 'bamboo'
   if (!data.claimedQuests) data.claimedQuests = []
@@ -203,7 +225,11 @@ export function loadSave(): PersistState | null {
 }
 
 export function writeSave(save: PersistState): void {
-  localStorage.setItem(SAVE_KEY, JSON.stringify(save))
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify(save))
+  } catch {
+    // iOS Safari private mode / quota errors must not block entering the world.
+  }
 }
 
 export function clearSave(): void {

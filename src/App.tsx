@@ -55,6 +55,7 @@ export default function App() {
         onContinue={() => {
           const loadedSave = loadSave()
           if (loadedSave) setSave(loadedSave)
+          else setSeenSave(false)
         }}
         onStart={start}
       />
