@@ -2,7 +2,6 @@ import { drawBiped, drawMountBody, drawSheetFrame, gaitMoving, idleBreath, type 
 import { img, type AssetPath } from './assets'
 import { tintHueSprite } from './gearLook'
 import { CART_COLORS, CART_NAMES, MAPS, MOUNTS, REALM_NAMES, SECTS } from './data'
-import { ARTIFACT_ART, ARTIFACT_PALETTE, ARTIFACTS, HIDDEN_ART } from './relics'
 import { equippedTitle, TITLES } from './titles'
 import { clamp } from './formulas'
 import { npcMark, titleBadge } from './quests'
@@ -11,8 +10,15 @@ import { layoutOf } from './world'
 import type { GameEngine } from './engine'
 import { PETS } from './pets'
 import type { Enemy, JianghuActor, LootDrop, NpcActor, SkillFx, WorldProp } from './types'
-import { computeHeroAppearanceTier, worldHeroPath } from './heroAppearance'
+import { computeHeroAppearanceTier, riderHeroPath, worldHeroPath } from './heroAppearance'
 import { pctPoint, QINGYUN_SAFE_ZONE } from './mapSpace'
+import {
+  drawArtifactPassive,
+  drawHiddenPassiveHint,
+  drawHiddenProjectile,
+  drawPeacockBloom,
+  drawRelicFx,
+} from './relicVfx'
 
 const nameWidthCache = new Map<string, number>()
 
@@ -255,35 +261,40 @@ function nameplate(
   const w = Math.max(54, textW + 16)
   let px = x
   let py = y
+  const ui = g ? 1 / Math.max(0.45, g.camZoom) : 1
   if (g) {
-    const half = w / 2
-    const minX = g.camX + 8 + half
-    const maxX = g.camX + g.viewW - 8 - half
+    const half = (w / 2) * ui
+    const viewW = g.worldViewW()
+    const viewH = g.worldViewH()
+    const minX = g.camX + 8 * ui + half
+    const maxX = g.camX + viewW - 8 * ui - half
     const screenX = x - g.camX
-    if (screenX < -8 || screenX > g.viewW + 8) {
+    if (screenX < -8 * ui || screenX > viewW + 8 * ui) {
       ctx.restore()
       return
     }
     px = Math.max(minX, Math.min(maxX, x))
-    const screenY = y - g.camY
-    if (g.viewW <= 640 && px - half < g.camX + 86) {
+    const screenY = (y - g.camY) * g.camZoom
+    if (g.viewW <= 640 && (px - g.camX) * g.camZoom - half * g.camZoom < 86) {
       const hitsQuest = screenY > 140 && screenY < 240
       const hitsLog = screenY > 560 && screenY < 700
-      if (hitsQuest || hitsLog) px = Math.min(maxX, g.camX + 86 + half)
+      if (hitsQuest || hitsLog) px = Math.min(maxX, g.camX + (86 + half * g.camZoom) / g.camZoom)
     }
-    py = Math.max(g.camY + 18, Math.min(g.camY + g.viewH - 10, y))
+    py = Math.max(g.camY + 18 * ui, Math.min(g.camY + viewH - 10 * ui, y))
   }
+  ctx.translate(px, py)
+  ctx.scale(ui, ui)
   ctx.fillStyle = 'rgba(12, 8, 6, 0.78)'
   ctx.strokeStyle = color
   ctx.lineWidth = 1.4
-  roundRect(ctx, px - w / 2, py - 14, w, 18, 4)
+  roundRect(ctx, -w / 2, -14, w, 18, 4)
   ctx.fill()
   ctx.stroke()
   ctx.lineWidth = 3
   ctx.strokeStyle = 'rgba(0,0,0,0.55)'
-  ctx.strokeText(label, px, py)
+  ctx.strokeText(label, 0, 0)
   ctx.fillStyle = color
-  ctx.fillText(label, px, py)
+  ctx.fillText(label, 0, 0)
   ctx.restore()
 }
 
@@ -304,11 +315,28 @@ function roundRect(
   ctx.closePath()
 }
 
-function hpBar(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, ratio: number, boss: boolean, friendly = false): void {
+function hpBar(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  ratio: number,
+  boss: boolean,
+  friendly = false,
+  ui = 1,
+): void {
+  ctx.save()
+  ctx.translate(x, y)
+  ctx.scale(ui, ui)
   ctx.fillStyle = 'rgba(0,0,0,0.55)'
-  ctx.fillRect(x - w / 2, y, w, boss ? 5 : 3)
+  ctx.fillRect(-w / 2, 0, w, boss ? 5 : 3)
   ctx.fillStyle = boss ? '#ffb347' : friendly ? '#5dce78' : '#e85d4c'
-  ctx.fillRect(x - w / 2, y, w * clamp(ratio, 0, 1), boss ? 5 : 3)
+  ctx.fillRect(-w / 2, 0, w * clamp(ratio, 0, 1), boss ? 5 : 3)
+  ctx.restore()
+}
+
+function uiScale(g: GameEngine): number {
+  return 1 / Math.max(0.45, g.camZoom)
 }
 
 function backdropArt(g: GameEngine): AssetPath {
@@ -317,7 +345,9 @@ function backdropArt(g: GameEngine): AssetPath {
 }
 
 function inView(g: GameEngine, x: number, y: number, pad = 140): boolean {
-  return x >= g.camX - pad && x <= g.camX + g.viewW + pad && y >= g.camY - pad && y <= g.camY + g.viewH + pad
+  const vw = g.worldViewW()
+  const vh = g.worldViewH()
+  return x >= g.camX - pad && x <= g.camX + vw + pad && y >= g.camY - pad && y <= g.camY + vh + pad
 }
 
 function drawBackdrop(g: GameEngine): void {
@@ -327,8 +357,8 @@ function drawBackdrop(g: GameEngine): void {
   const wh = g.worldH()
   ctx.imageSmoothingEnabled = true
   ctx.imageSmoothingQuality = 'high'
-  ctx.fillStyle = '#1a1610'
-  ctx.fillRect(g.camX, g.camY, g.viewW, g.viewH)
+  ctx.fillStyle = '#2a2418'
+  ctx.fillRect(g.camX, g.camY, g.worldViewW(), g.worldViewH())
   ctx.drawImage(image, 0, 0, image.width, image.height, 0, 0, ww, wh)
   const map = g.viewMapId()
   if (g.dungeon?.id === 'combo') ctx.fillStyle = 'rgba(255, 168, 64, 0.08)'
@@ -345,6 +375,7 @@ function drawBackdrop(g: GameEngine): void {
 export function drawWorld(g: GameEngine): void {
   const ctx = g.ctx
   ctx.save()
+  ctx.scale(g.camZoom, g.camZoom)
   ctx.translate(-g.camX + g.camPunchX, -g.camY + g.camPunchY)
 
   drawBackdrop(g)
@@ -432,29 +463,7 @@ export function drawWorld(g: GameEngine): void {
     ctx.globalCompositeOperation = 'lighter'
     ctx.fillStyle = p.color
     if (p.hidden) {
-      ctx.save()
-      ctx.translate(p.x, p.y - 16)
-      ctx.rotate(Math.atan2(p.vy, p.vx))
-      ctx.strokeStyle = 'rgba(255, 246, 210, 0.92)'
-      ctx.lineWidth = 2.2
-      ctx.beginPath()
-      ctx.moveTo(18, 0)
-      ctx.lineTo(-16, 0)
-      ctx.stroke()
-      ctx.fillStyle = '#fff6d8'
-      ctx.beginPath()
-      ctx.moveTo(20, 0)
-      ctx.lineTo(8, -3.2)
-      ctx.lineTo(8, 3.2)
-      ctx.closePath()
-      ctx.fill()
-      ctx.strokeStyle = p.color
-      ctx.lineWidth = 1.2
-      ctx.beginPath()
-      ctx.moveTo(-4, 0)
-      ctx.lineTo(-22, 0)
-      ctx.stroke()
-      ctx.restore()
+      drawHiddenProjectile(ctx, p.hiddenId, p.x, p.y, p.vx, p.vy, p.color, g.time)
     } else if (p.bow) {
       ctx.save()
       ctx.translate(p.x, p.y - 16)
@@ -490,15 +499,12 @@ export function drawWorld(g: GameEngine): void {
     ctx.restore()
   }
 
-  if (g.hiddenFlash > 0 && g.save.hiddenId) {
-    const flash = img(HIDDEN_ART[g.save.hiddenId])
-    const a = clamp(g.hiddenFlash / 0.28, 0, 1)
-    ctx.save()
-    ctx.globalAlpha = a
-    drawClippedRelic(ctx, flash, g.px, g.py - 56, 44)
-    ctx.restore()
+  if (g.peacockBloom > 0) {
+    drawPeacockBloom(ctx, g.px, g.py, g.facing, g.peacockBloom)
   }
-
+  if (g.hiddenFlash > 0 && (g.previewHiddenId || g.save.hiddenId)) {
+    drawHiddenPassiveHint(ctx, (g.previewHiddenId ?? g.save.hiddenId)!, g.px, g.py, g.time, g.hiddenFlash)
+  }
   for (const p of g.particles) {
     const fade = clamp(p.life / p.max, 0, 1)
     const dust =
@@ -586,6 +592,8 @@ export function drawWorld(g: GameEngine): void {
     ctx.fillText(b.text, 0, -1)
     ctx.restore()
   }
+
+  for (const fx of g.relicFx) drawRelicFx(ctx, fx)
 
   for (const fx of g.skillFx) drawSkillFx(ctx, fx)
   if (g.levelUpFx > 0) drawLevelPillar(ctx, g)
@@ -676,102 +684,24 @@ function drawMapAtmosphere(g: GameEngine): void {
     ctx.globalCompositeOperation = 'lighter'
     ctx.globalAlpha = 0.12 + Math.sin(g.time * 2.2) * 0.04
     ctx.fillStyle = '#7ad0c8'
-    ctx.fillRect(g.camX, g.camY, g.viewW, g.viewH)
+    ctx.fillRect(g.camX, g.camY, g.worldViewW(), g.worldViewH())
     ctx.restore()
   } else if (map === 'kunlun') {
     ctx.save()
     ctx.globalCompositeOperation = 'lighter'
     ctx.globalAlpha = 0.1 + Math.sin(g.time * 1.6) * 0.03
     ctx.fillStyle = '#8fd4ff'
-    ctx.fillRect(g.camX, g.camY, g.viewW, g.viewH)
+    ctx.fillRect(g.camX, g.camY, g.worldViewW(), g.worldViewH())
     ctx.restore()
   }
 }
 
-function drawClippedRelic(
-  ctx: CanvasRenderingContext2D,
-  sprite: CanvasImageSource,
-  x: number,
-  y: number,
-  size: number,
-): void {
-  const radius = Math.max(5, size * 0.18)
-  ctx.save()
-  ctx.beginPath()
-  ctx.roundRect(x - size / 2, y - size / 2, size, size, radius)
-  ctx.clip()
-  ctx.imageSmoothingEnabled = true
-  ctx.imageSmoothingQuality = 'high'
-  ctx.drawImage(sprite, x - size / 2, y - size / 2, size, size)
-  ctx.restore()
-}
-
 function drawOrbitArtifact(ctx: CanvasRenderingContext2D, x: number, y: number, g: GameEngine): void {
-  const id = g.save.artifactId
-  if (!id || !g.save.artifacts?.[id]?.awakened) return
-  const def = ARTIFACTS[id]
-  const pal = ARTIFACT_PALETTE[id]
-  const star = g.save.artifacts[id]?.star ?? 1
-  const supreme = star >= 5
-  const spirit = star >= 3
-  const ang = g.time * (supreme ? 1.85 : 1.55)
-  const bob = Math.sin(g.time * 3.2) * (supreme ? 6 : 4)
-  const orbit = supreme ? 54 : spirit ? 46 : 38 + star * 2
-  const ox = x + Math.cos(ang) * orbit
-  const oy = y - (supreme ? 60 : 52) + Math.sin(ang) * (supreme ? 14 : 11) + bob
-  const sprite = img(ARTIFACT_ART[id])
-  const size = supreme ? 54 : spirit ? 44 : 34 + star * 2
-  const glowR = supreme ? 42 : spirit ? 34 : 28
-  ctx.save()
-  ctx.globalCompositeOperation = 'lighter'
-  ctx.globalAlpha = (supreme ? 0.5 : spirit ? 0.4 : 0.28) + Math.sin(g.time * 5) * 0.08
-  ctx.drawImage(glowSprite(pal.glow, glowR), ox - glowR, oy - glowR, glowR * 2, glowR * 2)
-  if (supreme) {
-    ctx.globalAlpha = 0.32 + Math.sin(g.time * 4.2) * 0.08
-    ctx.drawImage(glowSprite(pal.accent, 56), ox - 56, oy - 56, 112, 112)
-  }
-  ctx.restore()
-  ctx.save()
-  ctx.strokeStyle = supreme ? pal.glow : spirit ? pal.accent : pal.border
-  ctx.lineWidth = supreme ? 2.4 : 1.6
-  ctx.globalAlpha = 0.7
-  ctx.beginPath()
-  ctx.ellipse(ox, oy, size * 0.62, size * 0.28, g.time * 1.4, 0, Math.PI * 2)
-  ctx.stroke()
-  if (spirit) {
-    ctx.strokeStyle = pal.glow
-    ctx.beginPath()
-    ctx.ellipse(ox, oy, size * 0.78, size * 0.34, -g.time * 1.8, 0, Math.PI * 2)
-    ctx.stroke()
-  }
-  ctx.restore()
-  drawClippedRelic(ctx, sprite, ox, oy, size)
-  ctx.save()
-  ctx.globalCompositeOperation = 'lighter'
-  const motes = supreme ? 10 : spirit ? 7 : 5
-  for (let i = 0; i < motes; i++) {
-    const p = g.time * 2.4 + i * 1.3
-    const px = ox + Math.cos(p) * (10 + i)
-    const py = oy + Math.sin(p * 1.2) * 8 - ((g.time * 18 + i * 7) % 16)
-    ctx.globalAlpha = 0.35 + (i % 2) * 0.15
-    ctx.fillStyle = supreme ? (i % 2 ? '#ffe7a8' : '#ffb347') : i % 2 ? '#ffe7a8' : def.color
-    ctx.beginPath()
-    ctx.arc(px, py, supreme ? 1.9 : 1.4, 0, Math.PI * 2)
-    ctx.fill()
-  }
-  if (supreme) {
-    for (let i = 0; i < 8; i++) {
-      const trail = ang - i * 0.18
-      const tx = x + Math.cos(trail) * orbit
-      const ty = y - 60 + Math.sin(trail) * 14 + Math.sin(g.time * 3.2 - i * 0.2) * 6
-      ctx.globalAlpha = 0.55 - i * 0.06
-      ctx.fillStyle = i % 2 ? '#ffe08a' : '#ffb347'
-      ctx.beginPath()
-      ctx.arc(tx, ty, 2.4 - i * 0.18, 0, Math.PI * 2)
-      ctx.fill()
-    }
-  }
-  ctx.restore()
+  const preview = g.previewArtifactId
+  const id = preview ?? g.save.artifactId
+  if (!id) return
+  if (!preview && !g.save.artifacts?.[id]?.awakened) return
+  drawArtifactPassive(ctx, id, x, y, g.time)
 }
 
 function drawTitlePlaque(ctx: CanvasRenderingContext2D, x: number, y: number, g: GameEngine): void {
@@ -779,6 +709,9 @@ function drawTitlePlaque(ctx: CanvasRenderingContext2D, x: number, y: number, g:
   const def = TITLES[id]
   const pulse = 0.86 + Math.sin(g.time * 3.4) * 0.08
   ctx.save()
+  ctx.translate(x, y)
+  ctx.scale(uiScale(g), uiScale(g))
+  ctx.translate(-x, -y)
   ctx.font = '700 11px "Noto Serif TC", serif'
   ctx.textAlign = 'center'
   const label = def.plaque
@@ -1044,7 +977,7 @@ function drawCart(ctx: CanvasRenderingContext2D, g: GameEngine): void {
   ctx.stroke()
   ctx.restore()
   nameplate(ctx, x, y - 40, CART_NAMES[cart.quality], CART_COLORS[cart.quality], '鏢車', g)
-  hpBar(ctx, x, y - 52, 48, cart.cartHp / cart.cartMaxHp, false)
+  hpBar(ctx, x, y - 52, 48, cart.cartHp / cart.cartMaxHp, false, false, uiScale(g))
 }
 
 function drawLoot(ctx: CanvasRenderingContext2D, d: LootDrop, time: number): void {
@@ -1379,7 +1312,7 @@ function drawEnemy(ctx: CanvasRenderingContext2D, e: Enemy, g: GameEngine): void
     ctx.restore()
   }
   if (e.alive) {
-    hpBar(ctx, e.x, e.y - h - 8, e.boss ? 68 : 36, e.hp / e.maxHp, e.boss)
+    hpBar(ctx, e.x, e.y - h - 8, e.boss ? 68 : 36, e.hp / e.maxHp, e.boss, false, uiScale(g))
     const near = Math.hypot(e.x - g.px, e.y - g.py) < 150
     if (e.boss || e.elite || e.id === g.targetId || near) {
       nameplate(ctx, e.x, e.y - h - 14, `${e.name} Lv.${e.level}`, e.boss ? '#ffd27a' : '#f0e2c4', undefined, g)
@@ -1498,6 +1431,19 @@ function drawCompanion(ctx: CanvasRenderingContext2D, g: GameEngine): void {
 
 const WORLD_HERO_H = 132
 const WORLD_HERO_ANCHOR_Y = 0.927
+const RIDER_SEAT_X = 0.5
+const RIDER_SEAT_Y = 0.68
+
+const MOUNT_SEAT: { ox: number; oy: number; riderH: number }[] = [
+  { ox: 3, oy: 0.53, riderH: 124 },
+  { ox: 3, oy: 0.54, riderH: 126 },
+  { ox: 1, oy: 0.5, riderH: 118 },
+  { ox: 2, oy: 0.52, riderH: 122 },
+  { ox: 2, oy: 0.54, riderH: 124 },
+  { ox: 4, oy: 0.56, riderH: 128 },
+  { ox: 2, oy: 0.53, riderH: 124 },
+  { ox: 4, oy: 0.57, riderH: 130 },
+]
 
 function drawWorldHeroSprite(
   ctx: CanvasRenderingContext2D,
@@ -1526,6 +1472,31 @@ function drawWorldHeroSprite(
     ctx.globalCompositeOperation = 'lighter'
     ctx.globalAlpha *= 0.28
     ctx.drawImage(sprite, -w * 0.5, -height * WORLD_HERO_ANCHOR_Y, w, height)
+  }
+  ctx.restore()
+}
+
+function drawRiderHeroSprite(
+  ctx: CanvasRenderingContext2D,
+  sprite: CanvasImageSource,
+  saddleX: number,
+  saddleY: number,
+  height: number,
+  faceRight: boolean,
+  flash: boolean,
+): void {
+  const imgEl = sprite as HTMLImageElement
+  const w = (imgEl.width / Math.max(1, imgEl.height)) * height
+  ctx.save()
+  ctx.translate(saddleX, saddleY)
+  if (!faceRight) ctx.scale(-1, 1)
+  ctx.imageSmoothingEnabled = true
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(sprite, -w * RIDER_SEAT_X, -height * RIDER_SEAT_Y, w, height)
+  if (flash) {
+    ctx.globalCompositeOperation = 'lighter'
+    ctx.globalAlpha *= 0.28
+    ctx.drawImage(sprite, -w * RIDER_SEAT_X, -height * RIDER_SEAT_Y, w, height)
   }
   ctx.restore()
 }
@@ -1568,6 +1539,7 @@ function drawHero(
   const moving = gaitMoving(speed) || g.qgTime > 0
   const breath = moving ? 1 : 1 + Math.sin(g.time * 2.15) * 0.018
   const strideBob = moving ? Math.sin(g.stridePhase) * 2.6 : idleBreath(g.time)
+  const rideBob = mounted && moving ? Math.sin(g.stridePhase) * 2.4 : 0
   const attackT = !ghost && g.attackAnim > 0 ? 1 - g.attackAnim / 0.34 : 0
   const lunge = attackT > 0 ? Math.sin(attackT * Math.PI) * 16 : 0
   const slashRot = attackT > 0 ? (faceRight ? 1 : -1) * Math.sin(attackT * Math.PI) * 0.18 : 0
@@ -1594,31 +1566,23 @@ function drawHero(
     const look = mountLook(g.save.mountTier)
     const mountSprite = img(look.art)
     const mountH = 112 * look.scale
+    const seat = MOUNT_SEAT[Math.max(0, Math.min(MOUNT_SEAT.length - 1, g.save.mountTier))]!
     drawMountBody(
       ctx,
       mountSprite,
       hx,
-      yy - hover,
+      yy - hover + rideBob * 0.35,
       mountH,
       !faceRight,
       g.save.mountTier,
-      g.time * 8,
+      moving ? g.stridePhase : g.time * 2.1,
       moving ? 1 : 0.2,
       g.hitFlash > 0,
     )
-    const saddleY = yy - hover - mountH * 0.40 + strideBob * 0.25
-    drawWorldHeroSprite(
-      ctx,
-      sprite,
-      hx + dir * 2,
-      saddleY,
-      98,
-      faceRight,
-      g.hitFlash > 0,
-      1,
-      slashRot * 0.45,
-      breath,
-    )
+    const rider = img(riderHeroPath(tier))
+    const saddleX = hx + dir * seat.ox
+    const saddleY = yy - hover - mountH * seat.oy + rideBob
+    drawRiderHeroSprite(ctx, rider, saddleX, saddleY, seat.riderH, faceRight, g.hitFlash > 0)
   } else {
     drawWorldHeroSprite(
       ctx,
@@ -1655,14 +1619,18 @@ function drawHero(
     const top = mounted ? yy - 148 : yy - 138 - hover
     drawTitlePlaque(ctx, x, top - 16, g)
     nameplate(ctx, x, top, g.save.name, sect.accent, titleBadge(g.save), g)
+    ctx.save()
+    ctx.translate(x, top + 14)
+    ctx.scale(uiScale(g), uiScale(g))
     ctx.fillStyle = '#5a3a16'
     ctx.font = '600 10px "Noto Sans TC", sans-serif'
     ctx.textAlign = 'center'
     ctx.fillText(
       `${REALM_NAMES[g.save.realm]} · ${g.save.mountUnlocked ? MOUNTS[g.save.mountTier]!.name : '步行'}`,
-      x,
-      top + 14,
+      0,
+      0,
     )
+    ctx.restore()
     if (g.meditating) {
       ctx.save()
       ctx.translate(x, y + 2)

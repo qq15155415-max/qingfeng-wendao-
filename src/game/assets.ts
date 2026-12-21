@@ -15,6 +15,10 @@ export const ASSET_PATHS = [
   'world_hero/world_hero_tier_1.webp',
   'world_hero/world_hero_tier_2.webp',
   'world_hero/world_hero_tier_3.webp',
+  'world_hero/rider_hero_tier_0.webp',
+  'world_hero/rider_hero_tier_1.webp',
+  'world_hero/rider_hero_tier_2.webp',
+  'world_hero/rider_hero_tier_3.webp',
   'ui/meridian_body.webp',
   'ui/hero_showcase.webp',
   'ui/relics/artifact_0.webp',
@@ -198,7 +202,7 @@ export interface AssetBank {
 let bank: AssetBank | null = null
 let loading: Promise<AssetBank> | null = null
 
-export const ASSET_CACHE = 'aojian-world-hero-maps-20261221'
+export const ASSET_CACHE = 'aojian-rider-zoom-relic-vfx-20261221'
 
 export function depthPathFromColor(colorPath: string): string {
   const file = colorPath.split('/').pop() ?? colorPath
