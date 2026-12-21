@@ -191,6 +191,38 @@ export const ASSET_PATHS = [
   'sects_pets/pet_2.webp',
   'sects_pets/pet_3.webp',
   'sects_pets/pet_4.webp',
+  'vfx/relics/aura_xuanyuan.webp',
+  'vfx/relics/aura_pangu.webp',
+  'vfx/relics/aura_donghuang.webp',
+  'vfx/relics/aura_lianyao.webp',
+  'vfx/relics/aura_kunlun.webp',
+  'vfx/relics/proc_xuanyuan.webp',
+  'vfx/relics/proc_pangu.webp',
+  'vfx/relics/proc_donghuang.webp',
+  'vfx/relics/proc_lianyao.webp',
+  'vfx/relics/proc_kunlun.webp',
+  'vfx/relics/volley_lihua.webp',
+  'vfx/relics/volley_kongque.webp',
+  'vfx/relics/volley_xiaoli.webp',
+  'vfx/relics/volley_bingpo.webp',
+  'vfx/relics/volley_jinshe.webp',
+  'maps/occlusions/qingyun_city_westhall.webp',
+  'maps/occlusions/qingyun_city_swhall.webp',
+  'maps/occlusions/qingyun_city_north_tree.webp',
+  'maps/occlusions/qingyun_city_south_paifang.webp',
+  'maps/occlusions/qingyun_city_east_bridge.webp',
+  'maps/occlusions/bamboo_forest_tea_pavilion.webp',
+  'maps/occlusions/bamboo_forest_west_bamboo.webp',
+  'maps/occlusions/bamboo_forest_east_bamboo.webp',
+  'maps/occlusions/bamboo_forest_south_boulder.webp',
+  'maps/occlusions/taohua_valley_nw_dead_tree.webp',
+  'maps/occlusions/taohua_valley_west_peach_tree.webp',
+  'maps/occlusions/taohua_valley_stone_bridge.webp',
+  'maps/occlusions/taohua_valley_pavilion.webp',
+  'maps/occlusions/flame_peak_fp1.webp',
+  'maps/occlusions/flame_peak_fp2.webp',
+  'maps/occlusions/flame_peak_fp3.webp',
+  'maps/occlusions/flame_peak_fp4.webp',
 ] as const
 
 export type AssetPath = (typeof ASSET_PATHS)[number]
@@ -202,7 +234,7 @@ export interface AssetBank {
 let bank: AssetBank | null = null
 let loading: Promise<AssetBank> | null = null
 
-export const ASSET_CACHE = 'aojian-rider-zoom-relic-vfx-20261221'
+export const ASSET_CACHE = 'aojian-relic-sheets-occlusion-shake-20261221'
 
 export function depthPathFromColor(colorPath: string): string {
   const file = colorPath.split('/').pop() ?? colorPath
@@ -246,13 +278,21 @@ export function loadAssets(onProgress?: (loaded: number, total: number) => void)
     let loaded = 0
     const total = ASSET_PATHS.length
     onProgress?.(0, total)
-    await Promise.all(
-      ASSET_PATHS.map(async (path) => {
+    await Promise.all([
+      ...ASSET_PATHS.map(async (path) => {
         images[path] = await loadImage(path)
         loaded += 1
         onProgress?.(loaded, total)
       }),
-    )
+      fetch(assetUrl('vfx/relics/relic_vfx_manifest.json')).then((res) => {
+        if (!res.ok) throw new Error('無法載入 relic_vfx_manifest.json')
+        return res.json()
+      }),
+      fetch(assetUrl('maps/occlusions/map_occlusions_manifest.json')).then((res) => {
+        if (!res.ok) throw new Error('無法載入 map_occlusions_manifest.json')
+        return res.json()
+      }),
+    ])
     bank = { images }
     return bank
   })()
