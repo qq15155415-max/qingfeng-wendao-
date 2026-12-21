@@ -9,16 +9,19 @@ import { glowSprite, lanternGlow, maybeFlash } from './sprites'
 import { layoutOf } from './world'
 import type { GameEngine } from './engine'
 import { PETS } from './pets'
-import type { Enemy, JianghuActor, LootDrop, NpcActor, SkillFx, WorldProp } from './types'
+import type { ArtifactId, Enemy, JianghuActor, LootDrop, NpcActor, SkillFx, WorldProp } from './types'
 import { computeHeroAppearanceTier, riderHeroPath, worldHeroPath } from './heroAppearance'
 import { pctPoint, QINGYUN_SAFE_ZONE } from './mapSpace'
 import {
+  drawArtifactAuraSheet,
   drawArtifactPassive,
   drawHiddenPassiveHint,
   drawHiddenProjectile,
   drawPeacockBloom,
   drawRelicFx,
+  relicSheetReady,
 } from './relicVfx'
+import { drawOcclusionPiece } from './mapOcclusion'
 
 const nameWidthCache = new Map<string, number>()
 
@@ -372,9 +375,46 @@ function drawBackdrop(g: GameEngine): void {
   ctx.fillRect(0, 0, ww, wh)
 }
 
+function hash01(n: number): number {
+  const x = Math.sin(n * 127.1 + 311.7) * 43758.5453
+  return x - Math.floor(x)
+}
+
+function cameraShakeOffset(g: GameEngine): { x: number; y: number } {
+  if (g.shake <= 0.04) return { x: 0, y: 0 }
+  const mag = Math.min(7, g.shake * 1.45)
+  const tick = Math.floor(g.time * 54)
+  let sx = (hash01(tick) * 2 - 1) * mag
+  let sy = (hash01(tick + 19.7) * 2 - 1) * mag
+  sx = clamp(sx, -7, 7)
+  sy = clamp(sy, -7, 7)
+  const zoom = Math.max(0.2, g.camZoom)
+  const worldW = g.worldW()
+  const worldH = g.worldH()
+  const viewW = g.worldViewW()
+  const viewH = g.worldViewH()
+  if (worldW > viewW) {
+    const desired = g.camX - sx / zoom
+    const clamped = clamp(desired, 0, worldW - viewW)
+    sx = (g.camX - clamped) * zoom
+  } else {
+    sx = 0
+  }
+  if (worldH > viewH) {
+    const desired = g.camY - sy / zoom
+    const clamped = clamp(desired, 0, worldH - viewH)
+    sy = (g.camY - clamped) * zoom
+  } else {
+    sy = 0
+  }
+  return { x: sx, y: sy }
+}
+
 export function drawWorld(g: GameEngine): void {
   const ctx = g.ctx
+  const shake = cameraShakeOffset(g)
   ctx.save()
+  ctx.translate(shake.x, shake.y)
   ctx.scale(g.camZoom, g.camZoom)
   ctx.translate(-g.camX + g.camPunchX, -g.camY + g.camPunchY)
 
@@ -410,6 +450,10 @@ export function drawWorld(g: GameEngine): void {
 
   type DrawItem = { y: number; draw: () => void }
   const list: DrawItem[] = []
+  for (const piece of g.occlusionPieces) {
+    if (!inView(g, piece.x + piece.w / 2, piece.y + piece.h / 2, Math.max(piece.w, piece.h))) continue
+    list.push({ y: piece.sortY - 0.01, draw: () => drawOcclusionPiece(ctx, piece) })
+  }
   for (const prop of g.props) {
     if (!inView(g, prop.x, prop.y, 180)) continue
     list.push({ y: prop.y, draw: () => drawProp(ctx, prop, g.time) })
@@ -463,7 +507,9 @@ export function drawWorld(g: GameEngine): void {
     ctx.globalCompositeOperation = 'lighter'
     ctx.fillStyle = p.color
     if (p.hidden) {
-      drawHiddenProjectile(ctx, p.hiddenId, p.x, p.y, p.vx, p.vy, p.color, g.time)
+      if (!p.hiddenId || !relicSheetReady('volley', p.hiddenId)) {
+        drawHiddenProjectile(ctx, p.hiddenId, p.x, p.y, p.vx, p.vy, p.color, g.time)
+      }
     } else if (p.bow) {
       ctx.save()
       ctx.translate(p.x, p.y - 16)
@@ -696,12 +742,25 @@ function drawMapAtmosphere(g: GameEngine): void {
   }
 }
 
-function drawOrbitArtifact(ctx: CanvasRenderingContext2D, x: number, y: number, g: GameEngine): void {
+function artifactDrawId(g: GameEngine): ArtifactId | null {
   const preview = g.previewArtifactId
   const id = preview ?? g.save.artifactId
+  if (!id) return null
+  if (!preview && !g.save.artifacts?.[id]?.awakened) return null
+  return id
+}
+
+function drawOrbitArtifact(ctx: CanvasRenderingContext2D, x: number, y: number, g: GameEngine): void {
+  const id = artifactDrawId(g)
   if (!id) return
-  if (!preview && !g.save.artifacts?.[id]?.awakened) return
+  if (relicSheetReady('aura', id)) return
   drawArtifactPassive(ctx, id, x, y, g.time)
+}
+
+function drawGroundArtifactAura(ctx: CanvasRenderingContext2D, x: number, y: number, g: GameEngine): void {
+  const id = artifactDrawId(g)
+  if (!id) return
+  drawArtifactAuraSheet(ctx, id, x, y, g.time)
 }
 
 function drawTitlePlaque(ctx: CanvasRenderingContext2D, x: number, y: number, g: GameEngine): void {
@@ -1548,6 +1607,7 @@ function drawHero(
   const sprite = img(worldHeroPath(tier))
 
   shadow(ctx, hx, y, mounted ? 38 : 18, mounted ? 13 : 7, z + hover)
+  if (!ghost) drawGroundArtifactAura(ctx, hx, y, g)
   if (!ghost) drawJadeFootRing(ctx, hx, y, g.time)
   if (!ghost) drawAppearancePulse(ctx, hx, y, g.appearancePulse)
   if (!ghost && g.mountFlash > 0) {
