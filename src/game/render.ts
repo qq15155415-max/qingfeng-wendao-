@@ -11,6 +11,29 @@ import type { GameEngine } from './engine'
 import { PETS } from './pets'
 import type { ArtifactId, Enemy, JianghuActor, LootDrop, NpcActor, SkillFx, WorldProp } from './types'
 import { computeHeroAppearanceTier, riderHeroPath, worldHeroPath } from './heroAppearance'
+import {
+  HERO_ANIM_CELL_H,
+  HERO_ATTACK_POSE_SEC,
+  HERO_IDLE_FPS,
+  HERO_NATIVE_FACES_LEFT,
+  MOUNT_ANIM_CELL_H,
+  MOUNT_IDLE_FPS,
+  attackFrame,
+  drawAnchoredFrame,
+  getHandpaintedImage,
+  heroAnimPath,
+  heroAnimReady,
+  heroClip,
+  heroRunFps,
+  loopFrame,
+  mountAnimPath,
+  mountAnimReady,
+  mountClip,
+  mountFacesLeft as mountAnimFacesLeft,
+  mountGallopFps,
+  saddleWorld,
+  shouldFlipSprite,
+} from './handpaintedAnims'
 import { pctPoint, QINGYUN_SAFE_ZONE } from './mapSpace'
 import {
   drawArtifactAuraSheet,
@@ -80,8 +103,8 @@ export function mountShowcase(tier: number): AssetPath {
   return `mounts/mount_showcase_${i}.webp` as AssetPath
 }
 
-export function mountFacesLeft(_tier: number): boolean {
-  return false
+export function mountFacesLeft(tier: number): boolean {
+  return mountAnimFacesLeft(tier)
 }
 
 function enemyArt(e: Enemy): AssetPath {
@@ -1599,7 +1622,7 @@ function drawHero(
   const breath = moving ? 1 : 1 + Math.sin(g.time * 2.15) * 0.018
   const strideBob = moving ? Math.sin(g.stridePhase) * 2.6 : idleBreath(g.time)
   const rideBob = mounted && moving ? Math.sin(g.stridePhase) * 2.4 : 0
-  const attackT = !ghost && g.attackAnim > 0 ? 1 - g.attackAnim / 0.34 : 0
+  const attackT = !ghost && g.attackAnim > 0 ? 1 - g.attackAnim / HERO_ATTACK_POSE_SEC : 0
   const lunge = attackT > 0 ? Math.sin(attackT * Math.PI) * 16 : 0
   const slashRot = attackT > 0 ? (faceRight ? 1 : -1) * Math.sin(attackT * Math.PI) * 0.18 : 0
   const hx = x + dir * lunge
@@ -1624,38 +1647,79 @@ function drawHero(
 
   if (mounted) {
     const look = mountLook(g.save.mountTier)
-    const mountSprite = img(look.art)
-    const mountH = 112 * look.scale
     const seat = MOUNT_SEAT[Math.max(0, Math.min(MOUNT_SEAT.length - 1, g.save.mountTier))]!
-    drawMountBody(
-      ctx,
-      mountSprite,
-      hx,
-      yy - hover + rideBob * 0.35,
-      mountH,
-      !faceRight,
-      g.save.mountTier,
-      moving ? g.stridePhase : g.time * 2.1,
-      moving ? 1 : 0.2,
-      g.hitFlash > 0,
-    )
     const rider = img(riderHeroPath(tier))
-    const saddleX = hx + dir * seat.ox
-    const saddleY = yy - hover - mountH * seat.oy + rideBob
-    drawRiderHeroSprite(ctx, rider, saddleX, saddleY, seat.riderH, faceRight, g.hitFlash > 0)
+    const groundY = yy - hover
+    if (mountAnimReady(g.save.mountTier)) {
+      const clip = mountClip(g.save.mountTier)!
+      const sheet = getHandpaintedImage(mountAnimPath(g.save.mountTier))!
+      const fps = moving ? mountGallopFps(speed) : MOUNT_IDLE_FPS
+      const frame = loopFrame(g.time, fps, clip.frames)
+      const cellH = MOUNT_ANIM_CELL_H * look.scale
+      const scale = cellH / clip.frameH
+      const flip = shouldFlipSprite(mountAnimFacesLeft(g.save.mountTier), faceRight)
+      drawAnchoredFrame(ctx, sheet, frame, clip, hx, groundY, scale, flip, g.hitFlash > 0, 1)
+      const saddle = saddleWorld(clip, frame, hx, groundY, scale, flip)
+      drawRiderHeroSprite(ctx, rider, saddle.x, saddle.y, seat.riderH, faceRight, g.hitFlash > 0)
+    } else {
+      const mountSprite = img(look.art)
+      const mountH = 112 * look.scale
+      drawMountBody(
+        ctx,
+        mountSprite,
+        hx,
+        groundY + rideBob * 0.35,
+        mountH,
+        !faceRight,
+        g.save.mountTier,
+        moving ? g.stridePhase : g.time * 2.1,
+        moving ? 1 : 0.2,
+        g.hitFlash > 0,
+      )
+      const saddleX = hx + dir * seat.ox
+      const saddleY = groundY - mountH * seat.oy + rideBob
+      drawRiderHeroSprite(ctx, rider, saddleX, saddleY, seat.riderH, faceRight, g.hitFlash > 0)
+    }
   } else {
-    drawWorldHeroSprite(
-      ctx,
-      sprite,
-      hx,
-      yy - hover + strideBob,
-      WORLD_HERO_H,
-      faceRight,
-      g.hitFlash > 0 && !ghost,
-      ghost ? 0.7 : 1,
-      slashRot,
-      breath,
-    )
+    const attacking = !ghost && g.attackAnim > 0
+    const heroState = attacking ? 'attack' : moving ? 'run' : 'idle'
+    if (heroAnimReady(tier, heroState) || heroAnimReady(tier, 'idle')) {
+      const state = heroAnimReady(tier, heroState) ? heroState : 'idle'
+      const clip = heroClip(tier, state)!
+      const sheet = getHandpaintedImage(heroAnimPath(tier, state))!
+      const frame =
+        state === 'attack'
+          ? attackFrame(g.attackAnim, clip.frames)
+          : state === 'run'
+            ? loopFrame(g.time, heroRunFps(speed), clip.frames)
+            : loopFrame(g.time, HERO_IDLE_FPS, clip.frames)
+      const scale = HERO_ANIM_CELL_H / clip.frameH
+      drawAnchoredFrame(
+        ctx,
+        sheet,
+        frame,
+        clip,
+        hx,
+        yy - hover,
+        scale,
+        shouldFlipSprite(HERO_NATIVE_FACES_LEFT, faceRight),
+        g.hitFlash > 0 && !ghost,
+        ghost ? 0.7 : 1,
+      )
+    } else {
+      drawWorldHeroSprite(
+        ctx,
+        sprite,
+        hx,
+        yy - hover + strideBob,
+        WORLD_HERO_H,
+        faceRight,
+        g.hitFlash > 0 && !ghost,
+        ghost ? 0.7 : 1,
+        slashRot,
+        breath,
+      )
+    }
   }
 
   if (!ghost) {

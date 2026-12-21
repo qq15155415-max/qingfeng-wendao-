@@ -120,6 +120,7 @@ import {
 import { drawWorld } from './render'
 import { writeSave } from './save'
 import { computeHeroAppearanceTier } from './heroAppearance'
+import { HERO_ATTACK_POSE_SEC } from './handpaintedAnims'
 import { inSafeEllipse } from './mapSpace'
 import {
   clampCamZoom,
@@ -1702,7 +1703,7 @@ export class GameEngine {
     if (mob) {
       this.lockTarget(mob)
       this.hurtEnemy(mob, 0.4, false)
-      this.attackAnim = 0.34
+      this.attackAnim = HERO_ATTACK_POSE_SEC
       this.spawnAttackAfterimages()
       this.spawnFx('blade', this.px + 34, this.py - 18, 168, 1.2, 0.2)
       this.floats.push({ x: mob.x, y: mob.y - 40, vy: -18, life: 3, text: '128', color: '#fff8ee', size: 18 })
@@ -1740,7 +1741,7 @@ export class GameEngine {
     if (mob) {
       this.lockTarget(mob)
       this.hurtEnemy(mob, 0.35, false)
-      this.attackAnim = 0.34
+      this.attackAnim = HERO_ATTACK_POSE_SEC
       this.spawnAttackAfterimages()
       this.spawnFx('blade', this.px + 30, this.py - 16, 168, 1.2, 0)
       this.floats.push({ x: mob.x, y: mob.y - 42, vy: -16, life: 3, text: '188', color: '#fff8ee', size: 18 })
@@ -2294,7 +2295,7 @@ export class GameEngine {
     const sect = SECTS[this.save.sect]
     this.comboStep = (this.comboStep + 1) % 3
     this.attackCd = this.comboStep === 2 ? 0.42 : 0.28
-    this.attackAnim = 0.34
+    this.attackAnim = HERO_ATTACK_POSE_SEC
     const reach = 62 + this.comboStep * 8
     const mul = 1 + this.comboStep * 0.18
     this.audio.slash()
@@ -2350,7 +2351,7 @@ export class GameEngine {
     this.save.mp -= skill.mp
     this.skillCd[index] = skill.cd
     this.audio.skill(index, def.shape)
-    this.attackAnim = 0.28
+    this.attackAnim = HERO_ATTACK_POSE_SEC
     const dmgMul = skill.mul
     this.popBrush(this.px, this.py - 70, '「攻」', '#ffe7a0')
     const locked = this.enemies.find((e) => e.alive && e.id === this.targetId)
