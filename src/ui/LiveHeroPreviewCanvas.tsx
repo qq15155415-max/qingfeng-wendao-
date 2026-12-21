@@ -4,7 +4,7 @@ import { MOUNTS } from '../game/data'
 import { gearFingerprint } from '../game/gearVisual'
 import {
   appearanceCaption,
-  appearanceTier,
+  computeHeroAppearanceTier,
   heroPosterPath,
   heroVideoPath,
   mountPosterPath,
@@ -25,7 +25,7 @@ export function LiveHeroPreviewCanvas({ engine, compact = false }: Props) {
   const save = engine.save
   const canMount = !!save.mountUnlocked
   const mounted = mountedPreview && canMount
-  const tier = appearanceTier(save)
+  const tier = computeHeroAppearanceTier(save)
   const videoSrc = assetUrl(mounted ? mountVideoPath(save.mountTier) : heroVideoPath(tier))
   const posterSrc = assetUrl(mounted ? mountPosterPath(save.mountTier) : heroPosterPath(tier))
   const mountName = MOUNTS[Math.max(0, Math.min(MOUNTS.length - 1, save.mountTier))]?.name ?? '坐騎'

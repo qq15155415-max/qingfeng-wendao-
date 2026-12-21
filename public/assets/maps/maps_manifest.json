@@ -1,0 +1,127 @@
+{
+  "version": "1.0.0",
+  "style": "classic-2011-aojian-2.5d-isometric-handpainted",
+  "resolution": {
+    "width": 1536,
+    "height": 1024,
+    "aspectRatio": "3:2",
+    "format": "webp"
+  },
+  "maps": [
+    {
+      "id": "qingyun_city",
+      "name": "青雲城",
+      "subtitle": "主城・中央安全區廣場",
+      "file": "map_qingyun_city.webp",
+      "referenceInspiration": "牛A《傲劍》襄陽城",
+      "safeZone": {
+        "enabled": true,
+        "shape": "octagon-plaza",
+        "centerXPercent": 45.5,
+        "centerYPercent": 48.5,
+        "radiusXPercent": 20.5,
+        "radiusYPercent": 22.5,
+        "recommendedRadiusPercent": 21.5,
+        "archwayEntrancePercent": {
+          "x": 45.5,
+          "y": 73
+        },
+        "eastBridgePercent": {
+          "x": 84,
+          "y": 50
+        },
+        "notes": "Grand carved bluestone octagonal courtyard with inlaid Taiji medallion, 4 corner stone lanterns, and southern Song-dynasty archway (paifang). No wild monster spawns inside this radius."
+      },
+      "spawnPointPercent": {
+        "x": 45.5,
+        "y": 52
+      }
+    },
+    {
+      "id": "bamboo_forest",
+      "name": "竹林秘境",
+      "subtitle": "翠竹幽徑",
+      "file": "map_bamboo_forest.webp",
+      "referenceInspiration": "牛A《傲劍》終南山／翠竹林",
+      "safeZone": {
+        "enabled": false
+      },
+      "landmarksPercent": {
+        "teaPavilion": {
+          "x": 24,
+          "y": 20
+        },
+        "centralClearing": {
+          "x": 52,
+          "y": 52
+        },
+        "steppingStones": {
+          "x": 74,
+          "y": 78
+        }
+      },
+      "spawnPointPercent": {
+        "x": 28,
+        "y": 76
+      }
+    },
+    {
+      "id": "taohua_valley",
+      "name": "桃花幽谷",
+      "subtitle": "落英水榭",
+      "file": "map_taohua_valley.webp",
+      "referenceInspiration": "牛A《傲劍》桃花島",
+      "safeZone": {
+        "enabled": false
+      },
+      "landmarksPercent": {
+        "duelingCourtyard": {
+          "x": 38,
+          "y": 58
+        },
+        "zigzagBridge": {
+          "x": 58,
+          "y": 56
+        },
+        "lakesidePavilion": {
+          "x": 76,
+          "y": 24
+        }
+      },
+      "spawnPointPercent": {
+        "x": 36,
+        "y": 62
+      }
+    },
+    {
+      "id": "flame_peak",
+      "name": "炎魔火山",
+      "subtitle": "赤岩古殿",
+      "file": "map_flame_peak.webp",
+      "referenceInspiration": "牛A《傲劍》高階禁地／炎魔殿",
+      "safeZone": {
+        "enabled": false
+      },
+      "bossArena": {
+        "centerXPercent": 64,
+        "centerYPercent": 46,
+        "radiusXPercent": 21,
+        "radiusYPercent": 22
+      },
+      "landmarksPercent": {
+        "westCauseway": {
+          "x": 24,
+          "y": 54
+        },
+        "southStairs": {
+          "x": 50,
+          "y": 84
+        }
+      },
+      "spawnPointPercent": {
+        "x": 26,
+        "y": 54
+      }
+    }
+  ]
+}

@@ -1037,6 +1037,28 @@ img { display: block; max-width: 100%; }
   font-size: 11px;
   color: #f0d9a0;
 }
+.aojian-zone-pill {
+  display: inline-block;
+  margin-top: 3px;
+  padding: 1px 8px 2px;
+  border-radius: 99px;
+  font-style: normal;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  font-family: "Noto Serif TC", serif;
+}
+.aojian-zone-pill.safe {
+  color: #e7ffe8;
+  background: linear-gradient(180deg, #3f8a62, #1f4e38);
+  border: 1px solid #9ed4b0;
+  box-shadow: inset 0 0 0 1px rgba(210, 255, 220, 0.18);
+}
+.aojian-zone-pill.wild {
+  color: #ffe8d2;
+  background: linear-gradient(180deg, #8a4a32, #4a2418);
+  border: 1px solid #d4a078;
+  box-shadow: inset 0 0 0 1px rgba(255, 210, 170, 0.16);
+}
 .aojian-minimap-stage {
   position: relative;
   width: 236px;
@@ -2194,6 +2216,7 @@ img { display: block; max-width: 100%; }
   .aojian-minimap-plaque { min-width: 0; width: 108px; padding: 2px 6px 3px; }
   .aojian-minimap-plaque b { font-size: 10px; letter-spacing: 0.04em; }
   .aojian-minimap-plaque span { font-size: 9px; }
+  .aojian-zone-pill { font-size: 9px; padding: 0 6px 1px; margin-top: 2px; }
   .aojian-minimap-stage { width: 142px; height: 112px; }
   .aojian-minimap-radar { left: 23px; top: 8px; width: 96px; height: 96px; }
   .aojian-mini-btn { width: 20px; height: 20px; font-size: 9px; }

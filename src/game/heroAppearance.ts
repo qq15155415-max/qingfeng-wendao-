@@ -32,7 +32,7 @@ function pieceTier(item: Item | null | undefined): AppearanceTier {
   return 0
 }
 
-export function appearanceTier(save: Pick<PersistState, 'equipment' | 'artifactId'>): AppearanceTier {
+export function computeHeroAppearanceTier(save: Pick<PersistState, 'equipment' | 'artifactId'>): AppearanceTier {
   const weapon = save.equipment.weapon
   const armor = save.equipment.armor
   const helm = save.equipment.helm
@@ -40,6 +40,14 @@ export function appearanceTier(save: Pick<PersistState, 'equipment' | 'artifactI
   const plus = Math.max(weapon?.enhance ?? 0, armor?.enhance ?? 0, helm?.enhance ?? 0)
   if (save.artifactId && plus >= 5) return 3
   return tier
+}
+
+export function appearanceTier(save: Pick<PersistState, 'equipment' | 'artifactId'>): AppearanceTier {
+  return computeHeroAppearanceTier(save)
+}
+
+export function worldHeroPath(tier: AppearanceTier): `world_hero/world_hero_tier_${AppearanceTier}.webp` {
+  return `world_hero/world_hero_tier_${tier}.webp`
 }
 
 export function heroVideoPath(tier: AppearanceTier): string {
@@ -56,7 +64,7 @@ export function helmIconPath(tier: 0 | 1 | 2 | 3): `hero_appearances/helm_${0 | 
 
 export function appearanceCaption(save: Pick<PersistState, 'equipment' | 'artifactId'>): string {
   const weapon = save.equipment.weapon?.name ?? '空手'
-  return `${APPEARANCE_TIER_NAMES[appearanceTier(save)]} · ${weapon}`
+  return `${APPEARANCE_TIER_NAMES[computeHeroAppearanceTier(save)]} · ${weapon}`
 }
 
 export function mountVideoPath(mountTier: number): string {

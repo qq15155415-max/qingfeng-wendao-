@@ -14,12 +14,18 @@ import type {
 } from './types'
 
 export const SAVE_KEY = 'qingfeng-wendao-save-v1'
-export const WORLD_W = 1920
-export const WORLD_H = 1080
-export const WORLD_SCALE_X = WORLD_W / 2240
-export const WORLD_SCALE_Y = WORLD_H / 1260
-export const DUNGEON_W = 1920
-export const DUNGEON_H = 1080
+export {
+  DUNGEON_H,
+  DUNGEON_W,
+  PAINTED_WORLD_H,
+  PAINTED_WORLD_W,
+  WORLD_H,
+  WORLD_W,
+  isPaintedMap,
+  worldSizeFor,
+} from './mapSpace'
+export const WORLD_SCALE_X = 1920 / 2240
+export const WORLD_SCALE_Y = 1080 / 1260
 export const COMBO_WINDOW = 4.2
 export const BAG_CAP = 48
 export const BAG_COLS = 8
@@ -241,15 +247,15 @@ export const SECTS: Record<SectId, SectDef> = {
 export const MAPS: Record<MapId, MapDef> = {
   bamboo: {
     id: 'bamboo',
-    name: '青雲城・竹林城郊',
-    desc: '白石廣場、蓮渠拱橋與朱柱亭台。初入江湖的試煉之地。',
+    name: '青雲城',
+    desc: '八角太極廣場、朱柱牌坊與東側石橋。主城安全區，初入江湖的落腳之地。',
     unlockLevel: 1,
     sky: ['#d8efe4', '#b7d8c8'],
     ground: ['#d9d3c4', '#c4bba8'],
     fog: 'rgba(255, 244, 214, 0.02)',
-    enemies: ['竹葉盜', '青竹蛇', '迷途刀客'],
+    enemies: ['落草山賊', '碧鱗妖蛇', '青竹石衛'],
     boss: '竹林鎮守',
-    art: 'maps/map_city_hd.webp',
+    art: 'maps/map_qingyun_city.webp',
     levelMax: 8,
     region: '青雲城',
   },
@@ -263,7 +269,7 @@ export const MAPS: Record<MapId, MapDef> = {
     fog: 'rgba(180, 220, 150, 0.05)',
     enemies: ['竹林刀客', '青葉蛇', '竹傀'],
     boss: '竹塚劍魂',
-    art: 'maps/map_bamboo.webp',
+    art: 'maps/map_bamboo_forest.webp',
     levelMax: 14,
     region: '竹林秘境',
   },
@@ -297,31 +303,31 @@ export const MAPS: Record<MapId, MapDef> = {
   },
   altar: {
     id: 'altar',
-    name: '玄冥祭壇',
-    desc: '古壇幽火不熄，祭主率傀儡鎮守禁地。',
+    name: '炎魔火山',
+    desc: '赤岩古殿與玄武岩王庭。炎流環繞，炎魔盤踞圓形祭台。',
     unlockLevel: 15,
-    sky: ['#efe0b8', '#c4a46a'],
-    ground: ['#d8c49a', '#8a7048'],
-    fog: 'rgba(255, 196, 90, 0.05)',
-    enemies: ['祭壇傀儡', '玄冥祭司', '血符衛'],
-    boss: '鎮殿魔王',
-    art: 'v3/map_dungeon_arena.webp',
+    sky: ['#3a2218', '#1a100c'],
+    ground: ['#4a3024', '#2a1810'],
+    fog: 'rgba(255, 120, 48, 0.06)',
+    enemies: ['炎岩傀儡', '炎魔祭司', '熔核衛'],
+    boss: '炎魔殿主',
+    art: 'maps/map_flame_peak.webp',
     levelMax: 24,
-    region: '玄冥祭壇',
+    region: '炎魔火山',
   },
   peach: {
     id: 'peach',
-    name: '江南桃花渡',
-    desc: '桃花夾岸，石橋橫波。水賊與劍奴盤踞渡口。',
+    name: '桃花幽谷',
+    desc: '落英水榭、九曲石橋與比武石坪。桃花深處仍有劍奴出沒。',
     unlockLevel: 10,
     sky: ['#f7d6e4', '#f0b8c8'],
     ground: ['#d8c8b0', '#b9a48a'],
     fog: 'rgba(255, 196, 210, 0.06)',
-    enemies: ['太湖水賊', '桃花劍奴'],
-    boss: '血手浪人',
-    art: 'maps/map_peach_harbor.webp',
+    enemies: ['桃花劍客', '桃花劍奴'],
+    boss: '桃花谷主',
+    art: 'maps/map_taohua_valley.webp',
     levelMax: 22,
-    region: '江南桃花渡',
+    region: '桃花幽谷',
   },
   valley: {
     id: 'valley',

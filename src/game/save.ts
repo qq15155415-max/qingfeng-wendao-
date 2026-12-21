@@ -1,4 +1,4 @@
-import { BOWS, CART_ORDER, MAP_ORDER, MERIDIAN_ORDER, MOUNTS, QINGGONG, SAVE_KEY, SECTS, WORLD_H, WORLD_W } from './data'
+import { BOWS, CART_ORDER, MAP_ORDER, MERIDIAN_ORDER, MOUNTS, QINGGONG, SAVE_KEY, SECTS, WORLD_H, WORLD_W, worldSizeFor } from './data'
 import { emptyArtifacts, emptyHiddens } from './relics'
 import { emptyEquipment, makeStarterArmor, makeStarterWeapon } from './formulas'
 import { emptyGemBag, emptySockets, ensureGems } from './gems'
@@ -87,7 +87,7 @@ export function createNewSave(name: string, sect: SectId, portraitId = 0): Persi
     hiddenId: null,
     hiddenWeapons: emptyHiddens(),
     hiddenOre: 2,
-    worldRev: 3,
+    worldRev: 4,
     titleId: 'churu',
     unlockedTitles: ['churu'],
     bestRank: 99,
@@ -135,6 +135,7 @@ function migrate(data: PersistState): PersistState {
   if (data.mpPotions == null) data.mpPotions = 3
   if (data.bestCombo == null) data.bestCombo = 0
   const spawn = layoutOf(data.mapId)
+  const size = worldSizeFor(data.mapId)
   if ((data.worldRev ?? 1) < 2 && data.px != null && data.py != null) {
     data.px = Math.round(data.px * (3200 / 2240))
     data.py = Math.round(data.py * (1800 / 1260))
@@ -143,11 +144,15 @@ function migrate(data: PersistState): PersistState {
     data.px = Math.round(data.px * (WORLD_W / 3200))
     data.py = Math.round(data.py * (WORLD_H / 1800))
   }
-  if (data.px == null || data.py == null || data.px > WORLD_W - 20 || data.py > WORLD_H - 20) {
+  if ((data.worldRev ?? 1) < 4) {
     data.px = spawn.spawnX
     data.py = spawn.spawnY
   }
-  data.worldRev = 3
+  if (data.px == null || data.py == null || data.px > size.w - 20 || data.py > size.h - 20) {
+    data.px = spawn.spawnX
+    data.py = spawn.spawnY
+  }
+  data.worldRev = 4
   if (data.mainQuest == null) {
     if (data.level >= 15 && data.bosses >= 3) data.mainQuest = 17
     else if (data.level >= 10) data.mainQuest = 9

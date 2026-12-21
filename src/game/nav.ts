@@ -1,4 +1,4 @@
-import { DUNGEON_H, DUNGEON_W, WORLD_H, WORLD_W } from './data'
+import { worldSizeFor } from './mapSpace'
 import type { MapId } from './types'
 
 export interface Rect {
@@ -22,15 +22,89 @@ const MAP_IMG_H = 720
 const NEW_IMG_W = 1600
 const NEW_IMG_H = 900
 
-export function worldBounds(dungeon: boolean): { w: number; h: number } {
-  return dungeon ? { w: DUNGEON_W, h: DUNGEON_H } : { w: WORLD_W, h: WORLD_H }
+export function worldBounds(dungeon: boolean, mapId: MapId = 'desert'): { w: number; h: number } {
+  return worldSizeFor(mapId, dungeon)
 }
 
-function scaleRects(rects: Rect[], dungeon: boolean, imgW = MAP_IMG_W, imgH = MAP_IMG_H): Rect[] {
-  const { w, h } = worldBounds(dungeon)
+function scaleRects(rects: Rect[], dungeon: boolean, mapId: MapId, imgW = MAP_IMG_W, imgH = MAP_IMG_H): Rect[] {
+  const { w, h } = worldBounds(dungeon, mapId)
   const sx = w / imgW
   const sy = h / imgH
   return rects.map((r) => ({ x: r.x * sx, y: r.y * sy, w: r.w * sx, h: r.h * sy }))
+}
+
+function pctRects(mapId: MapId, rects: { x: number; y: number; w: number; h: number }[]): Rect[] {
+  const { w, h } = worldSizeFor(mapId, false)
+  return rects.map((r) => ({
+    x: (r.x / 100) * w,
+    y: (r.y / 100) * h,
+    w: (r.w / 100) * w,
+    h: (r.h / 100) * h,
+  }))
+}
+
+function qingyunObstacles(): Rect[] {
+  return pctRects('bamboo', [
+    { x: 0, y: 0, w: 100, h: 3 },
+    { x: 0, y: 97, w: 100, h: 3 },
+    { x: 0, y: 0, w: 3, h: 100 },
+    { x: 97, y: 0, w: 3, h: 100 },
+    { x: 4, y: 3, w: 28, h: 16 },
+    { x: 36, y: 3, w: 28, h: 14 },
+    { x: 68, y: 3, w: 18, h: 14 },
+    { x: 3, y: 22, w: 18, h: 22 },
+    { x: 3, y: 70, w: 20, h: 24 },
+    { x: 78, y: 8, w: 20, h: 34 },
+    { x: 78, y: 58, w: 20, h: 38 },
+    { x: 70, y: 42, w: 8, h: 16 },
+    { x: 86, y: 42, w: 12, h: 16 },
+    { x: 36, y: 68, w: 6, h: 10 },
+    { x: 54, y: 68, w: 6, h: 10 },
+    { x: 24, y: 78, w: 14, h: 16 },
+    { x: 60, y: 80, w: 16, h: 14 },
+  ])
+}
+
+function bambooForestObstacles(): Rect[] {
+  return pctRects('grove', [
+    { x: 0, y: 0, w: 100, h: 4 },
+    { x: 0, y: 96, w: 100, h: 4 },
+    { x: 0, y: 0, w: 8, h: 100 },
+    { x: 90, y: 0, w: 10, h: 100 },
+    { x: 12, y: 6, w: 22, h: 16 },
+    { x: 8, y: 28, w: 12, h: 28 },
+    { x: 78, y: 8, w: 14, h: 36 },
+    { x: 62, y: 78, w: 28, h: 18 },
+    { x: 8, y: 78, w: 16, h: 16 },
+  ])
+}
+
+function taohuaObstacles(): Rect[] {
+  return pctRects('peach', [
+    { x: 0, y: 0, w: 100, h: 4 },
+    { x: 0, y: 96, w: 100, h: 4 },
+    { x: 0, y: 0, w: 4, h: 100 },
+    { x: 96, y: 0, w: 4, h: 100 },
+    { x: 4, y: 6, w: 22, h: 28 },
+    { x: 4, y: 70, w: 18, h: 24 },
+    { x: 68, y: 8, w: 26, h: 22 },
+    { x: 70, y: 36, w: 24, h: 42 },
+    { x: 78, y: 78, w: 18, h: 16 },
+  ])
+}
+
+function flamePeakObstacles(): Rect[] {
+  return pctRects('altar', [
+    { x: 0, y: 0, w: 100, h: 5 },
+    { x: 0, y: 95, w: 100, h: 5 },
+    { x: 0, y: 0, w: 5, h: 100 },
+    { x: 95, y: 0, w: 5, h: 100 },
+    { x: 4, y: 8, w: 28, h: 28 },
+    { x: 4, y: 62, w: 22, h: 32 },
+    { x: 78, y: 6, w: 18, h: 28 },
+    { x: 82, y: 68, w: 14, h: 26 },
+    { x: 36, y: 8, w: 16, h: 14 },
+  ])
 }
 
 /** Image-space (1920×1080) blockers for map_city_hd. Bridge deck, stair treads, and plaza stay open. */
@@ -119,20 +193,6 @@ function arenaObstaclesImg(): Rect[] {
   ]
 }
 
-function peachObstaclesImg(): Rect[] {
-  return [
-    { x: 0, y: 0, w: 640, h: 248 },
-    { x: 1290, y: 18, w: 310, h: 168 },
-    { x: 1300, y: 230, w: 300, h: 150 },
-    { x: 1310, y: 430, w: 290, h: 250 },
-    { x: 1040, y: 700, w: 560, h: 200 },
-    { x: 0, y: 760, w: 200, h: 140 },
-    { x: 0, y: 0, w: 16, h: 900 },
-    { x: 1584, y: 0, w: 16, h: 900 },
-    { x: 0, y: 884, w: 1600, h: 16 },
-  ]
-}
-
 function valleyObstaclesImg(): Rect[] {
   return [
     { x: 40, y: 20, w: 340, h: 210 },
@@ -164,23 +224,10 @@ function kunlunObstaclesImg(): Rect[] {
   ]
 }
 
-function groveObstaclesImg(): Rect[] {
-  return [
-    { x: 0, y: 0, w: 180, h: 720 },
-    { x: 1100, y: 0, w: 180, h: 720 },
-    { x: 0, y: 0, w: 1280, h: 36 },
-    { x: 0, y: 684, w: 1280, h: 36 },
-    { x: 520, y: 80, w: 240, h: 90 },
-  ]
-}
-
 export function occlusionProps(mapId: MapId, dungeon: boolean): OcclusionProp[] {
   if (dungeon) return []
   const s = 1920 / 2240
-  if (mapId === 'bamboo') {
-    return []
-  }
-  if (mapId === 'peach') return [{ kind: 'pavilion', x: 420 * s, y: 280 * s, scale: 0.42 }]
+  if (mapId === 'bamboo' || mapId === 'peach' || mapId === 'grove' || mapId === 'altar') return []
   if (mapId === 'valley') return [{ kind: 'pavilion', x: 380 * s, y: 260 * s, scale: 0.4 }]
   if (mapId === 'kunlun') return [{ kind: 'archway', x: 1120 * s, y: 520 * s, scale: 0.38 }]
   return []
@@ -205,29 +252,27 @@ export function propObstacles(props: OcclusionProp[]): Rect[] {
 }
 
 export function obstaclesFor(mapId: MapId, dungeon: boolean): Rect[] {
-  if (dungeon || mapId === 'frost' || mapId === 'altar') {
-    return [...scaleRects(arenaObstaclesImg(), dungeon), ...propObstacles(occlusionProps(mapId, dungeon))]
+  if (dungeon || mapId === 'frost') {
+    return [...scaleRects(arenaObstaclesImg(), dungeon, mapId), ...propObstacles(occlusionProps(mapId, dungeon))]
   }
+  if (mapId === 'altar') return flamePeakObstacles()
   if (mapId === 'desert') {
-    return [...scaleRects(desertObstaclesImg(), dungeon), ...propObstacles(occlusionProps(mapId, dungeon))]
+    return [...scaleRects(desertObstaclesImg(), dungeon, mapId), ...propObstacles(occlusionProps(mapId, dungeon))]
   }
-  if (mapId === 'peach') {
-    return [...scaleRects(peachObstaclesImg(), dungeon, NEW_IMG_W, NEW_IMG_H), ...propObstacles(occlusionProps(mapId, dungeon))]
-  }
+  if (mapId === 'peach') return taohuaObstacles()
   if (mapId === 'valley') {
-    return [...scaleRects(valleyObstaclesImg(), dungeon, NEW_IMG_W, NEW_IMG_H), ...propObstacles(occlusionProps(mapId, dungeon))]
+    return [...scaleRects(valleyObstaclesImg(), dungeon, mapId, NEW_IMG_W, NEW_IMG_H), ...propObstacles(occlusionProps(mapId, dungeon))]
   }
   if (mapId === 'kunlun') {
-    return [...scaleRects(kunlunObstaclesImg(), dungeon, NEW_IMG_W, NEW_IMG_H), ...propObstacles(occlusionProps(mapId, dungeon))]
+    return [...scaleRects(kunlunObstaclesImg(), dungeon, mapId, NEW_IMG_W, NEW_IMG_H), ...propObstacles(occlusionProps(mapId, dungeon))]
   }
-  if (mapId === 'grove') {
-    return [...scaleRects(groveObstaclesImg(), dungeon), ...propObstacles(occlusionProps(mapId, dungeon))]
-  }
-  return [...scaleRects(cityObstaclesImg(), dungeon, 1920, 1080), ...propObstacles(occlusionProps(mapId, dungeon))]
+  if (mapId === 'grove') return bambooForestObstacles()
+  if (mapId === 'bamboo') return qingyunObstacles()
+  return [...scaleRects(cityObstaclesImg(), dungeon, mapId, 1920, 1080), ...propObstacles(occlusionProps(mapId, dungeon))]
 }
 
-function hits(rects: Rect[], x: number, y: number, pad = 10, dungeon = false): boolean {
-  const { w, h } = worldBounds(dungeon)
+function hits(rects: Rect[], x: number, y: number, pad = 10, dungeon = false, mapId: MapId = 'desert'): boolean {
+  const { w, h } = worldBounds(dungeon, mapId)
   if (x < 24 || y < 24 || x > w - 24 || y > h - 24) return true
   for (const r of rects) {
     if (x >= r.x - pad && x <= r.x + r.w + pad && y >= r.y - pad && y <= r.y + r.h + pad) return true
@@ -235,16 +280,23 @@ function hits(rects: Rect[], x: number, y: number, pad = 10, dungeon = false): b
   return false
 }
 
-export function isBlocked(rects: Rect[], x: number, y: number, pad = 10, dungeon = false): boolean {
-  return hits(rects, x, y, pad, dungeon)
+export function isBlocked(rects: Rect[], x: number, y: number, pad = 10, dungeon = false, mapId: MapId = 'desert'): boolean {
+  return hits(rects, x, y, pad, dungeon, mapId)
 }
 
-export function isWalkable(rects: Rect[], x: number, y: number, pad = 10, dungeon = false): boolean {
-  return !hits(rects, x, y, pad, dungeon)
+export function isWalkable(rects: Rect[], x: number, y: number, pad = 10, dungeon = false, mapId: MapId = 'desert'): boolean {
+  return !hits(rects, x, y, pad, dungeon, mapId)
 }
 
-export function hasClearance(rects: Rect[], x: number, y: number, clearance = LOOT_CLEARANCE, dungeon = false): boolean {
-  if (!isWalkable(rects, x, y, 10, dungeon)) return false
+export function hasClearance(
+  rects: Rect[],
+  x: number,
+  y: number,
+  clearance = LOOT_CLEARANCE,
+  dungeon = false,
+  mapId: MapId = 'desert',
+): boolean {
+  if (!isWalkable(rects, x, y, 10, dungeon, mapId)) return false
   const samples = [
     [clearance, 0],
     [-clearance, 0],
@@ -255,7 +307,7 @@ export function hasClearance(rects: Rect[], x: number, y: number, clearance = LO
     [clearance * 0.7, -clearance * 0.7],
     [-clearance * 0.7, -clearance * 0.7],
   ]
-  return samples.every(([dx, dy]) => isWalkable(rects, x + dx, y + dy, 8, dungeon))
+  return samples.every(([dx, dy]) => isWalkable(rects, x + dx, y + dy, 8, dungeon, mapId))
 }
 
 export function resolveMove(
@@ -266,54 +318,67 @@ export function resolveMove(
   ny: number,
   pad = 10,
   dungeon = false,
+  mapId: MapId = 'desert',
 ): { x: number; y: number } {
-  if (!hits(rects, nx, ny, pad, dungeon)) return { x: nx, y: ny }
-  if (!hits(rects, nx, y, pad, dungeon)) {
-    if (!hits(rects, nx, ny, pad, dungeon)) return { x: nx, y: ny }
+  if (!hits(rects, nx, ny, pad, dungeon, mapId)) return { x: nx, y: ny }
+  if (!hits(rects, nx, y, pad, dungeon, mapId)) {
+    if (!hits(rects, nx, ny, pad, dungeon, mapId)) return { x: nx, y: ny }
     const slideY = y + (ny - y) * 0.55
-    if (!hits(rects, nx, slideY, pad, dungeon)) return { x: nx, y: slideY }
+    if (!hits(rects, nx, slideY, pad, dungeon, mapId)) return { x: nx, y: slideY }
     return { x: nx, y }
   }
-  if (!hits(rects, x, ny, pad, dungeon)) {
-    if (!hits(rects, nx, ny, pad, dungeon)) return { x: nx, y: ny }
+  if (!hits(rects, x, ny, pad, dungeon, mapId)) {
+    if (!hits(rects, nx, ny, pad, dungeon, mapId)) return { x: nx, y: ny }
     const slideX = x + (nx - x) * 0.55
-    if (!hits(rects, slideX, ny, pad, dungeon)) return { x: slideX, y: ny }
+    if (!hits(rects, slideX, ny, pad, dungeon, mapId)) return { x: slideX, y: ny }
     return { x, y: ny }
   }
   const hx = x + (nx - x) * 0.5
   const hy = y + (ny - y) * 0.5
-  if (!hits(rects, hx, hy, pad, dungeon)) return { x: hx, y: hy }
-  if (!hits(rects, hx, y, pad, dungeon)) return { x: hx, y }
-  if (!hits(rects, x, hy, pad, dungeon)) return { x, y: hy }
+  if (!hits(rects, hx, hy, pad, dungeon, mapId)) return { x: hx, y: hy }
+  if (!hits(rects, hx, y, pad, dungeon, mapId)) return { x: hx, y }
+  if (!hits(rects, x, hy, pad, dungeon, mapId)) return { x, y: hy }
   return { x, y }
 }
 
-export function nearestWalkable(rects: Rect[], x: number, y: number, dungeon = false): { x: number; y: number } {
-  if (isWalkable(rects, x, y, 10, dungeon)) return { x, y }
+export function nearestWalkable(
+  rects: Rect[],
+  x: number,
+  y: number,
+  dungeon = false,
+  mapId: MapId = 'desert',
+): { x: number; y: number } {
+  if (isWalkable(rects, x, y, 10, dungeon, mapId)) return { x, y }
   for (let r = 8; r <= 280; r += 8) {
     for (let a = 0; a < 24; a++) {
       const ang = (a / 24) * Math.PI * 2
       const nx = x + Math.cos(ang) * r
       const ny = y + Math.sin(ang) * r
-      if (isWalkable(rects, nx, ny, 10, dungeon)) return { x: nx, y: ny }
+      if (isWalkable(rects, nx, ny, 10, dungeon, mapId)) return { x: nx, y: ny }
     }
   }
   return { x, y }
 }
 
-export function snapLootPosition(rects: Rect[], x: number, y: number, dungeon = false): { x: number; y: number } {
-  if (hasClearance(rects, x, y, LOOT_CLEARANCE, dungeon)) return { x, y }
-  const origin = nearestWalkable(rects, x, y, dungeon)
-  if (hasClearance(rects, origin.x, origin.y, LOOT_CLEARANCE, dungeon)) return origin
+export function snapLootPosition(
+  rects: Rect[],
+  x: number,
+  y: number,
+  dungeon = false,
+  mapId: MapId = 'desert',
+): { x: number; y: number } {
+  if (hasClearance(rects, x, y, LOOT_CLEARANCE, dungeon, mapId)) return { x, y }
+  const origin = nearestWalkable(rects, x, y, dungeon, mapId)
+  if (hasClearance(rects, origin.x, origin.y, LOOT_CLEARANCE, dungeon, mapId)) return origin
   for (let r = NAV_CELL; r <= 300; r += 10) {
     for (let a = 0; a < 28; a++) {
       const ang = (a / 28) * Math.PI * 2
       const nx = origin.x + Math.cos(ang) * r
       const ny = origin.y + Math.sin(ang) * r
-      if (hasClearance(rects, nx, ny, LOOT_CLEARANCE, dungeon)) return { x: nx, y: ny }
+      if (hasClearance(rects, nx, ny, LOOT_CLEARANCE, dungeon, mapId)) return { x: nx, y: ny }
     }
   }
-  return nearestWalkable(rects, origin.x, origin.y, dungeon)
+  return nearestWalkable(rects, origin.x, origin.y, dungeon, mapId)
 }
 
 function lineWalkable(
@@ -323,12 +388,13 @@ function lineWalkable(
   x1: number,
   y1: number,
   dungeon: boolean,
+  mapId: MapId,
 ): boolean {
   const d = Math.hypot(x1 - x0, y1 - y0)
   const steps = Math.max(2, Math.ceil(d / 10))
   for (let i = 0; i <= steps; i++) {
     const t = i / steps
-    if (!isWalkable(rects, x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, 10, dungeon)) return false
+    if (!isWalkable(rects, x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, 10, dungeon, mapId)) return false
   }
   return true
 }
@@ -340,13 +406,14 @@ export function findPath(
   tx: number,
   ty: number,
   dungeon = false,
+  mapId: MapId = 'desert',
 ): { x: number; y: number }[] {
-  const { w, h } = worldBounds(dungeon)
+  const { w, h } = worldBounds(dungeon, mapId)
   const cols = Math.ceil(w / NAV_CELL)
   const rows = Math.ceil(h / NAV_CELL)
-  const start = nearestWalkable(rects, sx, sy, dungeon)
-  const goal = nearestWalkable(rects, tx, ty, dungeon)
-  if (lineWalkable(rects, start.x, start.y, goal.x, goal.y, dungeon)) return [goal]
+  const start = nearestWalkable(rects, sx, sy, dungeon, mapId)
+  const goal = nearestWalkable(rects, tx, ty, dungeon, mapId)
+  if (lineWalkable(rects, start.x, start.y, goal.x, goal.y, dungeon, mapId)) return [goal]
 
   const cellOf = (x: number, y: number) => ({
     c: Math.max(0, Math.min(cols - 1, Math.floor(x / NAV_CELL))),
@@ -360,11 +427,11 @@ export function findPath(
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
       const p = cellCenter(c, r)
-      if (!isWalkable(rects, p.x, p.y, 8, dungeon)) blocked[key(c, r)] = 1
+      if (!isWalkable(rects, p.x, p.y, 8, dungeon, mapId)) blocked[key(c, r)] = 1
     }
   }
-  if (!isWalkable(rects, start.x, start.y, 8, dungeon)) blocked[key(s.c, s.r)] = 0
-  if (isWalkable(rects, goal.x, goal.y, 8, dungeon)) blocked[key(g.c, g.r)] = 0
+  if (!isWalkable(rects, start.x, start.y, 8, dungeon, mapId)) blocked[key(s.c, s.r)] = 0
+  if (isWalkable(rects, goal.x, goal.y, 8, dungeon, mapId)) blocked[key(g.c, g.r)] = 0
 
   const open: number[] = [key(s.c, s.r)]
   const came = new Int32Array(cols * rows).fill(-1)
@@ -416,8 +483,8 @@ export function findPath(
 
   const end = key(g.c, g.r)
   if (came[end] < 0 && end !== key(s.c, s.r)) {
-    const fallback = nearestWalkable(rects, goal.x, goal.y, dungeon)
-    return lineWalkable(rects, start.x, start.y, fallback.x, fallback.y, dungeon) ? [fallback] : [start]
+    const fallback = nearestWalkable(rects, goal.x, goal.y, dungeon, mapId)
+    return lineWalkable(rects, start.x, start.y, fallback.x, fallback.y, dungeon, mapId) ? [fallback] : [start]
   }
   const cells: number[] = []
   let cur = end
@@ -434,7 +501,7 @@ export function findPath(
   for (let i = 0; i < raw.length; i++) {
     const next = raw[i]!
     const look = raw[i + 1]
-    if (look && lineWalkable(rects, anchor.x, anchor.y, look.x, look.y, dungeon)) continue
+    if (look && lineWalkable(rects, anchor.x, anchor.y, look.x, look.y, dungeon, mapId)) continue
     path.push(next)
     anchor = next
   }

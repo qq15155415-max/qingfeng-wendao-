@@ -1,0 +1,83 @@
+{
+  "version": 1,
+  "spriteWidth": 320,
+  "spriteHeight": 384,
+  "anchorX": 0.5,
+  "anchorY": 0.927,
+  "footBaselineY": 356,
+  "unifiedScale": 0.3566,
+  "tiers": [
+    {
+      "tier": 0,
+      "name": "布衣青鋒",
+      "label": "Novice Linen & Cold Steel",
+      "file": "world_hero_tier_0.webp",
+      "width": 320,
+      "height": 384,
+      "anchorX": 0.5,
+      "anchorY": 0.927,
+      "footBaselineY": 356,
+      "contentBounds": [
+        17,
+        13,
+        216,
+        356
+      ],
+      "bytes": 19216
+    },
+    {
+      "tier": 1,
+      "name": "玄鐵精甲",
+      "label": "Tempered Dark Iron Armor",
+      "file": "world_hero_tier_1.webp",
+      "width": 320,
+      "height": 384,
+      "anchorX": 0.5,
+      "anchorY": 0.927,
+      "footBaselineY": 356,
+      "contentBounds": [
+        11,
+        30,
+        214,
+        356
+      ],
+      "bytes": 21056
+    },
+    {
+      "tier": 2,
+      "name": "赤霄紫金甲",
+      "label": "Crimson-Gold Tiger War Armor",
+      "file": "world_hero_tier_2.webp",
+      "width": 320,
+      "height": 384,
+      "anchorX": 0.5,
+      "anchorY": 0.927,
+      "footBaselineY": 356,
+      "contentBounds": [
+        23,
+        18,
+        294,
+        356
+      ],
+      "bytes": 32312
+    },
+    {
+      "tier": 3,
+      "name": "天罡武聖神裝",
+      "label": "Sovereign Dragon Armor & Martial Wings",
+      "file": "world_hero_tier_3.webp",
+      "width": 320,
+      "height": 384,
+      "anchorX": 0.5,
+      "anchorY": 0.927,
+      "footBaselineY": 356,
+      "contentBounds": [
+        6,
+        28,
+        276,
+        356
+      ],
+      "bytes": 40568
+    }
+  ]
+}
