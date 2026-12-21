@@ -1,6 +1,8 @@
 import type { ArtifactId, HiddenId, HiddenVisualId } from './types'
 import { clamp } from './formulas'
 import { HIDDEN_VISUAL } from './relics'
+import { assetsReady, img, type AssetPath } from './assets'
+import relicManifest from './relic_vfx_manifest.json'
 
 function hiddenVisual(id: HiddenId | HiddenVisualId | string | undefined): HiddenVisualId {
   if (!id) return 'jinshe'
@@ -10,7 +12,7 @@ function hiddenVisual(id: HiddenId | HiddenVisualId | string | undefined): Hidde
 }
 
 export interface RelicFx {
-  family: 'artifact' | 'hidden'
+  family: 'artifact' | 'hidden' | 'volley'
   id: string
   x: number
   y: number
@@ -21,6 +23,147 @@ export interface RelicFx {
   max: number
   size: number
   seed: number
+}
+
+interface RelicSheetDef {
+  id: string
+  kind: 'aura' | 'proc' | 'volley'
+  file: string
+  frameW: number
+  frameH: number
+  cols: number
+  rows: number
+  frames: number
+  fps: number
+  loop: boolean
+  anchorX: number
+  anchorY: number
+}
+
+const RELIC_SHEETS = (relicManifest.sheets ?? []) as RelicSheetDef[]
+const AURA_SCALE = 0.98
+const PROC_SCALE = 1.06
+const VOLLEY_SCALE = 1.22
+
+function sheetDef(kind: RelicSheetDef['kind'], id: string): RelicSheetDef | undefined {
+  return RELIC_SHEETS.find((s) => s.kind === kind && s.id === id)
+}
+
+function sheetPath(file: string): AssetPath {
+  return `vfx/relics/${file}` as AssetPath
+}
+
+function sheetImage(def: RelicSheetDef | undefined): HTMLImageElement | null {
+  if (!def || !assetsReady()) return null
+  try {
+    const image = img(sheetPath(def.file))
+    if (!image.complete || image.naturalWidth <= 0) return null
+    return image
+  } catch {
+    return null
+  }
+}
+
+export function relicSheetReady(kind: RelicSheetDef['kind'], id: string): boolean {
+  return sheetImage(sheetDef(kind, id)) !== null
+}
+
+function drawSheetFrame(
+  ctx: CanvasRenderingContext2D,
+  image: HTMLImageElement,
+  def: RelicSheetDef,
+  frame: number,
+  x: number,
+  y: number,
+  scale: number,
+  rot = 0,
+): void {
+  const i = clamp(frame, 0, def.frames - 1)
+  const col = i % def.cols
+  const row = Math.floor(i / def.cols)
+  ctx.save()
+  ctx.translate(x, y)
+  if (rot) ctx.rotate(rot)
+  ctx.scale(scale, scale)
+  ctx.globalCompositeOperation = 'lighter'
+  ctx.imageSmoothingEnabled = true
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(
+    image,
+    col * def.frameW,
+    row * def.frameH,
+    def.frameW,
+    def.frameH,
+    -def.anchorX,
+    -def.anchorY,
+    def.frameW,
+    def.frameH,
+  )
+  ctx.restore()
+}
+
+export function drawArtifactAuraSheet(
+  ctx: CanvasRenderingContext2D,
+  id: ArtifactId,
+  x: number,
+  y: number,
+  time: number,
+): boolean {
+  const def = sheetDef('aura', id)
+  const image = sheetImage(def)
+  if (!def || !image) return false
+  const frame = Math.floor(time * def.fps) % def.frames
+  drawSheetFrame(ctx, image, def, frame, x, y, AURA_SCALE)
+  return true
+}
+
+export function drawArtifactProcSheet(ctx: CanvasRenderingContext2D, fx: RelicFx): boolean {
+  const def = sheetDef('proc', fx.id)
+  const image = sheetImage(def)
+  if (!def || !image) return false
+  const ageT = Math.max(0, fx.max - fx.life)
+  const frame = Math.min(def.frames - 1, Math.floor(ageT * def.fps))
+  drawSheetFrame(ctx, image, def, frame, fx.x, fx.y, PROC_SCALE)
+  const impact = ageT > 0.22 && ageT < 0.42
+  if (impact) {
+    const p = 1 - Math.abs(ageT - 0.32) / 0.1
+    ctx.save()
+    ctx.globalCompositeOperation = 'lighter'
+    ctx.globalAlpha = clamp(p, 0, 1) * 0.42
+    const g = ctx.createRadialGradient(fx.x, fx.y - 8, 0, fx.x, fx.y - 8, 28)
+    g.addColorStop(0, 'rgba(255, 248, 220, 0.7)')
+    g.addColorStop(0.5, 'rgba(255, 196, 80, 0.28)')
+    g.addColorStop(1, 'rgba(0,0,0,0)')
+    ctx.fillStyle = g
+    ctx.beginPath()
+    ctx.arc(fx.x, fx.y - 8, 28, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.restore()
+  }
+  return true
+}
+
+export function drawHiddenVolleySheet(ctx: CanvasRenderingContext2D, fx: RelicFx): boolean {
+  const def = sheetDef('volley', hiddenVisual(fx.id))
+  const image = sheetImage(def)
+  if (!def || !image) return false
+  const ageT = Math.max(0, fx.max - fx.life)
+  const frame = Math.min(def.frames - 1, Math.floor(ageT * def.fps))
+  const angle = Number.isFinite(fx.facing) ? fx.facing : 0
+  drawSheetFrame(ctx, image, def, frame, fx.x, fx.y, VOLLEY_SCALE, angle)
+  return true
+}
+
+export function volleyDuration(id: string): number {
+  const def = sheetDef('volley', hiddenVisual(id))
+  if (!def) return 0.8
+  return def.frames / def.fps
+}
+
+export function procDuration(id: string): number {
+  const def = sheetDef('proc', id)
+  if (!def) return 0.8
+  return def.frames / def.fps
 }
 
 function fade(fx: RelicFx): number {
@@ -234,6 +377,7 @@ export function drawArtifactPassive(
   y: number,
   time: number,
 ): void {
+  if (drawArtifactAuraSheet(ctx, id, x, y, time)) return
   if (id === 'xuanyuan') drawXuanyuanPassive(ctx, x, y, time)
   else if (id === 'pangu') drawPanguPassive(ctx, x, y, time)
   else if (id === 'donghuang') drawDonghuangPassive(ctx, x, y, time)
@@ -434,7 +578,12 @@ export function drawHiddenPassiveHint(
 }
 
 export function drawRelicFx(ctx: CanvasRenderingContext2D, fx: RelicFx): void {
+  if (fx.family === 'volley') {
+    if (drawHiddenVolleySheet(ctx, fx)) return
+    return
+  }
   if (fx.family === 'artifact') {
+    if (drawArtifactProcSheet(ctx, fx)) return
     if (fx.id === 'xuanyuan') drawXuanyuanProc(ctx, fx)
     else if (fx.id === 'pangu') drawPanguProc(ctx, fx)
     else if (fx.id === 'donghuang') drawDonghuangProc(ctx, fx)

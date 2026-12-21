@@ -128,7 +128,13 @@ import {
   writeStoredCamZoom,
   CAM_ZOOM_STEP,
 } from './cameraZoom'
-import type { RelicFx } from './relicVfx'
+import { procDuration, volleyDuration, type RelicFx } from './relicVfx'
+import {
+  createOcclusionPieces,
+  southPaifangStand,
+  tickOcclusionFades,
+  type OcclusionPiece,
+} from './mapOcclusion'
 import {
   PETS,
   ensurePets,
@@ -349,6 +355,8 @@ export class GameEngine {
   relicFx: RelicFx[] = []
   previewArtifactId: ArtifactId | null = null
   previewHiddenId: HiddenId | null = null
+  occlusionPieces: OcclusionPiece[] = []
+  relicFxHold = 0
   peacockBloom = 0
   brushPops: BrushPop[] = []
   props: WorldProp[] = []
@@ -1595,6 +1603,9 @@ export class GameEngine {
       appearanceTier: computeHeroAppearanceTier(this.save),
       inSafeZone: this.inSafeZone(this.px, this.py),
       hoofFx: this.hoofFx.length,
+      shake: this.shake,
+      occlusion: this.occlusionPieces.map((p) => ({ id: p.id, alpha: p.currentAlpha, sortY: p.sortY })),
+      relicFx: this.relicFx.map((fx) => ({ family: fx.family, id: fx.id, life: fx.life })),
       meditating: this.meditating,
       qi: this.save.qi,
       combo: this.combo,
@@ -1831,6 +1842,8 @@ export class GameEngine {
     this.appearancePulse = Math.max(0, this.appearancePulse - dt)
     this.syncAppearancePulse()
     this.tickSafeZoneToast()
+    tickOcclusionFades(this.occlusionPieces, this.px, this.py, dt)
+    this.relicFxHold = Math.max(0, this.relicFxHold - dt)
     this.hiddenFlash = Math.max(0, this.hiddenFlash - dt)
     this.peacockBloom = Math.max(0, this.peacockBloom - dt)
     this.rankToastCd = Math.max(0, this.rankToastCd - dt)
@@ -3710,6 +3723,7 @@ export class GameEngine {
               size: 80,
               seed: this.time,
             })
+            this.shake = Math.max(this.shake, 2.4)
           }
           p.life = 0
           break
@@ -3834,7 +3848,9 @@ export class GameEngine {
     this.afterimages = this.afterimages.filter((a) => a.life > 0).slice(-12)
     for (const fx of this.skillFx) fx.life -= dt
     this.skillFx = this.skillFx.filter((fx) => fx.life > 0).slice(-24)
-    for (const fx of this.relicFx) fx.life -= dt
+    if (this.relicFxHold <= 0) {
+      for (const fx of this.relicFx) fx.life -= dt
+    }
     this.relicFx = this.relicFx.filter((fx) => fx.life > 0).slice(-28)
     for (const hit of this.impacts) hit.life -= dt
     this.impacts = this.impacts.filter((hit) => hit.life > 0).slice(-18)
@@ -4130,6 +4146,7 @@ export class GameEngine {
       this.jianghu = []
       this.enemies = []
     this.obstacles = obstaclesFor(this.viewMapId(), true)
+    this.occlusionPieces = createOcclusionPieces(this.viewMapId(), true)
     this.buildProps()
     this.spawnDungeonWave()
     this.updateCamera(1)
@@ -4137,6 +4154,7 @@ export class GameEngine {
   }
     const layout = layoutOf(this.save.mapId)
     this.obstacles = obstaclesFor(this.save.mapId, false)
+    this.occlusionPieces = createOcclusionPieces(this.save.mapId, false)
     this.npcs = layout.npcs.map((n) => {
       const spot = nearestWalkable(this.obstacles, n.x, n.y, false, this.save.mapId)
       return { ...n, x: spot.x, y: spot.y, faceRight: spot.x < layout.spawnX }
@@ -5392,8 +5410,21 @@ export class GameEngine {
     this.save.artifactId = 'xuanyuan'
     this.hiddenProcCd = 99
     this.projectiles = []
+    this.relicFx = []
+    this.previewHiddenId = null
     this.previewArtifact('xuanyuan')
+    this.relicFx = this.relicFx.filter((fx) => fx.family === 'artifact')
     this.showcaseArtifact('xuanyuan')
+    this.relicFx = this.relicFx.filter((fx) => fx.family === 'artifact').slice(-1)
+    for (const fx of this.relicFx) {
+      if (fx.family === 'artifact') fx.life = Math.max(0.12, fx.max - 0.4)
+    }
+    this.relicFxHold = 2.4
+    this.artifactProcCd = 99
+    this.hiddenProcCd = 99
+    this.toast = ''
+    this.toastLife = 0
+    this.shake = 0
     this.updateCamera(1)
     this.emitHud()
   }
@@ -5404,6 +5435,8 @@ export class GameEngine {
     this.save.mounted = false
     this.relicFx = []
     this.artifactProcCd = 99
+    this.previewArtifactId = null
+    this.save.artifactId = null
     this.save.hiddenId = 'kongque'
     this.faceRight = true
     this.facing = 0
@@ -5414,7 +5447,75 @@ export class GameEngine {
       this.lockTarget(dummy)
     }
     this.previewHidden('kongque')
+    this.relicFx = this.relicFx.filter((fx) => fx.family === 'volley')
     this.showcaseHidden('kongque')
+    this.relicFx = this.relicFx.filter((fx) => fx.family === 'volley').slice(-1)
+    for (const fx of this.relicFx) {
+      if (fx.family === 'volley') fx.life = Math.max(0.12, fx.max - 0.32)
+    }
+    this.relicFxHold = 2.4
+    this.artifactProcCd = 99
+    this.hiddenProcCd = 99
+    this.toast = ''
+    this.toastLife = 0
+    this.shake = 0
+    this.updateCamera(1)
+    this.emitHud()
+  }
+
+  debugMapOcclusionFade(): void {
+    this.debugTownShot()
+    this.save.mounted = false
+    this.save.mapId = 'bamboo'
+    if (this.viewMapId() !== 'bamboo') this.switchMap('bamboo')
+    const stand = southPaifangStand()
+    const spot = nearestWalkable(this.obstacles, stand.x, stand.y, false, 'bamboo')
+    this.px = spot.x
+    this.py = spot.y
+    this.faceRight = true
+    this.facing = 0
+    this.relicFx = []
+    this.projectiles = []
+    this.previewArtifactId = null
+    this.previewHiddenId = null
+    this.save.artifactId = null
+    this.jianghu.forEach((p, i) => {
+      p.x = this.px - 220 + i * 18
+      p.y = this.py - 260
+      p.destX = p.x
+      p.destY = p.y
+    })
+    tickOcclusionFades(this.occlusionPieces, this.px, this.py, 0.22)
+    this.artifactProcCd = 99
+    this.hiddenProcCd = 99
+    this.toast = ''
+    this.toastLife = 0
+    this.updateCamera(1)
+    this.emitHud()
+  }
+
+  debugV29Desktop(): void {
+    this.debugRelicTiers()
+    this.debugTownShot()
+    this.save.mounted = false
+    this.save.artifactId = 'xuanyuan'
+    this.save.hiddenId = 'kongque'
+    this.relicFx = []
+    this.previewHiddenId = null
+    this.previewArtifact('xuanyuan')
+    this.relicFx = []
+    this.showcaseArtifact('xuanyuan')
+    for (const fx of this.relicFx) {
+      if (fx.family === 'artifact') fx.life = Math.max(0.12, fx.max - 0.4)
+    }
+    this.relicFxHold = 2.4
+    this.shake = 0
+    this.px = layoutOf('bamboo').spawnX
+    this.py = layoutOf('bamboo').spawnY
+    this.artifactProcCd = 99
+    this.hiddenProcCd = 99
+    this.toast = ''
+    this.toastLife = 0
     this.updateCamera(1)
     this.emitHud()
   }
@@ -5512,6 +5613,7 @@ export class GameEngine {
   showcaseArtifact(id: ArtifactId): void {
     const def = ARTIFACTS[id]
     this.popBrush(this.px, this.py - 118, `「${def.proc}」`, def.color)
+    const life = Math.max(0.8, procDuration(id))
     this.relicFx.push({
       family: 'artifact',
       id,
@@ -5520,11 +5622,13 @@ export class GameEngine {
       tx: this.px,
       ty: this.py,
       facing: this.facing,
-      life: 1.05,
-      max: 1.05,
+      life,
+      max: life,
       size: 220,
       seed: this.time,
     })
+    this.impacts.push({ x: this.px, y: this.py, life: 0.28, max: 0.28, crit: true, color: def.color })
+    this.shake = Math.max(this.shake, 5.4)
     this.audio.skill(4, 'rain')
   }
 
@@ -5532,6 +5636,7 @@ export class GameEngine {
     this.hiddenFlash = 0.28
     if (id === 'kongque') this.peacockBloom = 0.42
     this.spawnHiddenVolley(id, true)
+    this.shake = Math.max(this.shake, 2.8)
   }
 
   private fireArtifactProc(): void {
@@ -5571,6 +5676,7 @@ export class GameEngine {
     if (id === 'kongque') this.peacockBloom = 0.42
     this.popBrush(this.px, this.py - 70, `「${def.name}」`, def.color)
     this.spawnHiddenVolley(id, false)
+    this.shake = Math.max(this.shake, 2.8)
   }
 
   private spawnHiddenVolley(id: HiddenId, visualOnly: boolean): void {
@@ -5580,9 +5686,29 @@ export class GameEngine {
     const damage = visualOnly ? 0 : this.stats.atk * def.dmg
     const range = def.range * HIDDEN_GRID
     const targets = this.enemies.filter((e) => e.alive && dist(e.x, e.y, this.px, this.py) < range).slice(0, def.targets)
-    const aim = targets[0]
-      ? Math.atan2(targets[0].y - this.py, targets[0].x - this.px)
+    const launchX = this.px
+    const launchY = this.py - 36
+    const aimTarget = targets[0]
+    const sheetAim = aimTarget
+      ? Math.atan2(aimTarget.y - 18 - launchY, aimTarget.x - launchX)
+      : 0
+    const aim = aimTarget
+      ? Math.atan2(aimTarget.y - this.py, aimTarget.x - this.px)
       : this.facing
+    const volleyLife = Math.max(0.8, volleyDuration(id))
+    this.relicFx.push({
+      family: 'volley',
+      id,
+      x: launchX,
+      y: launchY,
+      tx: aimTarget?.x ?? launchX + 160,
+      ty: aimTarget?.y ?? launchY,
+      facing: sheetAim,
+      life: volleyLife,
+      max: volleyLife,
+      size: 240,
+      seed: this.time,
+    })
     const push = (
       ang: number,
       speed: number,
