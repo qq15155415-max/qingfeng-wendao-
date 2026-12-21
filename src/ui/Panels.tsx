@@ -407,7 +407,7 @@ export function Panels({ panel, hud, engine, onClose, onReset, onOpen }: Props) 
               <GearPreview engine={engine} />
               <div className="gear-preview-copy">
                 <b>目前外觀</b>
-                <small>戰甲會改衣色與飄帶，兵刃會亮出劍氣，飾品會繞出內息光環。</small>
+                <small>換上更高階兵刃、戰甲或頭盔後，俠客外觀會立刻換成對應的全身裝束。</small>
               </div>
             </div>
             <div className="equip-grid">
