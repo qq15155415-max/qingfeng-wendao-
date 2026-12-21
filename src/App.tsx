@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ASSET_PATHS, loadAssets } from './game/assets'
+import { assetLoadTotal, loadAssets } from './game/assets'
 import { clearSave, createNewSave, hasSave, loadSave, writeSave } from './game/save'
 import type { PersistState, SectId } from './game/types'
 import { CreateScreen } from './ui/CreateScreen'
@@ -45,7 +45,7 @@ export default function App() {
   }
 
   if (!ready) {
-    return <LoadingScreen loaded={loaded} total={ASSET_PATHS.length} error={loadError} />
+    return <LoadingScreen loaded={loaded} total={assetLoadTotal()} error={loadError} />
   }
 
   if (!save) {

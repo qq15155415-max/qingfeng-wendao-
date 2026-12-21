@@ -1,0 +1,1017 @@
+{
+ "version": 1,
+ "name": "qf-handpainted-anims",
+ "format": "RGBA WebP, horizontal strip (cols x 1)",
+ "layout": "frame i occupies x=[i*frameW,(i+1)*frameW), y=[0,frameH)",
+ "riderSeat": {
+  "spriteWidth": 320,
+  "spriteHeight": 384,
+  "seatAnchorPx": [
+   160,
+   261
+  ],
+  "note": "from rider_hero_manifest.json"
+ },
+ "entries": [
+  {
+   "id": "hero_tier0_idle",
+   "kind": "hero_idle",
+   "tier": 0,
+   "file": "hero_tier0_idle.webp",
+   "frameW": 256,
+   "frameH": 256,
+   "cols": 8,
+   "rows": 1,
+   "frames": 8,
+   "fps": 8,
+   "loop": true,
+   "anchorX": 125,
+   "anchorY": 215,
+   "anchorNote": "feet baseline point, pixels within a 256x256 frame; identical for idle/run/attack of the same tier"
+  },
+  {
+   "id": "hero_tier0_run",
+   "kind": "hero_run",
+   "tier": 0,
+   "file": "hero_tier0_run.webp",
+   "frameW": 256,
+   "frameH": 256,
+   "cols": 8,
+   "rows": 1,
+   "frames": 8,
+   "fps": 12,
+   "loop": true,
+   "anchorX": 125,
+   "anchorY": 215,
+   "anchorNote": "feet baseline point, pixels within a 256x256 frame; identical for idle/run/attack of the same tier"
+  },
+  {
+   "id": "hero_tier0_attack",
+   "kind": "hero_attack",
+   "tier": 0,
+   "file": "hero_tier0_attack.webp",
+   "frameW": 256,
+   "frameH": 256,
+   "cols": 8,
+   "rows": 1,
+   "frames": 8,
+   "fps": 14,
+   "loop": false,
+   "anchorX": 125,
+   "anchorY": 215,
+   "anchorNote": "feet baseline point, pixels within a 256x256 frame; identical for idle/run/attack of the same tier"
+  },
+  {
+   "id": "hero_tier1_idle",
+   "kind": "hero_idle",
+   "tier": 1,
+   "file": "hero_tier1_idle.webp",
+   "frameW": 256,
+   "frameH": 256,
+   "cols": 8,
+   "rows": 1,
+   "frames": 8,
+   "fps": 8,
+   "loop": true,
+   "anchorX": 144,
+   "anchorY": 215,
+   "anchorNote": "feet baseline point, pixels within a 256x256 frame; identical for idle/run/attack of the same tier"
+  },
+  {
+   "id": "hero_tier1_run",
+   "kind": "hero_run",
+   "tier": 1,
+   "file": "hero_tier1_run.webp",
+   "frameW": 256,
+   "frameH": 256,
+   "cols": 8,
+   "rows": 1,
+   "frames": 8,
+   "fps": 12,
+   "loop": true,
+   "anchorX": 144,
+   "anchorY": 215,
+   "anchorNote": "feet baseline point, pixels within a 256x256 frame; identical for idle/run/attack of the same tier"
+  },
+  {
+   "id": "hero_tier1_attack",
+   "kind": "hero_attack",
+   "tier": 1,
+   "file": "hero_tier1_attack.webp",
+   "frameW": 256,
+   "frameH": 256,
+   "cols": 8,
+   "rows": 1,
+   "frames": 8,
+   "fps": 14,
+   "loop": false,
+   "anchorX": 144,
+   "anchorY": 215,
+   "anchorNote": "feet baseline point, pixels within a 256x256 frame; identical for idle/run/attack of the same tier"
+  },
+  {
+   "id": "hero_tier2_idle",
+   "kind": "hero_idle",
+   "tier": 2,
+   "file": "hero_tier2_idle.webp",
+   "frameW": 256,
+   "frameH": 256,
+   "cols": 8,
+   "rows": 1,
+   "frames": 8,
+   "fps": 8,
+   "loop": true,
+   "anchorX": 140,
+   "anchorY": 215,
+   "anchorNote": "feet baseline point, pixels within a 256x256 frame; identical for idle/run/attack of the same tier"
+  },
+  {
+   "id": "hero_tier2_run",
+   "kind": "hero_run",
+   "tier": 2,
+   "file": "hero_tier2_run.webp",
+   "frameW": 256,
+   "frameH": 256,
+   "cols": 8,
+   "rows": 1,
+   "frames": 8,
+   "fps": 12,
+   "loop": true,
+   "anchorX": 140,
+   "anchorY": 215,
+   "anchorNote": "feet baseline point, pixels within a 256x256 frame; identical for idle/run/attack of the same tier"
+  },
+  {
+   "id": "hero_tier2_attack",
+   "kind": "hero_attack",
+   "tier": 2,
+   "file": "hero_tier2_attack.webp",
+   "frameW": 256,
+   "frameH": 256,
+   "cols": 8,
+   "rows": 1,
+   "frames": 8,
+   "fps": 14,
+   "loop": false,
+   "anchorX": 140,
+   "anchorY": 215,
+   "anchorNote": "feet baseline point, pixels within a 256x256 frame; identical for idle/run/attack of the same tier"
+  },
+  {
+   "id": "hero_tier3_idle",
+   "kind": "hero_idle",
+   "tier": 3,
+   "file": "hero_tier3_idle.webp",
+   "frameW": 256,
+   "frameH": 256,
+   "cols": 8,
+   "rows": 1,
+   "frames": 8,
+   "fps": 8,
+   "loop": true,
+   "anchorX": 119,
+   "anchorY": 215,
+   "anchorNote": "feet baseline point, pixels within a 256x256 frame; identical for idle/run/attack of the same tier"
+  },
+  {
+   "id": "hero_tier3_run",
+   "kind": "hero_run",
+   "tier": 3,
+   "file": "hero_tier3_run.webp",
+   "frameW": 256,
+   "frameH": 256,
+   "cols": 8,
+   "rows": 1,
+   "frames": 8,
+   "fps": 12,
+   "loop": true,
+   "anchorX": 119,
+   "anchorY": 215,
+   "anchorNote": "feet baseline point, pixels within a 256x256 frame; identical for idle/run/attack of the same tier"
+  },
+  {
+   "id": "hero_tier3_attack",
+   "kind": "hero_attack",
+   "tier": 3,
+   "file": "hero_tier3_attack.webp",
+   "frameW": 256,
+   "frameH": 256,
+   "cols": 8,
+   "rows": 1,
+   "frames": 8,
+   "fps": 14,
+   "loop": false,
+   "anchorX": 119,
+   "anchorY": 215,
+   "anchorNote": "feet baseline point, pixels within a 256x256 frame; identical for idle/run/attack of the same tier"
+  },
+  {
+   "id": "mount_anim_0",
+   "kind": "mount_anim",
+   "tier": 0,
+   "file": "mount_anim_0.webp",
+   "frameW": 288,
+   "frameH": 288,
+   "cols": 10,
+   "rows": 1,
+   "frames": 10,
+   "fps": 12,
+   "loop": true,
+   "anchorX": 143.7,
+   "anchorY": 281.4,
+   "anchorNote": "ground contact (bottom center of mount), pixels within a 288x288 frame",
+   "saddleAnchors": [
+    {
+     "x": 120.4,
+     "y": 105.7
+    },
+    {
+     "x": 121.8,
+     "y": 99.5
+    },
+    {
+     "x": 122.4,
+     "y": 97.1
+    },
+    {
+     "x": 124.0,
+     "y": 93.8
+    },
+    {
+     "x": 113.1,
+     "y": 74.8
+    },
+    {
+     "x": 115.0,
+     "y": 75.6
+    },
+    {
+     "x": 121.6,
+     "y": 91.7
+    },
+    {
+     "x": 120.5,
+     "y": 108.2
+    },
+    {
+     "x": 119.9,
+     "y": 108.6
+    },
+    {
+     "x": 120.3,
+     "y": 106.3
+    }
+   ],
+   "saddleAnchorNote": "pixels within a 288x288 frame; align rider seatAnchorPx [160,261] of rider_hero_tier_*.webp (scaled) to this point per frame",
+   "saddleAnchorNormalized": [
+    {
+     "x": 0.4181,
+     "y": 0.367
+    },
+    {
+     "x": 0.4229,
+     "y": 0.3455
+    },
+    {
+     "x": 0.425,
+     "y": 0.3372
+    },
+    {
+     "x": 0.4306,
+     "y": 0.3257
+    },
+    {
+     "x": 0.3927,
+     "y": 0.2597
+    },
+    {
+     "x": 0.3993,
+     "y": 0.2625
+    },
+    {
+     "x": 0.4222,
+     "y": 0.3184
+    },
+    {
+     "x": 0.4184,
+     "y": 0.3757
+    },
+    {
+     "x": 0.4163,
+     "y": 0.3771
+    },
+    {
+     "x": 0.4177,
+     "y": 0.3691
+    }
+   ]
+  },
+  {
+   "id": "mount_anim_1",
+   "kind": "mount_anim",
+   "tier": 1,
+   "file": "mount_anim_1.webp",
+   "frameW": 288,
+   "frameH": 288,
+   "cols": 10,
+   "rows": 1,
+   "frames": 10,
+   "fps": 12,
+   "loop": true,
+   "anchorX": 143.7,
+   "anchorY": 270.8,
+   "anchorNote": "ground contact (bottom center of mount), pixels within a 288x288 frame",
+   "saddleAnchors": [
+    {
+     "x": 159.8,
+     "y": 110.5
+    },
+    {
+     "x": 155.4,
+     "y": 96.5
+    },
+    {
+     "x": 163.8,
+     "y": 97.5
+    },
+    {
+     "x": 169.4,
+     "y": 106.2
+    },
+    {
+     "x": 162.2,
+     "y": 89.8
+    },
+    {
+     "x": 154.9,
+     "y": 92.0
+    },
+    {
+     "x": 155.2,
+     "y": 81.1
+    },
+    {
+     "x": 165.9,
+     "y": 104.2
+    },
+    {
+     "x": 169.8,
+     "y": 98.9
+    },
+    {
+     "x": 160.4,
+     "y": 111.3
+    }
+   ],
+   "saddleAnchorNote": "pixels within a 288x288 frame; align rider seatAnchorPx [160,261] of rider_hero_tier_*.webp (scaled) to this point per frame",
+   "saddleAnchorNormalized": [
+    {
+     "x": 0.5549,
+     "y": 0.3837
+    },
+    {
+     "x": 0.5396,
+     "y": 0.3351
+    },
+    {
+     "x": 0.5688,
+     "y": 0.3385
+    },
+    {
+     "x": 0.5882,
+     "y": 0.3688
+    },
+    {
+     "x": 0.5632,
+     "y": 0.3118
+    },
+    {
+     "x": 0.5378,
+     "y": 0.3194
+    },
+    {
+     "x": 0.5389,
+     "y": 0.2816
+    },
+    {
+     "x": 0.576,
+     "y": 0.3618
+    },
+    {
+     "x": 0.5896,
+     "y": 0.3434
+    },
+    {
+     "x": 0.5569,
+     "y": 0.3865
+    }
+   ]
+  },
+  {
+   "id": "mount_anim_2",
+   "kind": "mount_anim",
+   "tier": 2,
+   "file": "mount_anim_2.webp",
+   "frameW": 288,
+   "frameH": 288,
+   "cols": 10,
+   "rows": 1,
+   "frames": 10,
+   "fps": 12,
+   "loop": true,
+   "anchorX": 143.6,
+   "anchorY": 213.4,
+   "anchorNote": "ground contact (bottom center of mount), pixels within a 288x288 frame",
+   "saddleAnchors": [
+    {
+     "x": 132.8,
+     "y": 114.6
+    },
+    {
+     "x": 133.6,
+     "y": 114.1
+    },
+    {
+     "x": 133.9,
+     "y": 117.4
+    },
+    {
+     "x": 133.1,
+     "y": 118.7
+    },
+    {
+     "x": 132.6,
+     "y": 115.6
+    },
+    {
+     "x": 133.7,
+     "y": 114.7
+    },
+    {
+     "x": 136.5,
+     "y": 117.0
+    },
+    {
+     "x": 137.2,
+     "y": 119.1
+    },
+    {
+     "x": 134.0,
+     "y": 116.8
+    },
+    {
+     "x": 132.7,
+     "y": 114.4
+    }
+   ],
+   "saddleAnchorNote": "pixels within a 288x288 frame; align rider seatAnchorPx [160,261] of rider_hero_tier_*.webp (scaled) to this point per frame",
+   "saddleAnchorNormalized": [
+    {
+     "x": 0.4611,
+     "y": 0.3979
+    },
+    {
+     "x": 0.4639,
+     "y": 0.3962
+    },
+    {
+     "x": 0.4649,
+     "y": 0.4076
+    },
+    {
+     "x": 0.4622,
+     "y": 0.4122
+    },
+    {
+     "x": 0.4604,
+     "y": 0.4014
+    },
+    {
+     "x": 0.4642,
+     "y": 0.3983
+    },
+    {
+     "x": 0.474,
+     "y": 0.4062
+    },
+    {
+     "x": 0.4764,
+     "y": 0.4135
+    },
+    {
+     "x": 0.4653,
+     "y": 0.4056
+    },
+    {
+     "x": 0.4608,
+     "y": 0.3972
+    }
+   ]
+  },
+  {
+   "id": "mount_anim_3",
+   "kind": "mount_anim",
+   "tier": 3,
+   "file": "mount_anim_3.webp",
+   "frameW": 288,
+   "frameH": 288,
+   "cols": 10,
+   "rows": 1,
+   "frames": 10,
+   "fps": 12,
+   "loop": true,
+   "anchorX": 143.7,
+   "anchorY": 281.4,
+   "anchorNote": "ground contact (bottom center of mount), pixels within a 288x288 frame",
+   "saddleAnchors": [
+    {
+     "x": 189.7,
+     "y": 131.4
+    },
+    {
+     "x": 191.0,
+     "y": 138.5
+    },
+    {
+     "x": 183.7,
+     "y": 145.2
+    },
+    {
+     "x": 177.8,
+     "y": 143.6
+    },
+    {
+     "x": 173.9,
+     "y": 141.7
+    },
+    {
+     "x": 185.2,
+     "y": 138.3
+    },
+    {
+     "x": 187.2,
+     "y": 142.8
+    },
+    {
+     "x": 178.9,
+     "y": 136.8
+    },
+    {
+     "x": 184.0,
+     "y": 131.2
+    },
+    {
+     "x": 190.9,
+     "y": 130.7
+    }
+   ],
+   "saddleAnchorNote": "pixels within a 288x288 frame; align rider seatAnchorPx [160,261] of rider_hero_tier_*.webp (scaled) to this point per frame",
+   "saddleAnchorNormalized": [
+    {
+     "x": 0.6587,
+     "y": 0.4563
+    },
+    {
+     "x": 0.6632,
+     "y": 0.4809
+    },
+    {
+     "x": 0.6378,
+     "y": 0.5042
+    },
+    {
+     "x": 0.6174,
+     "y": 0.4986
+    },
+    {
+     "x": 0.6038,
+     "y": 0.492
+    },
+    {
+     "x": 0.6431,
+     "y": 0.4802
+    },
+    {
+     "x": 0.65,
+     "y": 0.4958
+    },
+    {
+     "x": 0.6212,
+     "y": 0.475
+    },
+    {
+     "x": 0.6389,
+     "y": 0.4556
+    },
+    {
+     "x": 0.6628,
+     "y": 0.4538
+    }
+   ]
+  },
+  {
+   "id": "mount_anim_4",
+   "kind": "mount_anim",
+   "tier": 4,
+   "file": "mount_anim_4.webp",
+   "frameW": 288,
+   "frameH": 288,
+   "cols": 10,
+   "rows": 1,
+   "frames": 10,
+   "fps": 12,
+   "loop": true,
+   "anchorX": 143.7,
+   "anchorY": 281.4,
+   "anchorNote": "ground contact (bottom center of mount), pixels within a 288x288 frame",
+   "saddleAnchors": [
+    {
+     "x": 116.9,
+     "y": 116.9
+    },
+    {
+     "x": 116.9,
+     "y": 114.7
+    },
+    {
+     "x": 113.8,
+     "y": 124.0
+    },
+    {
+     "x": 115.8,
+     "y": 118.1
+    },
+    {
+     "x": 117.0,
+     "y": 113.4
+    },
+    {
+     "x": 114.1,
+     "y": 125.3
+    },
+    {
+     "x": 116.4,
+     "y": 116.9
+    },
+    {
+     "x": 115.5,
+     "y": 114.7
+    },
+    {
+     "x": 116.1,
+     "y": 123.7
+    },
+    {
+     "x": 116.7,
+     "y": 116.9
+    }
+   ],
+   "saddleAnchorNote": "pixels within a 288x288 frame; align rider seatAnchorPx [160,261] of rider_hero_tier_*.webp (scaled) to this point per frame",
+   "saddleAnchorNormalized": [
+    {
+     "x": 0.4059,
+     "y": 0.4059
+    },
+    {
+     "x": 0.4059,
+     "y": 0.3983
+    },
+    {
+     "x": 0.3951,
+     "y": 0.4306
+    },
+    {
+     "x": 0.4021,
+     "y": 0.4101
+    },
+    {
+     "x": 0.4062,
+     "y": 0.3938
+    },
+    {
+     "x": 0.3962,
+     "y": 0.4351
+    },
+    {
+     "x": 0.4042,
+     "y": 0.4059
+    },
+    {
+     "x": 0.401,
+     "y": 0.3983
+    },
+    {
+     "x": 0.4031,
+     "y": 0.4295
+    },
+    {
+     "x": 0.4052,
+     "y": 0.4059
+    }
+   ]
+  },
+  {
+   "id": "mount_anim_5",
+   "kind": "mount_anim",
+   "tier": 5,
+   "file": "mount_anim_5.webp",
+   "frameW": 288,
+   "frameH": 288,
+   "cols": 10,
+   "rows": 1,
+   "frames": 10,
+   "fps": 12,
+   "loop": true,
+   "anchorX": 143.6,
+   "anchorY": 281.2,
+   "anchorNote": "ground contact (bottom center of mount), pixels within a 288x288 frame",
+   "saddleAnchors": [
+    {
+     "x": 170.3,
+     "y": 125.6
+    },
+    {
+     "x": 170.3,
+     "y": 125.3
+    },
+    {
+     "x": 174.5,
+     "y": 124.4
+    },
+    {
+     "x": 182.7,
+     "y": 120.6
+    },
+    {
+     "x": 180.4,
+     "y": 118.8
+    },
+    {
+     "x": 180.2,
+     "y": 118.8
+    },
+    {
+     "x": 179.5,
+     "y": 121.0
+    },
+    {
+     "x": 176.6,
+     "y": 123.7
+    },
+    {
+     "x": 172.4,
+     "y": 125.7
+    },
+    {
+     "x": 170.2,
+     "y": 125.5
+    }
+   ],
+   "saddleAnchorNote": "pixels within a 288x288 frame; align rider seatAnchorPx [160,261] of rider_hero_tier_*.webp (scaled) to this point per frame",
+   "saddleAnchorNormalized": [
+    {
+     "x": 0.5913,
+     "y": 0.4361
+    },
+    {
+     "x": 0.5913,
+     "y": 0.4351
+    },
+    {
+     "x": 0.6059,
+     "y": 0.4319
+    },
+    {
+     "x": 0.6344,
+     "y": 0.4187
+    },
+    {
+     "x": 0.6264,
+     "y": 0.4125
+    },
+    {
+     "x": 0.6257,
+     "y": 0.4125
+    },
+    {
+     "x": 0.6233,
+     "y": 0.4201
+    },
+    {
+     "x": 0.6132,
+     "y": 0.4295
+    },
+    {
+     "x": 0.5986,
+     "y": 0.4365
+    },
+    {
+     "x": 0.591,
+     "y": 0.4358
+    }
+   ]
+  },
+  {
+   "id": "mount_anim_6",
+   "kind": "mount_anim",
+   "tier": 6,
+   "file": "mount_anim_6.webp",
+   "frameW": 288,
+   "frameH": 288,
+   "cols": 10,
+   "rows": 1,
+   "frames": 10,
+   "fps": 12,
+   "loop": true,
+   "anchorX": 143.6,
+   "anchorY": 281.3,
+   "anchorNote": "ground contact (bottom center of mount), pixels within a 288x288 frame",
+   "saddleAnchors": [
+    {
+     "x": 141.0,
+     "y": 132.9
+    },
+    {
+     "x": 137.7,
+     "y": 136.0
+    },
+    {
+     "x": 133.3,
+     "y": 142.2
+    },
+    {
+     "x": 133.9,
+     "y": 137.6
+    },
+    {
+     "x": 134.7,
+     "y": 122.2
+    },
+    {
+     "x": 138.1,
+     "y": 132.7
+    },
+    {
+     "x": 140.0,
+     "y": 132.5
+    },
+    {
+     "x": 140.3,
+     "y": 134.8
+    },
+    {
+     "x": 141.3,
+     "y": 137.6
+    },
+    {
+     "x": 141.1,
+     "y": 132.0
+    }
+   ],
+   "saddleAnchorNote": "pixels within a 288x288 frame; align rider seatAnchorPx [160,261] of rider_hero_tier_*.webp (scaled) to this point per frame",
+   "saddleAnchorNormalized": [
+    {
+     "x": 0.4896,
+     "y": 0.4615
+    },
+    {
+     "x": 0.4781,
+     "y": 0.4722
+    },
+    {
+     "x": 0.4628,
+     "y": 0.4937
+    },
+    {
+     "x": 0.4649,
+     "y": 0.4778
+    },
+    {
+     "x": 0.4677,
+     "y": 0.4243
+    },
+    {
+     "x": 0.4795,
+     "y": 0.4608
+    },
+    {
+     "x": 0.4861,
+     "y": 0.4601
+    },
+    {
+     "x": 0.4872,
+     "y": 0.4681
+    },
+    {
+     "x": 0.4906,
+     "y": 0.4778
+    },
+    {
+     "x": 0.4899,
+     "y": 0.4583
+    }
+   ]
+  },
+  {
+   "id": "mount_anim_7",
+   "kind": "mount_anim",
+   "tier": 7,
+   "file": "mount_anim_7.webp",
+   "frameW": 288,
+   "frameH": 288,
+   "cols": 10,
+   "rows": 1,
+   "frames": 10,
+   "fps": 12,
+   "loop": true,
+   "anchorX": 143.7,
+   "anchorY": 281.4,
+   "anchorNote": "ground contact (bottom center of mount), pixels within a 288x288 frame",
+   "saddleAnchors": [
+    {
+     "x": 137.3,
+     "y": 141.2
+    },
+    {
+     "x": 137.1,
+     "y": 141.3
+    },
+    {
+     "x": 137.0,
+     "y": 130.5
+    },
+    {
+     "x": 137.1,
+     "y": 125.1
+    },
+    {
+     "x": 137.1,
+     "y": 134.3
+    },
+    {
+     "x": 137.2,
+     "y": 141.1
+    },
+    {
+     "x": 137.1,
+     "y": 136.4
+    },
+    {
+     "x": 137.0,
+     "y": 124.4
+    },
+    {
+     "x": 137.0,
+     "y": 131.0
+    },
+    {
+     "x": 137.3,
+     "y": 140.3
+    }
+   ],
+   "saddleAnchorNote": "pixels within a 288x288 frame; align rider seatAnchorPx [160,261] of rider_hero_tier_*.webp (scaled) to this point per frame",
+   "saddleAnchorNormalized": [
+    {
+     "x": 0.4767,
+     "y": 0.4903
+    },
+    {
+     "x": 0.476,
+     "y": 0.4906
+    },
+    {
+     "x": 0.4757,
+     "y": 0.4531
+    },
+    {
+     "x": 0.476,
+     "y": 0.4344
+    },
+    {
+     "x": 0.476,
+     "y": 0.4663
+    },
+    {
+     "x": 0.4764,
+     "y": 0.4899
+    },
+    {
+     "x": 0.476,
+     "y": 0.4736
+    },
+    {
+     "x": 0.4757,
+     "y": 0.4319
+    },
+    {
+     "x": 0.4757,
+     "y": 0.4549
+    },
+    {
+     "x": 0.4767,
+     "y": 0.4872
+    }
+   ]
+  }
+ ]
+}

@@ -1,3 +1,5 @@
+import { HANDPAINTED_ANIM_PATHS, loadHandpaintedAnims } from './handpaintedAnims'
+
 export const ASSET_PATHS = [
   'maps/map_bamboo.webp',
   'maps/map_desert.webp',
@@ -234,7 +236,7 @@ export interface AssetBank {
 let bank: AssetBank | null = null
 let loading: Promise<AssetBank> | null = null
 
-export const ASSET_CACHE = 'aojian-relic-sheets-occlusion-shake-20261221'
+export const ASSET_CACHE = 'v31'
 
 export function depthPathFromColor(colorPath: string): string {
   const file = colorPath.split('/').pop() ?? colorPath
@@ -266,9 +268,13 @@ function loadImage(path: AssetPath): Promise<HTMLImageElement> {
   })
 }
 
+export function assetLoadTotal(): number {
+  return ASSET_PATHS.length + HANDPAINTED_ANIM_PATHS.length
+}
+
 export function loadAssets(onProgress?: (loaded: number, total: number) => void): Promise<AssetBank> {
   if (bank) {
-    onProgress?.(ASSET_PATHS.length, ASSET_PATHS.length)
+    onProgress?.(assetLoadTotal(), assetLoadTotal())
     return Promise.resolve(bank)
   }
   if (loading) return loading
@@ -276,7 +282,7 @@ export function loadAssets(onProgress?: (loaded: number, total: number) => void)
   loading = (async () => {
     const images = {} as Record<AssetPath, HTMLImageElement>
     let loaded = 0
-    const total = ASSET_PATHS.length
+    const total = assetLoadTotal()
     onProgress?.(0, total)
     await Promise.all([
       ...ASSET_PATHS.map(async (path) => {
@@ -291,6 +297,10 @@ export function loadAssets(onProgress?: (loaded: number, total: number) => void)
       fetch(assetUrl('maps/occlusions/map_occlusions_manifest.json')).then((res) => {
         if (!res.ok) throw new Error('無法載入 map_occlusions_manifest.json')
         return res.json()
+      }),
+      loadHandpaintedAnims(() => {
+        loaded += 1
+        onProgress?.(loaded, total)
       }),
     ])
     bank = { images }
