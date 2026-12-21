@@ -1,4 +1,4 @@
-import type { ArtifactId, HiddenId, PersistState } from './types'
+import type { ArtifactId, HiddenId, HiddenVisualId, PersistState } from './types'
 import type { AssetPath } from './assets'
 
 export const ARTIFACT_ART: Record<ArtifactId, AssetPath> = {
@@ -10,15 +10,39 @@ export const ARTIFACT_ART: Record<ArtifactId, AssetPath> = {
 }
 
 export const HIDDEN_ART: Record<HiddenId, AssetPath> = {
-  lihua: 'ui/relics/hidden_0.webp',
-  kongque: 'ui/relics/hidden_1.webp',
-  xiaoli: 'ui/relics/hidden_2.webp',
+  jinqian: 'ui/relics/hidden_4.webp',
+  feihuang: 'ui/relics/hidden_2.webp',
+  shuaishou: 'ui/relics/hidden_2.webp',
+  meihua: 'ui/relics/hidden_0.webp',
+  ziwu: 'ui/relics/hidden_0.webp',
   bingpo: 'ui/relics/hidden_3.webp',
-  jinshe: 'ui/relics/hidden_4.webp',
+  kongque: 'ui/relics/hidden_1.webp',
+}
+
+export const HIDDEN_VISUAL: Record<HiddenId, HiddenVisualId> = {
+  jinqian: 'jinshe',
+  feihuang: 'xiaoli',
+  shuaishou: 'xiaoli',
+  meihua: 'lihua',
+  ziwu: 'lihua',
+  bingpo: 'bingpo',
+  kongque: 'kongque',
 }
 
 export const ARTIFACT_ORDER: ArtifactId[] = ['xuanyuan', 'pangu', 'donghuang', 'lianyao', 'kunlun']
-export const HIDDEN_ORDER: HiddenId[] = ['lihua', 'kongque', 'xiaoli', 'bingpo', 'jinshe']
+export const HIDDEN_ORDER: HiddenId[] = ['jinqian', 'feihuang', 'shuaishou', 'meihua', 'ziwu', 'bingpo', 'kongque']
+
+export const HIDDEN_GRID = 14
+export const HIDDEN_ICD = 0.9
+
+export const HIDDEN_BREAKTHROUGHS = [
+  { mat: 'rose' as const, matN: 1, gold: 25000, qi: 10, base: 0.3, luckCap: 10 },
+  { mat: 'rose' as const, matN: 1, gold: 50000, qi: 10, base: 0.15, luckCap: 15 },
+  { mat: 'target' as const, matN: 5, gold: 10000, qi: 10, base: 0.05, luckCap: 350 },
+  { mat: 'target' as const, matN: 10, gold: 10000, qi: 10, base: 0.05, luckCap: 650 },
+  { mat: 'target' as const, matN: 20, gold: 20000, qi: 10, base: 0.05, luckCap: 800 },
+  { mat: 'target' as const, matN: 30, gold: 35000, qi: 10, base: 0.05, luckCap: 1400 },
+]
 
 export interface RelicPalette {
   glow: string
@@ -36,11 +60,13 @@ export const ARTIFACT_PALETTE: Record<ArtifactId, RelicPalette> = {
 }
 
 export const HIDDEN_PALETTE: Record<HiddenId, RelicPalette> = {
-  lihua: { glow: '#7DD3FC', border: '#E0F2FE', accent: '#38BDF8', tag: '冰魄' },
-  kongque: { glow: '#34D399', border: '#D4AF37', accent: '#F5D76E', tag: '翠金' },
-  xiaoli: { glow: '#F43F5E', border: '#E2E8F0', accent: '#FB7185', tag: '赤銀' },
+  jinqian: { glow: '#F5C542', border: '#FDE68A', accent: '#F59E0B', tag: '金鏢' },
+  feihuang: { glow: '#F43F5E', border: '#E2E8F0', accent: '#FB7185', tag: '飛石' },
+  shuaishou: { glow: '#F43F5E', border: '#E2E8F0', accent: '#FB7185', tag: '甩箭' },
+  meihua: { glow: '#7DD3FC', border: '#E0F2FE', accent: '#38BDF8', tag: '梅花' },
+  ziwu: { glow: '#7DD3FC', border: '#E0F2FE', accent: '#38BDF8', tag: '子午' },
   bingpo: { glow: '#67E8F9', border: '#E0F2FE', accent: '#22D3EE', tag: '冰魄' },
-  jinshe: { glow: '#F5C542', border: '#FDE68A', accent: '#F59E0B', tag: '金火' },
+  kongque: { glow: '#34D399', border: '#D4AF37', accent: '#F5D76E', tag: '翠金' },
 }
 
 export const ARTIFACTS: Record<
@@ -126,6 +152,17 @@ export const ARTIFACTS: Record<
   },
 }
 
+function hiddenTierStats(tier: number) {
+  const t = Math.max(0, Math.min(6, tier))
+  const u = t / 6
+  return {
+    dmg: 0.16 + u * 0.28,
+    range: 12 + u * 18,
+    targets: Math.max(1, Math.round(1 + u * 3)),
+    proc: 0.12 + u * 0.32,
+  }
+}
+
 export const HIDDENS: Record<
   HiddenId,
   {
@@ -140,73 +177,129 @@ export const HIDDENS: Record<
     pierce: number
     status: 'poison' | 'slow' | 'bleed'
     statusLabel: string
+    tier: number
+    dmg: number
+    range: number
+    targets: number
+    proc: number
   }
 > = {
-  lihua: {
-    id: 'lihua',
-    name: '暴雨梨花針',
-    desc: '細針如雨，中者氣血翻湧，附帶流血。',
-    color: '#E23A3A',
-    unlockLevel: 6,
-    forgeCost: { ore: 3, gold: 180 },
+  jinqian: {
+    id: 'jinqian',
+    name: '金錢鏢',
+    desc: '金錢幫入門暗器，出手迅疾，可遲滯來敵。',
+    color: '#E6B422',
+    unlockLevel: 1,
+    forgeCost: { ore: 0, gold: 0 },
+    atk: 6,
+    crit: 0.02,
+    pierce: 0.06,
+    status: 'slow',
+    statusLabel: '遲緩',
+    tier: 0,
+    ...hiddenTierStats(0),
+  },
+  feihuang: {
+    id: 'feihuang',
+    name: '飛蝗石',
+    desc: '飛蝗石密如雨點，中者氣血翻湧。',
+    color: '#C8202F',
+    unlockLevel: 1,
+    forgeCost: { ore: 1, gold: 25000 },
     atk: 8,
-    crit: 0.03,
+    crit: 0.025,
     pierce: 0.08,
     status: 'bleed',
+    statusLabel: '裂創',
+    tier: 1,
+    ...hiddenTierStats(1),
+  },
+  shuaishou: {
+    id: 'shuaishou',
+    name: '甩手箭',
+    desc: '甩手箭例無虛發，貫甲裂骨。',
+    color: '#C8202F',
+    unlockLevel: 1,
+    forgeCost: { ore: 1, gold: 50000 },
+    atk: 10,
+    crit: 0.03,
+    pierce: 0.1,
+    status: 'bleed',
+    statusLabel: '裂創',
+    tier: 2,
+    ...hiddenTierStats(2),
+  },
+  meihua: {
+    id: 'meihua',
+    name: '梅花針',
+    desc: '梅花針細密如雨，附帶流血。',
+    color: '#E23A3A',
+    unlockLevel: 1,
+    forgeCost: { ore: 5, gold: 10000 },
+    atk: 12,
+    crit: 0.035,
+    pierce: 0.12,
+    status: 'bleed',
     statusLabel: '流血',
+    tier: 3,
+    ...hiddenTierStats(3),
+  },
+  ziwu: {
+    id: 'ziwu',
+    name: '子午釘',
+    desc: '子午釘專破護體真氣，附帶麻木。',
+    color: '#F5C542',
+    unlockLevel: 1,
+    forgeCost: { ore: 10, gold: 10000 },
+    atk: 14,
+    crit: 0.04,
+    pierce: 0.14,
+    status: 'slow',
+    statusLabel: '麻木',
+    tier: 4,
+    ...hiddenTierStats(4),
+  },
+  bingpo: {
+    id: 'bingpo',
+    name: '冰魄針',
+    desc: '冰魄針寒氣入脈，遲滯身法。',
+    color: '#4FB8FF',
+    unlockLevel: 1,
+    forgeCost: { ore: 20, gold: 20000 },
+    atk: 16,
+    crit: 0.045,
+    pierce: 0.16,
+    status: 'slow',
+    statusLabel: '霜緩',
+    tier: 5,
+    ...hiddenTierStats(5),
   },
   kongque: {
     id: 'kongque',
     name: '孔雀翎',
-    desc: '五彩翎羽齊射，見血封喉，附帶劇毒。',
+    desc: '孔雀翎五彩齊射，見血封喉，附帶劇毒。',
     color: '#1FBF6A',
-    unlockLevel: 12,
-    forgeCost: { ore: 6, gold: 360 },
-    atk: 12,
-    crit: 0.04,
-    pierce: 0.1,
-    status: 'poison',
-    statusLabel: '劇毒',
-  },
-  xiaoli: {
-    id: 'xiaoli',
-    name: '小李飛刀',
-    desc: '例無虛發的飛刀，貫甲裂骨，附帶流血。',
-    color: '#C8202F',
-    unlockLevel: 18,
-    forgeCost: { ore: 9, gold: 620 },
-    atk: 18,
-    crit: 0.06,
-    pierce: 0.16,
-    status: 'bleed',
-    statusLabel: '裂創',
-  },
-  bingpo: {
-    id: 'bingpo',
-    name: '冰魄銀針',
-    desc: '寒針入脈，遲滯身法，附帶霜緩。',
-    color: '#4FB8FF',
-    unlockLevel: 26,
-    forgeCost: { ore: 12, gold: 980 },
-    atk: 16,
-    crit: 0.045,
-    pierce: 0.12,
-    status: 'slow',
-    statusLabel: '霜緩',
-  },
-  jinshe: {
-    id: 'jinshe',
-    name: '金蛇錐',
-    desc: '金蛇吐信，錐影連環，附帶劇毒。',
-    color: '#E6B422',
-    unlockLevel: 34,
-    forgeCost: { ore: 16, gold: 1460 },
-    atk: 22,
+    unlockLevel: 1,
+    forgeCost: { ore: 30, gold: 35000 },
+    atk: 20,
     crit: 0.055,
     pierce: 0.18,
     status: 'poison',
-    statusLabel: '蛇毒',
+    statusLabel: '劇毒',
+    tier: 6,
+    ...hiddenTierStats(6),
   },
+}
+
+export function hiddenByTier(tier: number): HiddenId {
+  return HIDDEN_ORDER[Math.max(0, Math.min(HIDDEN_ORDER.length - 1, tier))]!
+}
+
+export function hiddenBreakthroughChance(tier: number, blessing: number): number {
+  const step = HIDDEN_BREAKTHROUGHS[tier]
+  if (!step) return 0
+  const luck = Math.max(0, Math.min(step.luckCap, blessing))
+  return Math.min(1, step.base + (1 - step.base) * (luck / Math.max(1, step.luckCap)))
 }
 
 export function emptyArtifacts(): Partial<Record<ArtifactId, { awakened: boolean; star: number }>> {
@@ -214,7 +307,7 @@ export function emptyArtifacts(): Partial<Record<ArtifactId, { awakened: boolean
 }
 
 export function emptyHiddens(): Partial<Record<HiddenId, { forged: boolean; rank: number }>> {
-  return {}
+  return { jinqian: { forged: true, rank: 1 } }
 }
 
 export function artifactStarCost(star: number): { essence: number; gold: number } {
@@ -250,12 +343,11 @@ export function relicBonuses(save: PersistState): {
       crit += defn.crit * mul
     }
   }
-  const hid = save.hiddenId
+  const hid = save.hiddenId && HIDDENS[save.hiddenId] ? save.hiddenId : hiddenByTier(save.hiddenTier ?? 0)
   if (hid) {
-    const st = save.hiddenWeapons?.[hid]
     const defn = HIDDENS[hid]
-    if (st?.forged && defn) {
-      const mul = 1 + (st.rank ?? 0) * 0.14
+    if (defn) {
+      const mul = 1 + (save.hiddenTier ?? defn.tier) * 0.08
       atk += defn.atk * mul
       crit += defn.crit * mul
       pierce += defn.pierce * mul

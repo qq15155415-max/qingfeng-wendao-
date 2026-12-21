@@ -11,7 +11,9 @@ import {
   DUNGEONS,
   ESCORT_REFRESH_COST,
   MOUNTS,
+  MOUNT_ADVANCE_COST,
   MOUNT_SPECIES,
+  MERIDIAN_TOTAL,
   QINGGONG,
   RARITY_COLORS,
   RARITY_NAMES,
@@ -52,7 +54,8 @@ import {
   HIDDEN_PALETTE,
   HIDDENS,
   artifactStarCost,
-  hiddenRankCost,
+  HIDDEN_BREAKTHROUGHS,
+  hiddenBreakthroughChance,
   type RelicPalette,
 } from '../game/relics'
 import type { ArtifactId, HiddenId } from '../game/types'
@@ -123,13 +126,6 @@ function relicTierLabel(star: number, awakened: boolean): string {
   return `★${star} 初醒靈器`
 }
 
-function hiddenTierLabel(rank: number, forged: boolean): string {
-  if (!forged || rank <= 0) return '未鍛造'
-  if (rank >= 7) return `${rank}階 至尊神兵`
-  if (rank >= 4) return `${rank}階 仙品靈寶`
-  return `${rank}階 初醒靈器`
-}
-
 function relicPaletteStyle(palette: RelicPalette): CSSProperties {
   return {
     ['--relic-glow' as string]: palette.glow,
@@ -148,11 +144,11 @@ function panelMeta(
     return `神器精華 ${hud.artifactEssence} · 銅幣 ${hud.gold} · 真氣 ${Math.floor(hud.qi)} · 當前 ${hud.artifactName}`
   }
   if (panel === 'hidden') {
-    return `暗器礦砂 ${hud.hiddenOre} · 銅幣 ${hud.gold} · 當前 ${hud.hiddenName}`
+    return `暗器 ${hud.hiddenName} · ${hud.hiddenTier + 1}/7 · 紅玫瑰 ${hud.hiddenRoses} · 木靶 ${hud.hiddenTargets} · 銅幣 ${hud.gold}`
   }
   if (panel === 'meridian') {
     const opened = Object.values(hud.meridians).reduce((sum, lv) => sum + lv, 0)
-    return `境界 ${hud.realmName} · 真氣 ${Math.floor(hud.qi)} · 修為 ${Math.floor(hud.xiuwei)} · 經脈 ${opened}/48 · 銅人 ${hud.copperMen}`
+    return `境界 ${hud.realmName} · 真氣 ${Math.floor(hud.qi)} · 修為 ${Math.floor(hud.xiuwei)} · 經脈 ${opened}/${MERIDIAN_TOTAL} · 銅人 ${hud.copperMen}`
   }
   if (panel === 'character') {
     return `戰力 ${hud.power} · ${hud.name} · Lv.${hud.level} · ${hud.realmName}`
@@ -164,7 +160,7 @@ function panelMeta(
     if (panel === 'qinggong' || mountTab === 'qinggong') {
       return `輕功 ${hud.qinggongName} · 修為 ${Math.floor(hud.xiuwei)} · 銅幣 ${hud.gold}`
     }
-    return `坐騎 ${hud.mountName} · 進階丹 ${hud.pills} · 戰力 ${hud.power}`
+    return `坐騎 ${hud.mountName} · 煉骨丹 ${hud.pills} · 戰力 ${hud.power}`
   }
   if (panel === 'rank') {
     return `戰力 ${hud.power} · 最佳名次 第 ${hud.bestRank} 名`
@@ -282,7 +278,7 @@ function artifactStats(id: ArtifactId, star: number, awakened: boolean) {
 
 function hiddenStats(id: HiddenId, rank: number, forged: boolean) {
   const def = HIDDENS[id]
-  const mul = forged ? 1 + rank * 0.14 : 0
+  const mul = forged ? 1 + Math.max(rank, def.tier) * 0.08 : 0
   return {
     atk: def.atk * mul,
     crit: def.crit * mul,
@@ -615,7 +611,7 @@ export function Panels({ panel, hud, engine, onClose, onReset, onOpen }: Props) 
                           <small>
                             {locked ? '尚未解鎖 · 預覽中' : current ? '當前坐騎' : '已馴服'}
                             {' · '}
-                            進階 {hud.mountTier + 1} / {MOUNTS.length} · 進階丹 {hud.pills}
+                            進階 {hud.mountTier + 1} / {MOUNTS.length} · 煉骨丹 {hud.pills}
                           </small>
                         </div>
                         <b className={`ladder-badge ${locked ? 'lock' : current ? 'now' : 'own'}`}>
@@ -690,7 +686,10 @@ export function Panels({ panel, hud, engine, onClose, onReset, onOpen }: Props) 
                 </div>
                 <p className="muted">
                   成功率 {(mountChance(hud.mountBlessing, hud.mountTier) * 100).toFixed(0)}
-                  % 。失敗則祝福值上升，祝福值滿後必定進階。駿馬 → 蠻牛 → 戰狼 → 狂獅 → 麒麟 → 神龍 → 靈獸 → 聖獸。
+                  % 。失敗則祝福值上升，祝福值滿後必定進階。的盧 → 金甲神牛 → 天煞狂狼 → 玄冥聖虎 → 赤焰魔獅 → 傲世炎豹 → 紫金麒麟 → 龍鱗聖獸。
+                  {hud.mountTier < MOUNTS.length - 1
+                    ? ` 本次需煉骨丹 ${MOUNT_ADVANCE_COST[hud.mountTier]?.pills ?? 0}、銅錢 ${MOUNT_ADVANCE_COST[hud.mountTier]?.gold ?? 0}。`
+                    : ''}
                 </p>
                 <div className="row-btns">
                   <button
@@ -700,7 +699,7 @@ export function Panels({ panel, hud, engine, onClose, onReset, onOpen }: Props) 
                       setMountPreview(null)
                     }}
                   >
-                    服用進階丹
+                    服用煉骨丹
                   </button>
                   <button className="btn jade" onClick={() => engine.toggleMount()}>
                     {hud.mounted ? '下馬' : '上馬'}
@@ -964,13 +963,15 @@ export function Panels({ panel, hud, engine, onClose, onReset, onOpen }: Props) 
               const def = HIDDENS[id]
               const pal = HIDDEN_PALETTE[id]
               const st = hud.hiddenWeapons[id]
-              const forged = !!st?.forged
-              const rank = st?.rank ?? 0
-              const nextRank = forged ? Math.min(8, rank + 1) : 1
-              const cost = hiddenRankCost(Math.max(1, rank))
+              const forged = !!st?.forged || def.tier <= hud.hiddenTier
+              const rank = def.tier + 1
+              const nextId = HIDDEN_ORDER[Math.min(HIDDEN_ORDER.length - 1, hud.hiddenTier + 1)]!
+              const nextDef = HIDDENS[nextId]
+              const step = HIDDEN_BREAKTHROUGHS[hud.hiddenTier]
               const now = hiddenStats(id, rank, forged)
-              const next = hiddenStats(id, nextRank, true)
-              const intensity = forged ? 0.52 + (rank / 8) * 0.48 : 0.58
+              const next = hiddenStats(nextId, nextDef.tier + 1, true)
+              const intensity = forged ? 0.52 + ((def.tier + 1) / 7) * 0.48 : 0.58
+              const breakChance = step ? hiddenBreakthroughChance(hud.hiddenTier, hud.hiddenBlessing) : 1
               return (
                 <>
                   <RelicMedallionStage
@@ -984,32 +985,31 @@ export function Panels({ panel, hud, engine, onClose, onReset, onOpen }: Props) 
                   >
                     <em className="qinghua-tag">{pal.tag}</em>
                     <b className={`ladder-badge ${hud.hiddenId === id ? 'now' : forged ? 'own' : 'lock'}`}>
-                      {hud.hiddenId === id ? '裝備中' : forged ? '已鍛造' : '未鍛造'}
+                      {hud.hiddenId === id ? '裝備中' : forged ? '已突破' : '未突破'}
                     </b>
                   </RelicMedallionStage>
                   <div className="relic-hero-copy">
                     <strong>{def.name}</strong>
                     <small>{def.desc}</small>
-                    <em className={`relic-tier-badge ${hiddenTierClass(rank, forged)}`}>{hiddenTierLabel(rank, forged)}</em>
+                    <em className={`relic-tier-badge ${hiddenTierClass(rank, forged)}`}>{`${def.tier + 1}階 ${def.name}`}</em>
                     <small>
-                      會心+{(def.crit * 100).toFixed(1)}% · 破甲+{(def.pierce * 100).toFixed(0)}% · {def.statusLabel}
+                      傷害 {(def.dmg * 100).toFixed(0)}% · 距離 {def.range.toFixed(0)} 格 · 目標 {def.targets} · 觸發 {(def.proc * 100).toFixed(0)}% · {def.statusLabel}
                     </small>
                   </div>
                   <div className="breakthrough-strip">
                     <div className={`break-col ${forged ? '' : 'muted'}`}>
                       <small>當前</small>
                       <img src={assetUrl(HIDDEN_ART[id])} alt="" />
-                      <b>{forged ? `${rank} 階` : '未鍛造'}</b>
+                      <b>{forged ? `${def.tier + 1} 階` : '未突破'}</b>
                       <span>攻{now.atk.toFixed(0)} 會{(now.crit * 100).toFixed(1)}%</span>
                     </div>
                     <div className="break-arrow">→</div>
                     <div className="break-col next">
-                      <small>{forged ? (rank >= 8 ? '已至極致' : '下一階 / 升星預覽') : '鍛造預覽'}</small>
-                      <img src={assetUrl(HIDDEN_ART[id])} alt="" />
-                      <b>{forged && rank >= 8 ? `${rank} 階` : `${nextRank} 階`}</b>
+                      <small>{hud.hiddenTier >= 6 ? '已至孔雀翎' : '下一階突破'}</small>
+                      <img src={assetUrl(HIDDEN_ART[nextId])} alt="" />
+                      <b>{nextDef.name}</b>
                       <span>
                         攻{next.atk.toFixed(0)} 會{(next.crit * 100).toFixed(1)}%
-                        {forged && rank < 8 ? `  (+${(next.atk - now.atk).toFixed(0)})` : ''}
                       </span>
                     </div>
                   </div>
@@ -1032,11 +1032,13 @@ export function Panels({ panel, hud, engine, onClose, onReset, onOpen }: Props) 
                     })}
                   </div>
                   <div className="row-btns">
-                    <button className="btn gold" onClick={() => engine.forgeHidden(id)}>
-                      {forged ? '裝備' : `鍛造 · 需 Lv.${def.unlockLevel}`}
+                    <button className="btn gold" disabled={!forged} onClick={() => engine.forgeHidden(id)}>
+                      {forged ? '裝備' : '尚未突破'}
                     </button>
-                    <button className="btn jade" disabled={!forged || rank >= 8} onClick={() => engine.refineHidden(id)}>
-                      精煉 {cost.ore}礦砂
+                    <button className="btn jade" disabled={hud.hiddenTier >= 6} onClick={() => engine.refineHidden(id)}>
+                      {step
+                        ? `突破 ${step.mat === 'rose' ? `紅玫瑰${step.matN}` : `木靶${step.matN}`} · ${step.gold}銅錢 · ${(breakChance * 100).toFixed(0)}% · 幸運 ${hud.hiddenBlessing}/${step.luckCap}`
+                        : '已至孔雀翎'}
                     </button>
                   </div>
                 </>
@@ -1167,7 +1169,7 @@ export function Panels({ panel, hud, engine, onClose, onReset, onOpen }: Props) 
               <p>電腦：左鍵點地移動、點 NPC 對話、點怪鎖定。WASD 亦可移動。1/2/3/4 施展已裝配武學，J 普攻，C 角色，B 背包，N 沖穴，T 坐騎，G 神器，H 暗器，R 排行，K 武學，U 強化，M 世界地圖，Tab 切換目標，Z 掛機，X 打坐，F 拾取，空白鍵輕功。</p>
               <p>手機：左下搖桿移動，點擊地面與目標。右下快捷欄可施展已裝配武學、打坐。頂部「自動任務」可一鍵跑主線與懸賞。</p>
               <p>
-                連斬達 {COMBO_TIERS[3]!.need}/{COMBO_TIERS[4]!.need}/{COMBO_TIERS[5]!.need} 時，觸發破竹、百連、如麻等連斬絕技。
+                連斬達 {COMBO_TIERS[4]!.need}/{COMBO_TIERS[5]!.need}/{COMBO_TIERS[6]!.need} 時，觸發百連、如麻、無敵等連斬絕技。
               </p>
             </div>
           </div>

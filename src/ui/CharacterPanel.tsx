@@ -277,7 +277,7 @@ export function CharacterPanel({
                 <small>神器</small>
               </button>
               <button type="button" className="aojian-relic-slot" onClick={onHidden} title="暗器">
-                {hud.hiddenId ? (
+                {hud.hiddenId && HIDDENS[hud.hiddenId] ? (
                   <img src={assetUrl(HIDDEN_ART[hud.hiddenId])} alt={HIDDENS[hud.hiddenId].name} />
                 ) : (
                   <em>暗器</em>

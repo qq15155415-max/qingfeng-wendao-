@@ -19,9 +19,9 @@ export interface RivalMaster {
 }
 
 export const RIVAL_MASTERS: RivalMaster[] = [
-  { name: '獨孤求敗', title: '劍魔', sect: 'cangming', guild: '劍塚', power: 18600, level: 72, combo: 860, mount: 5, meridian: 48, gear: 9200, realm: 'dazongshi' },
-  { name: '東方不敗', title: '日月神教', sect: 'xuanyang', guild: '日月神教', power: 17240, level: 70, combo: 740, mount: 4, meridian: 46, gear: 8800, realm: 'dazongshi' },
-  { name: '張三丰', title: '武當掌門', sect: 'qinglian', guild: '武當派', power: 16880, level: 78, combo: 420, mount: 3, meridian: 48, gear: 8100, realm: 'dazongshi' },
+  { name: '獨孤求敗', title: '劍魔', sect: 'cangming', guild: '劍塚', power: 18600, level: 72, combo: 860, mount: 5, meridian: 172, gear: 9200, realm: 'dazongshi' },
+  { name: '東方不敗', title: '日月神教', sect: 'xuanyang', guild: '日月神教', power: 17240, level: 70, combo: 740, mount: 4, meridian: 164, gear: 8800, realm: 'dazongshi' },
+  { name: '張三丰', title: '武當掌門', sect: 'qinglian', guild: '武當派', power: 16880, level: 78, combo: 420, mount: 3, meridian: 172, gear: 8100, realm: 'dazongshi' },
   { name: '風清揚', title: '華山劍宗', sect: 'qinglian', guild: '華山派', power: 15420, level: 66, combo: 610, mount: 3, meridian: 42, gear: 7600, realm: 'zongshi' },
   { name: '西門吹雪', title: '萬梅山莊', sect: 'hanshuang', guild: '萬梅山莊', power: 14960, level: 64, combo: 580, mount: 4, meridian: 40, gear: 7900, realm: 'zongshi' },
   { name: '葉孤城', title: '白雲城主', sect: 'cangming', guild: '白雲城', power: 14620, level: 63, combo: 540, mount: 4, meridian: 38, gear: 7700, realm: 'zongshi' },

@@ -211,8 +211,8 @@ export function titleUnlocked(save: PersistState, id: TitleId): boolean {
   if (id === 'churu') return true
   if (id === 'bairen') return (save.kills ?? 0) >= 100
   if (id === 'lianzhan') return (save.bestCombo ?? 0) >= 100
-  if (id === 'qijing') return meridianTotal(save) >= 16
-  if (id === 'jingmai') return meridianTotal(save) >= 48
+  if (id === 'qijing') return meridianTotal(save) >= 24
+  if (id === 'jingmai') return meridianTotal(save) >= 172
   if (id === 'shenbing') {
     const arts = save.artifacts ?? {}
     return Object.values(arts).some((st) => st?.awakened)

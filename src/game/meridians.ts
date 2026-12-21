@@ -15,92 +15,64 @@ export const MERIDIAN_TABS: { id: MeridianTab; label: string }[] = [
 ]
 
 export const MERIDIAN_LORE: Record<MeridianId, string> = {
-  yangwei: '陽維脈主一身之表，維絡諸陽。貫通後劍勢更烈，會心隨之而生。',
-  yinwei: '陰維脈主一身之裡，維絡諸陰。貫通後氣血沉厚，護體更堅。',
-  yangqiao: '陽蹺脈主肢體矯健，司一身左右之陽。貫通後身法輕靈，閃避自如。',
-  yinqiao: '陰蹺脈主目與陰蹻，司寧神定息。貫通後真氣回復加快，步履更穩。',
-  dai: '帶脈如束帶環腰，總束諸脈。貫通後下盤穩固，防禦大增。',
-  chong: '沖脈為十二經之海，滲灌谿谷。貫通後內力綿長，會心更銳。',
-  ren: '任脈為陰脈之海，行於胸腹正中。貫通後氣血充盈，生生不息。',
-  du: '督脈為陽脈之海，行於脊背正中。貫通後攻擊凌厲，如龍出海。',
+  yangwei: '陽維脈主一身之表，維絡諸陽。貫通後攻擊更烈。',
+  yinwei: '陰維脈主一身之裡，維絡諸陰。貫通後內力沉厚。',
+  yangqiao: '陽蹺脈主肢體矯健，司一身左右之陽。貫通後攻擊更銳。',
+  yinqiao: '陰蹺脈主目與陰蹻，司寧神定息。貫通後閃避自如。',
+  dai: '帶脈如束帶環腰，總束諸脈。貫通後氣血充盈。',
+  chong: '沖脈為十二經之海，滲灌谿谷。貫通後會心更銳。',
+  ren: '任脈為陰脈之海，行於胸腹正中。貫通後防禦大增。',
+  du: '督脈為陽脈之海，行於脊背正中。貫通後生命綿長。',
+}
+
+function pts(names: string[], bonus: string): { name: string; bonus: string }[] {
+  return names.map((name) => ({ name, bonus }))
 }
 
 export const ACUPOINTS: Record<MeridianId, { name: string; bonus: string }[]> = {
-  yangwei: [
-    { name: '金門', bonus: '攻擊+2' },
-    { name: '陽交', bonus: '會心+0.4%' },
-    { name: '臑俞', bonus: '攻擊+2' },
-    { name: '天髎', bonus: '會心+0.4%' },
-    { name: '肩井', bonus: '攻擊+3' },
-    { name: '風池', bonus: '會心+0.6%' },
-  ],
-  yinwei: [
-    { name: '築賓', bonus: '氣血+14' },
-    { name: '府舍', bonus: '防禦+1' },
-    { name: '大橫', bonus: '氣血+14' },
-    { name: '腹哀', bonus: '防禦+1' },
-    { name: '期門', bonus: '氣血+16' },
-    { name: '廉泉', bonus: '防禦+2' },
-  ],
-  yangqiao: [
-    { name: '申脈', bonus: '閃避+1.2%' },
-    { name: '僕參', bonus: '身法+2' },
-    { name: '跗陽', bonus: '閃避+1.2%' },
-    { name: '居髎', bonus: '身法+2' },
-    { name: '臑俞', bonus: '閃避+1.4%' },
-    { name: '風池', bonus: '身法+3' },
-  ],
-  yinqiao: [
-    { name: '照海', bonus: '真氣回復' },
-    { name: '交信', bonus: '閃避+0.8%' },
-    { name: '陰谷', bonus: '真氣回復' },
-    { name: '橫骨', bonus: '閃避+0.8%' },
-    { name: '睛明', bonus: '真氣回復' },
-    { name: '不容', bonus: '閃避+1%' },
-  ],
-  dai: [
-    { name: '帶脈', bonus: '防禦+2' },
-    { name: '五樞', bonus: '防禦+2' },
-    { name: '維道', bonus: '防禦+2' },
-    { name: '章門', bonus: '防禦+2' },
-    { name: '京門', bonus: '防禦+2' },
-    { name: '天樞', bonus: '防禦+3' },
-  ],
-  chong: [
-    { name: '氣沖', bonus: '會心+0.8%' },
-    { name: '橫骨', bonus: '內力+4' },
-    { name: '大赫', bonus: '會心+0.8%' },
-    { name: '氣穴', bonus: '內力+4' },
-    { name: '四滿', bonus: '會心+0.8%' },
-    { name: '幽門', bonus: '內力+6' },
-  ],
-  ren: [
-    { name: '關元', bonus: '氣血+18' },
-    { name: '氣海', bonus: '氣血+18' },
-    { name: '中脘', bonus: '氣血+18' },
-    { name: '膻中', bonus: '氣血+20' },
-    { name: '天突', bonus: '氣血+20' },
-    { name: '承漿', bonus: '氣血+24' },
-  ],
-  du: [
-    { name: '長強', bonus: '攻擊+2' },
-    { name: '命門', bonus: '攻擊+2' },
-    { name: '至陽', bonus: '攻擊+3' },
-    { name: '大椎', bonus: '攻擊+3' },
-    { name: '百會', bonus: '攻擊+4' },
-    { name: '神庭', bonus: '攻擊+4' },
-  ],
+  yangwei: pts(
+    ['金門', '陽交', '臑俞', '天髎', '肩井', '頭維', '本神', '陽白', '頭臨泣', '目窗', '正營', '承靈', '腦空', '風池', '風府', '啞門', '居髎', '臂臑', '肩髃', '巨骨', '地倉', '承泣', '睛明', '廉泉'],
+    '攻擊+1',
+  ),
+  yinwei: pts(
+    ['築賓', '衝門', '府舍', '大橫', '腹哀', '期門', '天突', '廉泉', '歸來', '氣沖', '橫骨', '陰交', '關元', '中脘', '膻中', '璇璣'],
+    '內力+2',
+  ),
+  yangqiao: pts(
+    ['申脈', '僕參', '跗陽', '居髎', '臑俞', '肩髃', '巨骨', '地倉', '巨髎', '承泣', '睛明', '風池', '風府', '腦戶', '承光', '通天', '絡卻', '玉枕', '天柱', '完骨', '頭竅陰', '浮白', '本神'],
+    '攻擊+1',
+  ),
+  yinqiao: pts(
+    ['照海', '交信', '陰谷', '橫骨', '睛明', '不容', '然谷', '水泉', '大鍾', '復溜', '築賓', '陰陵泉', '府舍', '期門', '天突', '廉泉', '承泣', '巨髎'],
+    '閃避+0.1%',
+  ),
+  dai: pts(
+    ['帶脈', '五樞', '維道', '章門', '京門', '天樞', '大橫', '腹哀', '期門', '日月', '輒筋', '淵腋', '大包', '府舍', '歸來', '氣沖', '水道', '外陵', '梁門'],
+    '生命+6',
+  ),
+  chong: pts(
+    ['會陰', '陰交', '氣沖', '橫骨', '大赫', '氣穴', '四滿', '中注', '肓俞', '商曲', '石關', '陰都', '通谷', '幽門', '關元', '氣海', '神闕', '水分', '下脘', '中脘', '上脘', '巨闕', '鳩尾', '膻中'],
+    '暴擊+0.2%',
+  ),
+  ren: pts(
+    ['會陰', '曲骨', '中極', '關元', '石門', '氣海', '陰交', '神闕', '水分', '下脘', '建里', '中脘', '上脘', '巨闕', '鳩尾', '中庭', '膻中', '玉堂', '紫宮', '華蓋', '璇璣', '天突', '廉泉', '承漿'],
+    '防禦+1',
+  ),
+  du: pts(
+    ['長強', '腰俞', '腰陽關', '命門', '懸樞', '脊中', '中樞', '筋縮', '至陽', '靈台', '神道', '身柱', '陶道', '大椎', '啞門', '風府', '腦戶', '強間', '後頂', '百會', '前頂', '囟會', '上星', '神庭'],
+    '生命+6',
+  ),
 }
 
 export const MERIDIAN_COMPLETE_BONUS: Record<MeridianId, string> = {
-  yangwei: '陽維貫通：攻擊再+8，會心+1.2%',
-  yinwei: '陰維貫通：氣血再+40，防禦+6',
-  yangqiao: '陽蹺貫通：閃避再+2%，身法+8',
-  yinqiao: '陰蹺貫通：真氣回復加快，閃避+1.5%',
-  dai: '帶脈貫通：防禦再+8',
-  chong: '沖脈貫通：會心再+1.5%，內力+16',
-  ren: '任脈貫通：氣血再+60',
-  du: '督脈貫通：攻擊再+10',
+  yangwei: '陽維貫通：攻擊 +48',
+  yinwei: '陰維貫通：內力 +64',
+  yangqiao: '陽蹺貫通：攻擊 +48',
+  yinqiao: '陰蹺貫通：閃避 +48',
+  dai: '帶脈貫通：生命 +160',
+  chong: '沖脈貫通：暴擊 +16',
+  ren: '任脈貫通：防禦 +48',
+  du: '督脈貫通：生命 +192',
 }
 
 /** Verified anatomical landmarks on meridian_body.webp, in 0–100 image space. */
@@ -129,72 +101,59 @@ export const BODY_LANDMARKS = {
 
 export type BodyPoint = { x: number; y: number }
 
-/** Each meridian's six acupoints plotted on the martial artist silhouette. */
+function along(path: BodyPoint[], n: number): BodyPoint[] {
+  if (n <= 0) return []
+  if (path.length === 0) return Array.from({ length: n }, () => ({ x: 50, y: 40 }))
+  if (path.length === 1) return Array.from({ length: n }, () => ({ ...path[0]! }))
+  const seg: number[] = []
+  let total = 0
+  for (let i = 0; i < path.length - 1; i++) {
+    const a = path[i]!
+    const b = path[i + 1]!
+    const d = Math.hypot(b.x - a.x, b.y - a.y)
+    seg.push(d)
+    total += d
+  }
+  const out: BodyPoint[] = []
+  for (let i = 0; i < n; i++) {
+    const t = n === 1 ? 0 : (i / (n - 1)) * total
+    let walk = 0
+    let placed = false
+    for (let s = 0; s < seg.length; s++) {
+      const len = seg[s]!
+      if (walk + len >= t || s === seg.length - 1) {
+        const u = len <= 0 ? 0 : Math.max(0, Math.min(1, (t - walk) / len))
+        const a = path[s]!
+        const b = path[s + 1]!
+        out.push({ x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u })
+        placed = true
+        break
+      }
+      walk += len
+    }
+    if (!placed) out.push({ ...path[path.length - 1]! })
+  }
+  return out
+}
+
+const L = BODY_LANDMARKS
+
+/** Each meridian's original acupoints plotted on the martial artist silhouette. */
 export const ACUPOINT_POS: Record<MeridianId, BodyPoint[]> = {
-  yangwei: [
-    BODY_LANDMARKS.ankle, // 金門
-    BODY_LANDMARKS.calf, // 陽交
-    BODY_LANDMARKS.leftElbow, // 臑俞
-    BODY_LANDMARKS.leftShoulder, // 天髎
-    BODY_LANDMARKS.rightElbow, // 肩井
-    BODY_LANDMARKS.neck, // 風池
-  ],
-  yinwei: [
-    BODY_LANDMARKS.calf, // 築賓
-    BODY_LANDMARKS.thigh, // 府舍
-    BODY_LANDMARKS.dantian, // 大橫
-    BODY_LANDMARKS.midTorso, // 腹哀
-    BODY_LANDMARKS.chest, // 期門
-    BODY_LANDMARKS.neck, // 廉泉
-  ],
-  yangqiao: [
-    BODY_LANDMARKS.ankle, // 申脈
-    BODY_LANDMARKS.calf, // 僕參
-    BODY_LANDMARKS.knee, // 跗陽
-    BODY_LANDMARKS.waistRight, // 居髎
-    BODY_LANDMARKS.leftShoulder, // 臑俞
-    BODY_LANDMARKS.neck, // 風池
-  ],
-  yinqiao: [
-    BODY_LANDMARKS.ankle, // 照海
-    BODY_LANDMARKS.calf, // 交信
-    BODY_LANDMARKS.knee, // 陰谷
-    BODY_LANDMARKS.dantian, // 橫骨
-    BODY_LANDMARKS.crown, // 睛明
-    BODY_LANDMARKS.midTorso, // 不容
-  ],
-  dai: [
-    BODY_LANDMARKS.waistLeft, // 帶脈
-    BODY_LANDMARKS.waistRight, // 五樞
-    BODY_LANDMARKS.raisedThigh, // 維道
-    BODY_LANDMARKS.midTorso, // 章門
-    BODY_LANDMARKS.raisedShin, // 京門
-    BODY_LANDMARKS.dantian, // 天樞
-  ],
-  chong: [
-    BODY_LANDMARKS.dantian, // 氣沖
-    BODY_LANDMARKS.waistLeft, // 橫骨
-    BODY_LANDMARKS.waistRight, // 大赫
-    BODY_LANDMARKS.midTorso, // 氣穴
-    BODY_LANDMARKS.chest, // 四滿
-    BODY_LANDMARKS.neck, // 幽門
-  ],
-  ren: [
-    BODY_LANDMARKS.dantian, // 關元
-    BODY_LANDMARKS.dantian, // 氣海
-    BODY_LANDMARKS.midTorso, // 中脘
-    BODY_LANDMARKS.chest, // 膻中
-    BODY_LANDMARKS.neck, // 天突
-    BODY_LANDMARKS.crown, // 承漿
-  ],
-  du: [
-    BODY_LANDMARKS.waistLeft, // 長強
-    BODY_LANDMARKS.dantian, // 命門
-    BODY_LANDMARKS.midTorso, // 至陽
-    BODY_LANDMARKS.neck, // 大椎
-    BODY_LANDMARKS.crown, // 百會
-    BODY_LANDMARKS.crown, // 神庭
-  ],
+  yangwei: along(
+    [L.ankle, L.calf, L.knee, L.thigh, L.waistRight, L.leftElbow, L.leftShoulder, L.neck, L.crown],
+    24,
+  ),
+  yinwei: along([L.calf, L.thigh, L.dantian, L.midTorso, L.chest, L.neck], 16),
+  yangqiao: along(
+    [L.ankle, L.calf, L.knee, L.waistRight, L.leftShoulder, L.leftElbow, L.neck, L.crown],
+    23,
+  ),
+  yinqiao: along([L.ankle, L.calf, L.knee, L.dantian, L.midTorso, L.crown], 18),
+  dai: along([L.waistLeft, L.dantian, L.waistRight, L.raisedThigh, L.midTorso, L.raisedShin], 19),
+  chong: along([L.dantian, L.waistLeft, L.waistRight, L.midTorso, L.chest, L.neck], 24),
+  ren: along([L.dantian, L.midTorso, L.chest, L.neck, L.crown], 24),
+  du: along([L.waistLeft, L.dantian, L.midTorso, L.neck, L.crown], 24),
 }
 
 /** Unique silhouette points for the overview glow. */

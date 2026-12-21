@@ -114,13 +114,13 @@ export function ForgePanel({ hud, engine, onClose }: Props) {
                 steps: unsocketMode
                   ? ['請在左側裝備框放入要操作的裝備', '點選已鑲嵌的孔位', '即可摘除寶石並返還包裹']
                   : ['請在左側裝備框放入要操作的裝備', '請在底部的寶石框中放入要鑲嵌的寶石', '點「開始鑲嵌」按鈕即可進行鑲嵌'],
-                notes: ['不同的裝備可鑲嵌的寶石類型不同', '每件裝備最多可鑲嵌五顆寶石', '鑲嵌寶石100%成功，且不收取任何費用'],
+                notes: ['六種寶石可鑲於各部位', '每件裝備最多可鑲嵌五顆寶石', '鑲嵌寶石100%成功，且不收取任何費用'],
                 star: '＊ 將寶石融入裝備，令裝備額外獲得寶石特有的屬性',
               }
             : {
                 title: '寶石合成步驟說明：',
                 steps: ['請將您需要合成的寶石放入寶石框', '每三顆同級低級寶石可以合成一顆高級寶石', '點「開始合成」即可'],
-                notes: ['合成成功則三顆低級寶石消失，獲得一顆高級寶石', '合成失敗則回收兩顆寶石，退還一顆寶石', '五品寶石為目前最高品級'],
+                notes: ['合成成功則三顆低級寶石消失，獲得一顆高級寶石', '合成失敗則回收兩顆寶石，退還一顆寶石', '六品寶石為目前最高品級'],
                 star: '＊ 寶石可鑲嵌到裝備中提高屬性',
               }
 
@@ -266,7 +266,7 @@ export function ForgePanel({ hud, engine, onClose }: Props) {
         </button>
         {selected && tab === 'enhance' && (
           <p className="forge-tries">
-            {selected.name} {starText(selected)} · 嘗試 {enhanceTries(selected)}/{ENHANCE_TRY_CAP}
+            {selected.name} {starText(selected)} · 嘗試 {enhanceTries(selected)}/{ENHANCE_TRY_CAP} · 滿十亮星屬性 ×3.0
           </p>
         )}
       </section>

@@ -170,7 +170,7 @@ export const DUNGEON_EVENTS: EventRow[] = [
     reward: '★★★★',
     stars: 4,
     party: '單人',
-    desc: '五重迷蹤陣法，通關可獲經脈銅人與坐騎進階丹。',
+    desc: '五重迷蹤陣法，通關可獲經脈銅人與煉骨丹。',
     action: 'dungeon-maze',
     dungeonId: 'maze',
   },
@@ -203,10 +203,10 @@ export const SIGNIN_REWARDS = [
 ]
 
 export const ONLINE_MILESTONES = [
-  { sec: 5 * 60, label: '5 分鐘', gold: 40, qi: 8 },
-  { sec: 15 * 60, label: '15 分鐘', gold: 80, stones: 2 },
-  { sec: 30 * 60, label: '30 分鐘', gold: 120, lucky: 1 },
-  { sec: 60 * 60, label: '60 分鐘', gold: 200, lucky: 2, wash: 1 },
+  { sec: 5 * 60, label: '5 分鐘', gold: 400, qi: 800 },
+  { sec: 15 * 60, label: '15 分鐘', gold: 800, stones: 2 },
+  { sec: 30 * 60, label: '30 分鐘', gold: 1200, lucky: 1 },
+  { sec: 60 * 60, label: '60 分鐘', gold: 2000, lucky: 2, wash: 1 },
 ]
 
 export function taipeiNow(): Date {

@@ -383,15 +383,15 @@ export const SLOT_NAMES: Record<SlotId, string> = {
   jade: '玉佩',
 }
 
-export const RARITY_ORDER: RarityId[] = ['white', 'green', 'blue', 'purple', 'orange', 'red']
+export const RARITY_ORDER: RarityId[] = ['white', 'blue', 'green', 'purple', 'orange']
 
 export const RARITY_NAMES: Record<RarityId, string> = {
-  white: '凡品',
-  green: '良品',
-  blue: '精品',
-  purple: '極品',
+  white: '普通',
+  green: '稀有',
+  blue: '優良',
+  purple: '神級',
   orange: '傳說',
-  red: '神兵',
+  red: '傳說',
 }
 
 export const RARITY_COLORS: Record<RarityId, string> = {
@@ -426,17 +426,35 @@ export const MERIDIAN_NAMES: Record<MeridianId, string> = {
 }
 
 export const MERIDIAN_BONUS: Record<MeridianId, string> = {
-  yangwei: '攻擊、會心',
-  yinwei: '氣血、防禦',
-  yangqiao: '閃避、身法',
-  yinqiao: '真氣回復、閃避',
-  dai: '防禦',
-  chong: '會心、內力',
-  ren: '氣血',
-  du: '攻擊',
+  yangwei: '攻擊',
+  yinwei: '內力',
+  yangqiao: '攻擊',
+  yinqiao: '閃避',
+  dai: '生命',
+  chong: '暴擊',
+  ren: '防禦',
+  du: '生命',
 }
 
-export const MERIDIAN_NODES = 6
+export const MERIDIAN_NODES: Record<MeridianId, number> = {
+  yangwei: 24,
+  yinwei: 16,
+  yangqiao: 23,
+  yinqiao: 18,
+  dai: 19,
+  chong: 24,
+  ren: 24,
+  du: 24,
+}
+
+export const MERIDIAN_TOTAL = 172
+export const MERIDIAN_QI_COST = 500
+export const COPPER_MAN_MAX = 9
+export const COPPER_MAN_BONUS = 0.05
+
+export function meridianNodes(id: MeridianId): number {
+  return MERIDIAN_NODES[id]
+}
 
 export const QINGGONG = [
   { name: '踏雪無痕', costXiuwei: 0, costGold: 0, dist: 150, iframe: 0.28, stamina: 100, jump: 46 },
@@ -445,12 +463,22 @@ export const QINGGONG = [
   { name: '御風登仙', costXiuwei: 280, costGold: 1400, dist: 280, iframe: 0.58, stamina: 150, jump: 92 },
 ]
 
-export const MOUNT_SPECIES = ['駿馬', '蠻牛', '戰狼', '狂獅', '麒麟', '神龍', '靈獸', '聖獸'] as const
+export const MOUNT_SPECIES = ['的盧', '神牛', '狂狼', '聖虎', '魔獅', '炎豹', '麒麟', '聖獸'] as const
+
+export const MOUNT_ADVANCE_COST = [
+  { pills: 2, gold: 781 },
+  { pills: 3, gold: 976 },
+  { pills: 3, gold: 1220 },
+  { pills: 4, gold: 1525 },
+  { pills: 5, gold: 1906 },
+  { pills: 5, gold: 2382 },
+  { pills: 5, gold: 2977 },
+] as const
 
 export const MOUNTS = [
   {
-    name: '青雲駿馬',
-    species: '駿馬',
+    name: '的盧',
+    species: '的盧',
     spd: 1.1,
     atk: 8,
     def: 6,
@@ -466,8 +494,8 @@ export const MOUNTS = [
     baseSuccess: 0.53,
   },
   {
-    name: '奔雷蠻牛',
-    species: '蠻牛',
+    name: '金甲神牛',
+    species: '神牛',
     spd: 1.14,
     atk: 18,
     def: 20,
@@ -483,8 +511,8 @@ export const MOUNTS = [
     baseSuccess: 0.45,
   },
   {
-    name: '嘯月蒼狼',
-    species: '戰狼',
+    name: '天煞狂狼',
+    species: '狂狼',
     spd: 1.2,
     atk: 36,
     def: 34,
@@ -500,8 +528,8 @@ export const MOUNTS = [
     baseSuccess: 0.38,
   },
   {
-    name: '紫金狂獅',
-    species: '狂獅',
+    name: '玄冥聖虎',
+    species: '聖虎',
     spd: 1.24,
     atk: 60,
     def: 58,
@@ -517,8 +545,8 @@ export const MOUNTS = [
     baseSuccess: 0.32,
   },
   {
-    name: '焚天麒麟',
-    species: '麒麟',
+    name: '赤焰魔獅',
+    species: '魔獅',
     spd: 1.3,
     atk: 95,
     def: 88,
@@ -534,8 +562,8 @@ export const MOUNTS = [
     baseSuccess: 0.26,
   },
   {
-    name: '九霄神龍',
-    species: '飛龍',
+    name: '傲世炎豹',
+    species: '炎豹',
     spd: 1.36,
     atk: 140,
     def: 130,
@@ -551,8 +579,8 @@ export const MOUNTS = [
     baseSuccess: 0.2,
   },
   {
-    name: '瑤光白澤',
-    species: '靈獸',
+    name: '紫金麒麟',
+    species: '麒麟',
     spd: 1.42,
     atk: 195,
     def: 185,
@@ -568,8 +596,8 @@ export const MOUNTS = [
     baseSuccess: 0.15,
   },
   {
-    name: '太初聖獸·九幽應龍',
-    species: '上古聖獸',
+    name: '龍鱗聖獸',
+    species: '聖獸',
     spd: 1.5,
     atk: 280,
     def: 260,
@@ -604,15 +632,18 @@ export const COMBO_TIERS = [
   { need: 50, atk: 0.15, crit: 0.05, exp: 0.1, eliteMul: 1, label: '破竹', bonus: '經驗+10% 攻擊+15%' },
   { need: 100, atk: 0.22, crit: 0.07, exp: 0.2, eliteMul: 2, label: '百連', bonus: '經驗+20% 精英魔頭傷害×2' },
   { need: 200, atk: 0.3, crit: 0.1, exp: 0.3, eliteMul: 3, label: '如麻', bonus: '經驗+30% 精英魔頭傷害×3' },
+  { need: 500, atk: 0.4, crit: 0.14, exp: 0.5, eliteMul: 4, label: '無敵', bonus: '經驗+50% 精英魔頭傷害×4' },
 ]
 
-export const GEM_ORDER: GemId[] = ['ruby', 'jade', 'sapphire', 'topaz']
+export const GEM_ORDER: GemId[] = ['ruby', 'sapphire', 'jade', 'amethyst', 'topaz', 'moonstone']
 
 export const GEM_NAMES: Record<GemId, string> = {
   ruby: '紅寶石',
   jade: '翡翠',
   sapphire: '藍寶石',
-  topaz: '黃寶石',
+  topaz: '黃晶',
+  amethyst: '紫晶',
+  moonstone: '月光石',
 }
 
 export const GEM_STATS: Record<GemId, string> = {
@@ -620,6 +651,8 @@ export const GEM_STATS: Record<GemId, string> = {
   jade: '氣血',
   sapphire: '防禦',
   topaz: '暴擊',
+  amethyst: '內力',
+  moonstone: '閃避',
 }
 
 export const GEM_COLORS: Record<GemId, string> = {
@@ -627,17 +660,19 @@ export const GEM_COLORS: Record<GemId, string> = {
   jade: '#6dcc7a',
   sapphire: '#5aa7ff',
   topaz: '#ffd36a',
+  amethyst: '#c084fc',
+  moonstone: '#d8f3ff',
 }
 
-export const GEM_MAX_LV = 5
+export const GEM_MAX_LV = 6
 
 export const SOCKET_CAP: Record<SlotId, number> = {
-  weapon: 3,
-  armor: 3,
-  helm: 2,
-  bracer: 2,
-  boots: 2,
-  jade: 3,
+  weapon: 5,
+  armor: 5,
+  helm: 5,
+  bracer: 5,
+  boots: 5,
+  jade: 5,
 }
 
 export const BOW_ARROW_SKILLS = {
@@ -771,14 +806,14 @@ export const DUNGEONS: Record<
   maze: {
     id: 'maze',
     name: '迷蹤陣',
-    desc: '五重迷蹤陣法，守護者層層加劇。通關可獲經脈銅人、坐騎進階丹與精鐵寶石。',
+    desc: '五重迷蹤陣法，守護者層層加劇。通關可獲經脈銅人、煉骨丹與精鐵寶石。',
     recLevel: 4,
     viewMap: 'frost',
     spawnX: 960,
     spawnY: 540,
     maxWave: 5,
     timeLimit: 0,
-    reward: '經脈銅人、坐騎進階丹、精鐵與寶石',
+    reward: '經脈銅人、煉骨丹、精鐵與寶石',
   },
   beasts: {
     id: 'beasts',

@@ -24,6 +24,8 @@ import {
   MELEE_RANGE,
   MERIDIAN_NAMES,
   MERIDIAN_NODES,
+  MOUNT_ADVANCE_COST,
+  COPPER_MAN_MAX,
   SLOT_ORDER,
   MOB_RESPAWN_MAX,
   MOB_RESPAWN_MIN,
@@ -93,9 +95,14 @@ import { equippedTitle, TITLES, titleUnlocked, unlockedTitles } from './titles'
 import {
   ARTIFACTS,
   HIDDENS,
+  HIDDEN_BREAKTHROUGHS,
+  HIDDEN_GRID,
+  HIDDEN_ICD,
+  HIDDEN_ORDER,
+  HIDDEN_VISUAL,
   artifactStarCost,
-  hiddenRankCost,
-  relicBonuses,
+  hiddenBreakthroughChance,
+  hiddenByTier,
 } from './relics'
 import { gaitMoving, makeRibbons, stepRibbon } from './animator'
 import { dustColors } from './gearLook'
@@ -230,8 +237,8 @@ const RARITY_MARK: Record<RarityId, string> = {
   green: '綠',
   blue: '藍',
   purple: '紫',
-  orange: '金',
-  red: '金',
+  orange: '橙',
+  red: '橙',
 }
 
 export class GameEngine {
@@ -889,7 +896,7 @@ export class GameEngine {
       this.save.mountTier = 0
       this.save.mounted = true
       this.refreshStats()
-      this.note('獲得坐騎：青雲駿馬！')
+      this.note('獲得坐騎：的盧！')
     }
     if (def.step === 4) this.save.snakeGalls = 0
     if (def.step === 1) this.grantSkillBook('earth-slash', true)
@@ -1039,28 +1046,30 @@ export class GameEngine {
 
   upgradeMeridian(id: MeridianId): void {
     const lv = this.save.meridians[id] ?? 0
-    if (lv >= MERIDIAN_NODES) {
+    const nodes = MERIDIAN_NODES[id]
+    if (lv >= nodes) {
       this.note('此脈已貫通')
       return
     }
     const cost = meridianCost(lv)
-    if (this.save.qi < cost.qi || this.save.xiuwei < cost.xiuwei) {
-      this.note('真氣或修為不足')
+    if (this.save.qi < cost.qi) {
+      this.note('真氣不足，沖穴需 500 真氣')
       this.audio.fail()
       return
     }
-    const copper = !!this.save.useCopperMan && (this.save.copperMen ?? 0) > 0
-    if (this.save.useCopperMan && (this.save.copperMen ?? 0) <= 0) {
-      this.note('經脈銅人不足，改以尋常運功')
+    const want = Math.max(0, Math.min(COPPER_MAN_MAX, this.save.copperMenUse ?? 0))
+    const have = this.save.copperMen ?? 0
+    const copper = Math.min(want, have)
+    if (want > 0 && have < want) {
+      this.note('經脈銅人不足，改以現有銅人運功')
     }
     this.save.qi -= cost.qi
-    this.save.xiuwei -= cost.xiuwei
-    if (copper) this.save.copperMen = (this.save.copperMen ?? 0) - 1
-    const chance = meridianChance(lv, copper)
+    if (copper > 0) this.save.copperMen = have - copper
+    const chance = meridianChance(lv, copper, nodes)
     if (Math.random() <= chance) {
       this.save.meridians[id] = lv + 1
       this.refreshStats()
-      this.note(`${MERIDIAN_NAMES[id]}穴位貫通${copper ? '（銅人護脈）' : ''}`)
+      this.note(`${MERIDIAN_NAMES[id]}穴位貫通${copper ? `（銅人×${copper}）` : ''}`)
       this.audio.meridianBreakthrough()
     } else {
       this.note(`${MERIDIAN_NAMES[id]}沖穴未成，真氣已耗`)
@@ -1071,6 +1080,13 @@ export class GameEngine {
 
   setUseCopperMan(v: boolean): void {
     this.save.useCopperMan = v
+    this.save.copperMenUse = v ? Math.max(1, this.save.copperMenUse ?? 1) : 0
+    this.persist()
+  }
+
+  setCopperMenUse(n: number): void {
+    this.save.copperMenUse = Math.max(0, Math.min(COPPER_MAN_MAX, Math.floor(n)))
+    this.save.useCopperMan = this.save.copperMenUse > 0
     this.persist()
   }
 
@@ -1136,15 +1152,22 @@ export class GameEngine {
       return
     }
     if (this.save.mountTier >= MOUNTS.length - 1) {
-      this.note('坐騎已是太初聖獸·九幽應龍')
+      this.note('坐騎已是龍鱗聖獸')
       return
     }
-    if (this.save.pills < 1) {
-      this.note('坐騎進階丹不足')
+    const cost = MOUNT_ADVANCE_COST[this.save.mountTier] ?? MOUNT_ADVANCE_COST[0]!
+    if (this.save.pills < cost.pills) {
+      this.note(`煉骨丹不足，需 ${cost.pills} 顆`)
       this.audio.fail()
       return
     }
-    this.save.pills -= 1
+    if (this.save.gold < cost.gold) {
+      this.note(`銅錢不足，需 ${cost.gold}`)
+      this.audio.fail()
+      return
+    }
+    this.save.pills -= cost.pills
+    this.save.gold -= cost.gold
     const chance = mountChance(this.save.mountBlessing, this.save.mountTier)
     if (Math.random() <= chance) {
       this.save.mountTier += 1
@@ -1288,7 +1311,7 @@ export class GameEngine {
       this.pushLog(`${def.name} 突破至${rankLabel(rank + 1)}`, 'quest')
       this.audio.skillLearn()
     } else {
-      this.save.qi += 12
+      this.save.qi += 240
       this.note(`${def.bookName}已臻化境，化為真氣`)
     }
     this.persist()
@@ -1445,6 +1468,7 @@ export class GameEngine {
       bossAlive: !!boss,
       bossTimer: this.bossTimer,
       toast: this.toastLife > 0 ? this.toast : '',
+      comboBanner: this.comboBannerLife > 0 ? this.comboBanner : '',
       dead: this.dead,
       savedAt: this.savedAt,
       px: this.px,
@@ -1473,10 +1497,12 @@ export class GameEngine {
       cursor: this.hoverCursor,
       snakeGalls: this.save.snakeGalls ?? 0,
       gems: {
-        ruby: [...(this.save.gems?.ruby ?? [0, 0, 0, 0, 0])] as [number, number, number, number, number],
-        jade: [...(this.save.gems?.jade ?? [0, 0, 0, 0, 0])] as [number, number, number, number, number],
-        sapphire: [...(this.save.gems?.sapphire ?? [0, 0, 0, 0, 0])] as [number, number, number, number, number],
-        topaz: [...(this.save.gems?.topaz ?? [0, 0, 0, 0, 0])] as [number, number, number, number, number],
+        ruby: [...(this.save.gems?.ruby ?? [0, 0, 0, 0, 0, 0])] as [number, number, number, number, number, number],
+        jade: [...(this.save.gems?.jade ?? [0, 0, 0, 0, 0, 0])] as [number, number, number, number, number, number],
+        sapphire: [...(this.save.gems?.sapphire ?? [0, 0, 0, 0, 0, 0])] as [number, number, number, number, number, number],
+        topaz: [...(this.save.gems?.topaz ?? [0, 0, 0, 0, 0, 0])] as [number, number, number, number, number, number],
+        amethyst: [...(this.save.gems?.amethyst ?? [0, 0, 0, 0, 0, 0])] as [number, number, number, number, number, number],
+        moonstone: [...(this.save.gems?.moonstone ?? [0, 0, 0, 0, 0, 0])] as [number, number, number, number, number, number],
       },
       sockets: {
         weapon: [...(this.save.sockets?.weapon ?? [])],
@@ -1488,6 +1514,7 @@ export class GameEngine {
       },
       copperMen: this.save.copperMen ?? 0,
       useCopperMan: !!this.save.useCopperMan,
+      copperMenUse: this.save.copperMenUse ?? 0,
       iron: this.save.iron ?? 0,
       bowTier: this.save.bowTier ?? 0,
       bowBlessing: this.save.bowBlessing ?? 0,
@@ -1498,10 +1525,14 @@ export class GameEngine {
       artifacts: { ...(this.save.artifacts ?? {}) },
       artifactEssence: this.save.artifactEssence ?? 0,
       artifactName: this.save.artifactId ? ARTIFACTS[this.save.artifactId].name : '尚未覺醒',
-      hiddenId: this.save.hiddenId ?? null,
-      hiddenWeapons: { ...(this.save.hiddenWeapons ?? {}) },
+      hiddenId: this.save.hiddenId && HIDDENS[this.save.hiddenId] ? this.save.hiddenId : hiddenByTier(this.save.hiddenTier ?? 0),
+      hiddenWeapons: { ...(this.save.hiddenWeapons ?? {}) } as HudSnapshot['hiddenWeapons'],
       hiddenOre: this.save.hiddenOre ?? 0,
-      hiddenName: this.save.hiddenId ? HIDDENS[this.save.hiddenId].name : '尚未鍛造',
+      hiddenName: HIDDENS[hiddenByTier(this.save.hiddenTier ?? 0)].name,
+      hiddenTier: this.save.hiddenTier ?? 0,
+      hiddenBlessing: this.save.hiddenBlessing ?? 0,
+      hiddenRoses: this.save.hiddenRoses ?? 0,
+      hiddenTargets: this.save.hiddenTargets ?? 0,
       upgradeDots: this.upgradeDots(),
       dungeon: this.dungeon
         ? {
@@ -1955,7 +1986,7 @@ export class GameEngine {
     this.save.mp = clamp(this.save.mp + dt * 4.5, 0, this.stats.maxMp)
     const regen = 1.6 + passiveBonuses(this.save).regen
     if (this.save.hp < this.stats.maxHp) this.save.hp = clamp(this.save.hp + dt * regen, 0, this.stats.maxHp)
-    if (!this.meditating) this.save.qi += dt * this.stats.qiRegen * 0.15
+    if (!this.meditating) this.save.qi += dt * this.stats.qiRegen * 6
 
     if (this.input.potion) this.usePotion()
     if (this.input.mpPotion) this.useMpPotion()
@@ -2479,8 +2510,8 @@ export class GameEngine {
       this.note(`${label}！${COMBO_TIERS[nowTier]!.bonus}`)
       this.audio.combo()
       this.applyHitFeel(true, this.facing, 0.03, nowTier >= 4 ? 5 : 3.6)
-      const brush = nowTier >= 5 ? '「百連」' : nowTier >= 4 ? '「破竹」' : '「斬」'
-      const color = nowTier >= 5 ? '#ffe08a' : '#ffd27a'
+      const brush = nowTier >= 7 ? '「無敵」' : nowTier >= 6 ? '「如麻」' : nowTier >= 5 ? '「百連」' : nowTier >= 4 ? '「破竹」' : '「斬」'
+      const color = nowTier >= 7 ? '#ff4d4d' : nowTier >= 5 ? '#ffe08a' : '#ffd27a'
       this.popBrush(this.px, this.py - 90, brush, color)
       if (nowTier >= 5) {
         this.comboBanner = label
@@ -2490,6 +2521,11 @@ export class GameEngine {
         this.comboBanner = '如麻'
         this.comboBannerLife = 2.2
         this.popBrush(this.px, this.py - 120, '「如麻」', '#ff6a3a')
+      }
+      if (nowTier >= 7) {
+        this.comboBanner = '無敵'
+        this.comboBannerLife = 2.8
+        this.popBrush(this.px, this.py - 148, '「無敵」', '#ff3b3b')
       }
       this.hitStop = Math.max(this.hitStop, 0.055)
     }
@@ -2502,8 +2538,8 @@ export class GameEngine {
       this.save.refineStones = (this.save.refineStones ?? 0) + 1
       this.note('世界首領伏誅，獲得高階寶石與精煉石')
     }
-    this.save.gold += e.boss ? 40 + this.save.level * 4 : 3 + Math.floor(this.save.level * 0.6)
-    this.save.qi += e.boss ? 10 : 1 + (Math.random() < 0.35 ? 1 : 0)
+    this.save.gold += e.boss ? 800 + this.save.level * 40 : 48 + Math.floor(this.save.level * 6)
+    this.save.qi += e.boss ? 280 : 42 + Math.floor(this.save.level * 2) + (Math.random() < 0.35 ? 18 : 0)
     this.save.xiuwei += e.boss ? 6 : Math.random() < 0.25 ? 1 : 0
     this.trackQuestKill(e)
     this.audio.death()
@@ -2551,9 +2587,9 @@ export class GameEngine {
     }
     this.spawnLoot({
       kind: 'gold',
-      amount: e.boss ? 80 + this.save.level * 6 : 8 + this.save.level * 2,
+      amount: e.boss ? 1600 + this.save.level * 80 : 90 + this.save.level * 12,
       rarity: 'orange',
-      label: `銅錢 ×${e.boss ? 80 + this.save.level * 6 : 8 + this.save.level * 2}`,
+      label: `銅錢 ×${e.boss ? 1600 + this.save.level * 80 : 90 + this.save.level * 12}`,
       x: e.x,
       y: e.y,
     })
@@ -2572,8 +2608,14 @@ export class GameEngine {
         this.spawnLoot({ kind: 'gall', amount: 1, rarity: 'green', label: '蛇膽', x: e.x, y: e.y })
       }
     }
-    if (e.boss || Math.random() < 0.1) {
-      this.spawnLoot({ kind: 'pill', amount: 1, rarity: 'orange', label: '坐騎進階丹', x: e.x, y: e.y })
+    if (e.boss || Math.random() < 0.22) {
+      this.spawnLoot({ kind: 'pill', amount: e.boss ? 3 : 1, rarity: 'orange', label: '煉骨丹', x: e.x, y: e.y })
+    }
+    if (e.boss || Math.random() < 0.16) {
+      this.save.hiddenRoses = (this.save.hiddenRoses ?? 0) + (e.boss ? 2 : 1)
+    }
+    if (e.boss || e.elite || Math.random() < 0.2) {
+      this.save.hiddenTargets = (this.save.hiddenTargets ?? 0) + (e.boss ? 8 : 2)
     }
     if (e.boss || e.elite || Math.random() < 0.14) {
       this.save.artifactEssence = (this.save.artifactEssence ?? 0) + (e.boss ? 2 : 1)
@@ -2582,7 +2624,7 @@ export class GameEngine {
       this.save.hiddenOre = (this.save.hiddenOre ?? 0) + (e.boss ? 2 : 1)
     }
     if (Math.random() < 0.16) {
-      this.spawnLoot({ kind: 'qi', amount: 4, rarity: 'purple', label: '真氣丹', x: e.x, y: e.y })
+      this.spawnLoot({ kind: 'qi', amount: 120, rarity: 'purple', label: '真氣丹', x: e.x, y: e.y })
     }
     if (Math.random() < 0.18) {
       this.spawnLoot({ kind: 'potion', amount: 1, rarity: 'green', label: '金創藥', x: e.x, y: e.y })
@@ -2694,7 +2736,7 @@ export class GameEngine {
       this.note(`拾取強化石 ×${drop.amount}`)
     } else if (drop.kind === 'pill') {
       this.save.pills += drop.amount
-      this.note('拾取坐騎進階丹')
+      this.note('拾取煉骨丹')
     } else if (drop.kind === 'potion') {
       this.save.potions += drop.amount
       this.note('拾取金創藥')
@@ -2993,13 +3035,13 @@ export class GameEngine {
     }
     const renCost = meridianCost(this.save.meridians.ren)
     const duCost = meridianCost(this.save.meridians.du)
-    const canRen = this.save.meridians.ren < 1 && this.save.qi >= renCost.qi && this.save.xiuwei >= renCost.xiuwei
+    const canRen = this.save.meridians.ren < 1 && this.save.qi >= renCost.qi
     const canDu =
       this.save.meridians.ren >= 1 &&
       this.save.meridians.du < 1 &&
-      this.save.qi >= duCost.qi &&
-      this.save.xiuwei >= duCost.xiuwei
-    const canMount = !!this.save.mountUnlocked && this.save.pills >= 1
+      this.save.qi >= duCost.qi
+    const mountCost = MOUNT_ADVANCE_COST[this.save.mountTier] ?? MOUNT_ADVANCE_COST[0]!
+    const canMount = !!this.save.mountUnlocked && this.save.mountTier < MOUNTS.length - 1 && this.save.pills >= mountCost.pills && this.save.gold >= mountCost.gold
     if (!canRen && !canDu && !canMount) {
       this.autoQuestStatus = '自動任務 · 籌備經脈或坐騎材料'
       this.farmNearby()
@@ -3012,7 +3054,10 @@ export class GameEngine {
     }
     this.autoBattle = false
     this.pointerTarget = null
-    if ((this.save.copperMen ?? 0) > 0) this.save.useCopperMan = true
+    if ((this.save.copperMen ?? 0) > 0) {
+      this.save.useCopperMan = true
+      this.save.copperMenUse = Math.max(this.save.copperMenUse ?? 0, 1)
+    }
     this.autoQuestStatus = canMount && !canRen && !canDu ? '自動任務 · 進階坐騎' : '自動任務 · 打通經脈'
     if (canRen) this.upgradeMeridian('ren')
     else if (canDu) this.upgradeMeridian('du')
@@ -3667,7 +3712,7 @@ export class GameEngine {
           if (p.hidden) {
             this.relicFx.push({
               family: 'hidden',
-              id: p.hiddenId ?? 'lihua',
+              id: p.hiddenId ?? 'jinqian',
               x: e.x,
               y: e.y - 12,
               tx: e.x,
@@ -3912,7 +3957,7 @@ export class GameEngine {
   private updateMeditate(dt: number): void {
     if (!this.meditating) return
     const mul = this.inSafeZone(this.px, this.py) ? 2 : 1
-    this.save.qi += dt * (2.4 + this.stats.qiRegen) * mul
+    this.save.qi += dt * (88 + this.stats.qiRegen * 8) * mul
     this.save.xiuwei += dt * 0.25 * mul
     this.save.mp = clamp(this.save.mp + dt * 14 * mul, 0, this.stats.maxMp)
     this.save.hp = clamp(this.save.hp + dt * this.stats.maxHp * 0.08 * mul, 0, this.stats.maxHp)
@@ -4873,7 +4918,7 @@ export class GameEngine {
     if (id === 'combo') {
       this.gainExp(80 + lv * 18)
       this.save.gold += 160 + lv * 12
-      this.save.qi += 18
+      this.save.qi += 900
       addGem(this.save, pick(GEM_ORDER), lv >= 8 ? 2 : 1, 2)
       this.save.bowStones = (this.save.bowStones ?? 0) + 1
       if (Math.random() < 0.7) this.grantSkillBook(pickDropSafe(), true)
@@ -4881,7 +4926,7 @@ export class GameEngine {
       this.gainExp(60 + lv * 12)
       this.save.gold += 120 + lv * 8
       this.save.copperMen = (this.save.copperMen ?? 0) + 2
-      this.save.pills += 2
+      this.save.pills += 8
       this.save.iron = (this.save.iron ?? 0) + 4
       addGem(this.save, pick(GEM_ORDER), 2, 1)
       this.save.bowStones = (this.save.bowStones ?? 0) + 1
@@ -4967,7 +5012,7 @@ export class GameEngine {
     const exp = Math.floor((90 + this.save.level * 14) * mul)
     this.save.gold += gold
     this.gainExp(exp)
-    this.save.qi += Math.floor(12 * mul)
+    this.save.qi += Math.floor(480 * mul)
     this.save.escortRuns = (this.save.escortRuns ?? 0) + 1
     this.enemies = this.enemies.filter((e) => !e.escortBandit)
     this.note(`運鏢功成！${CART_NAMES[this.escort.quality]} 銀兩+${gold} 經驗+${exp}`)
@@ -5098,62 +5143,60 @@ export class GameEngine {
 
   forgeHidden(id: HiddenId): void {
     const def = HIDDENS[id]
-    if (this.save.level < def.unlockLevel) {
-      this.note(`需等級 ${def.unlockLevel} 方可鍛造${def.name}`)
+    if (!def) return
+    const tier = this.save.hiddenTier ?? 0
+    if (def.tier > tier) {
+      this.note('需先突破至前一階暗器')
       this.audio.fail()
       return
     }
-    const cur = this.save.hiddenWeapons?.[id]
-    if (cur?.forged) {
-      this.save.hiddenId = id
-      this.previewHiddenId = id
-      this.refreshStats()
-      this.note(`已裝備暗器：${def.name}`)
-      this.audio.equipGear()
-      this.showcaseHidden(id)
-      this.persist()
-      return
-    }
-    if ((this.save.hiddenOre ?? 0) < def.forgeCost.ore || this.save.gold < def.forgeCost.gold) {
-      this.note('暗器礦砂或銅幣不足')
-      this.audio.fail()
-      return
-    }
-    this.save.hiddenOre = (this.save.hiddenOre ?? 0) - def.forgeCost.ore
-    this.save.gold -= def.forgeCost.gold
-    this.save.hiddenWeapons = { ...(this.save.hiddenWeapons ?? {}), [id]: { forged: true, rank: 1 } }
     this.save.hiddenId = id
     this.previewHiddenId = id
     this.refreshStats()
-    this.note(`暗器鍛成：${def.name}`)
-    this.audio.gearEnhance()
+    this.note(`已裝備暗器：${def.name}`)
+    this.audio.equipGear()
     this.showcaseHidden(id)
     this.persist()
   }
 
-  refineHidden(id: HiddenId): void {
-    const st = this.save.hiddenWeapons?.[id]
-    if (!st?.forged) {
-      this.note('請先鍛造此暗器')
+  refineHidden(_id?: HiddenId): void {
+    const tier = this.save.hiddenTier ?? 0
+    if (tier >= HIDDEN_ORDER.length - 1) {
+      this.note('暗器已至孔雀翎')
       return
     }
-    if (st.rank >= 8) {
-      this.note('暗器已至極致')
-      return
-    }
-    const cost = hiddenRankCost(st.rank)
-    if ((this.save.hiddenOre ?? 0) < cost.ore || this.save.gold < cost.gold) {
-      this.note('暗器礦砂或銅幣不足')
+    const step = HIDDEN_BREAKTHROUGHS[tier]
+    if (!step) return
+    const matHave = step.mat === 'rose' ? (this.save.hiddenRoses ?? 0) : (this.save.hiddenTargets ?? 0)
+    if (matHave < step.matN || this.save.gold < step.gold || this.save.qi < step.qi) {
+      this.note(step.mat === 'rose' ? '紅玫瑰、銅錢或真氣不足' : '暗器練習木靶、銅錢或真氣不足')
       this.audio.fail()
       return
     }
-    this.save.hiddenOre = (this.save.hiddenOre ?? 0) - cost.ore
-    this.save.gold -= cost.gold
-    st.rank += 1
-    this.save.hiddenWeapons = { ...(this.save.hiddenWeapons ?? {}), [id]: st }
-    this.refreshStats()
-    this.note(`${HIDDENS[id].name} 精煉至 ${st.rank} 階`)
-    this.audio.gearEnhance()
+    if (step.mat === 'rose') this.save.hiddenRoses = (this.save.hiddenRoses ?? 0) - step.matN
+    else this.save.hiddenTargets = (this.save.hiddenTargets ?? 0) - step.matN
+    this.save.gold -= step.gold
+    this.save.qi -= step.qi
+    const chance = hiddenBreakthroughChance(tier, this.save.hiddenBlessing ?? 0)
+    if (Math.random() <= chance) {
+      this.save.hiddenTier = tier + 1
+      this.save.hiddenBlessing = 0
+      const nextId = hiddenByTier(this.save.hiddenTier)
+      this.save.hiddenWeapons = {
+        ...(this.save.hiddenWeapons ?? {}),
+        [nextId]: { forged: true, rank: 1 },
+      }
+      this.save.hiddenId = nextId
+      this.previewHiddenId = nextId
+      this.refreshStats()
+      this.note(`暗器突破成功：${HIDDENS[nextId].name}`)
+      this.audio.gearEnhance()
+      this.showcaseHidden(nextId)
+    } else {
+      this.save.hiddenBlessing = Math.min(step.luckCap, (this.save.hiddenBlessing ?? 0) + Math.max(1, Math.round(step.luckCap * 0.08)))
+      this.note(`突破未成，幸運值 ${this.save.hiddenBlessing}/${step.luckCap}`)
+      this.audio.fail()
+    }
     this.persist()
   }
 
@@ -5197,7 +5240,7 @@ export class GameEngine {
           id: 'dbg-divine',
           name: '赤霄古刃',
           slot: 'weapon',
-          rarity: 'red',
+          rarity: 'orange',
           level: 28,
           enhance: 10,
           atk: 86,
@@ -5282,11 +5325,13 @@ export class GameEngine {
     this.save.gold = Math.max(this.save.gold, 2000)
     this.save.artifactEssence = Math.max(this.save.artifactEssence ?? 0, 30)
     this.save.hiddenOre = Math.max(this.save.hiddenOre ?? 0, 30)
-    this.save.qi = Math.max(this.save.qi, 80)
+    this.save.hiddenTargets = Math.max(this.save.hiddenTargets ?? 0, 40)
+    this.save.hiddenRoses = Math.max(this.save.hiddenRoses ?? 0, 8)
+    this.save.qi = Math.max(this.save.qi, 800)
     this.save.level = Math.max(this.save.level, 18)
     this.unlockMaps()
     if (!this.save.artifacts?.xuanyuan?.awakened) this.awakenArtifact('xuanyuan')
-    if (!this.save.hiddenWeapons?.lihua?.forged) this.forgeHidden('lihua')
+    this.save.hiddenId = hiddenByTier(this.save.hiddenTier ?? 0)
     this.save.mounted = false
     this.emitHud()
   }
@@ -5301,14 +5346,17 @@ export class GameEngine {
       kunlun: { awakened: false, star: 0 },
     }
     this.save.artifactId = 'xuanyuan'
+    this.save.hiddenTier = 6
     this.save.hiddenWeapons = {
-      lihua: { forged: true, rank: 8 },
-      kongque: { forged: true, rank: 5 },
-      xiaoli: { forged: true, rank: 2 },
+      jinqian: { forged: true, rank: 1 },
+      feihuang: { forged: true, rank: 1 },
+      shuaishou: { forged: true, rank: 1 },
+      meihua: { forged: true, rank: 1 },
+      ziwu: { forged: true, rank: 1 },
       bingpo: { forged: true, rank: 1 },
-      jinshe: { forged: false, rank: 0 },
+      kongque: { forged: true, rank: 1 },
     }
-    this.save.hiddenId = 'lihua'
+    this.save.hiddenId = 'kongque'
     this.emitHud()
   }
 
@@ -5389,7 +5437,7 @@ export class GameEngine {
     this.artifactProcCd = 99
     this.previewArtifactId = null
     this.save.artifactId = null
-    this.save.hiddenId = 'lihua'
+    this.save.hiddenId = 'kongque'
     this.faceRight = true
     this.facing = 0
     const dummy = this.enemies.find((e) => e.alive && !e.boss)
@@ -5398,9 +5446,9 @@ export class GameEngine {
       dummy.y = this.py - 8
       this.lockTarget(dummy)
     }
-    this.previewHidden('lihua')
+    this.previewHidden('kongque')
     this.relicFx = this.relicFx.filter((fx) => fx.family === 'volley')
-    this.showcaseHidden('lihua')
+    this.showcaseHidden('kongque')
     this.relicFx = this.relicFx.filter((fx) => fx.family === 'volley').slice(-1)
     for (const fx of this.relicFx) {
       if (fx.family === 'volley') fx.life = Math.max(0.12, fx.max - 0.32)
@@ -5451,7 +5499,7 @@ export class GameEngine {
     this.debugTownShot()
     this.save.mounted = false
     this.save.artifactId = 'xuanyuan'
-    this.save.hiddenId = 'lihua'
+    this.save.hiddenId = 'kongque'
     this.relicFx = []
     this.previewHiddenId = null
     this.previewArtifact('xuanyuan')
@@ -5473,12 +5521,19 @@ export class GameEngine {
   }
 
   private upgradeDots(): HudSnapshot['upgradeDots'] {
-    const merReady = Object.entries(this.save.meridians).some(([, lv]) => {
-      if (lv >= MERIDIAN_NODES) return false
+    const merReady = (Object.keys(this.save.meridians) as MeridianId[]).some((id) => {
+      const lv = this.save.meridians[id] ?? 0
+      if (lv >= MERIDIAN_NODES[id]) return false
       const cost = meridianCost(lv)
-      return this.save.qi >= cost.qi && this.save.xiuwei >= cost.xiuwei
+      return this.save.qi >= cost.qi
     })
-    const mountReady = this.save.mountUnlocked && this.save.mountTier < MOUNTS.length - 1 && this.save.pills >= 1
+    const mountCost = MOUNT_ADVANCE_COST[this.save.mountTier]
+    const mountReady =
+      this.save.mountUnlocked &&
+      this.save.mountTier < MOUNTS.length - 1 &&
+      !!mountCost &&
+      this.save.pills >= mountCost.pills &&
+      this.save.gold >= mountCost.gold
     const enhanceReady = SLOT_ORDER.some((slot) => {
       const item = this.save.equipment[slot]
       if (!item || item.enhance >= 15) return false
@@ -5501,16 +5556,10 @@ export class GameEngine {
       const cost = artifactStarCost(st.star)
       return (this.save.artifactEssence ?? 0) >= cost.essence && this.save.gold >= cost.gold
     })
-    const hidReady = (Object.keys(HIDDENS) as HiddenId[]).some((id) => {
-      const def = HIDDENS[id]
-      const st = this.save.hiddenWeapons?.[id]
-      if (!st?.forged) {
-        return this.save.level >= def.unlockLevel && (this.save.hiddenOre ?? 0) >= def.forgeCost.ore && this.save.gold >= def.forgeCost.gold
-      }
-      if (st.rank >= 8) return false
-      const cost = hiddenRankCost(st.rank)
-      return (this.save.hiddenOre ?? 0) >= cost.ore && this.save.gold >= cost.gold
-    })
+    const hidTier = this.save.hiddenTier ?? 0
+    const hidStep = HIDDEN_BREAKTHROUGHS[hidTier]
+    const hidReady = !!hidStep && this.save.gold >= hidStep.gold && this.save.qi >= hidStep.qi &&
+      (hidStep.mat === 'rose' ? (this.save.hiddenRoses ?? 0) : (this.save.hiddenTargets ?? 0)) >= hidStep.matN
     const martialReady = this.save.inventory.some((i) => isSkillBook(i) && i.skillId && !isLearned(this.save, i.skillId))
     return {
       character: bagReady || enhanceReady,
@@ -5533,10 +5582,7 @@ export class GameEngine {
       const near = this.enemies.some((e) => e.alive && dist(e.x, e.y, this.px, this.py) < 260)
       if (near) this.fireArtifactProc()
     }
-    if (this.hiddenProcCd <= 0 && this.save.hiddenId && this.save.hiddenWeapons?.[this.save.hiddenId]?.forged) {
-      const near = this.enemies.some((e) => e.alive && dist(e.x, e.y, this.px, this.py) < 280)
-      if (near) this.fireHiddenProc()
-    }
+    // Hidden weapons now proc from attacks with a short ICD, not a fixed cooldown.
   }
 
   private tryRelicProc(): void {
@@ -5546,10 +5592,7 @@ export class GameEngine {
       this.artifactHits = 0
       this.fireArtifactProc()
     }
-    if (this.hiddenHits >= 4) {
-      this.hiddenHits = 0
-      this.fireHiddenProc()
-    }
+    this.tryHiddenProc()
   }
 
   previewArtifact(id: ArtifactId): void {
@@ -5612,13 +5655,23 @@ export class GameEngine {
     }
   }
 
-  private fireHiddenProc(): void {
-    const id = this.save.hiddenId
-    if (!id) return
-    const st = this.save.hiddenWeapons?.[id]
-    if (!st?.forged) return
+  private tryHiddenProc(): void {
+    if (this.hiddenProcCd > 0) return
+    const id = this.save.hiddenId && HIDDENS[this.save.hiddenId] ? this.save.hiddenId : hiddenByTier(this.save.hiddenTier ?? 0)
     const def = HIDDENS[id]
-    this.hiddenProcCd = 4.8 - st.rank * 0.18
+    if (!def) return
+    const range = def.range * HIDDEN_GRID
+    const near = this.enemies.some((e) => e.alive && dist(e.x, e.y, this.px, this.py) < range)
+    if (!near) return
+    if (Math.random() > def.proc) return
+    this.fireHiddenProc()
+  }
+
+  private fireHiddenProc(): void {
+    const id = this.save.hiddenId && HIDDENS[this.save.hiddenId] ? this.save.hiddenId : hiddenByTier(this.save.hiddenTier ?? 0)
+    const def = HIDDENS[id]
+    if (!def) return
+    this.hiddenProcCd = HIDDEN_ICD
     this.hiddenFlash = 0.28
     if (id === 'kongque') this.peacockBloom = 0.42
     this.popBrush(this.px, this.py - 70, `「${def.name}」`, def.color)
@@ -5627,11 +5680,12 @@ export class GameEngine {
   }
 
   private spawnHiddenVolley(id: HiddenId, visualOnly: boolean): void {
-    const st = this.save.hiddenWeapons?.[id]
     const def = HIDDENS[id]
-    const rank = st?.rank ?? 1
-    const damage = visualOnly ? 0 : this.stats.atk * (0.42 + rank * 0.05 + relicBonuses(this.save).pierce)
-    const targets = this.enemies.filter((e) => e.alive && dist(e.x, e.y, this.px, this.py) < 280).slice(0, 7)
+    if (!def) return
+    const visual = HIDDEN_VISUAL[id]
+    const damage = visualOnly ? 0 : this.stats.atk * def.dmg
+    const range = def.range * HIDDEN_GRID
+    const targets = this.enemies.filter((e) => e.alive && dist(e.x, e.y, this.px, this.py) < range).slice(0, def.targets)
     const launchX = this.px
     const launchY = this.py - 36
     const aimTarget = targets[0]
@@ -5679,20 +5733,20 @@ export class GameEngine {
         ...extra,
       })
     }
-    if (id === 'lihua') {
+    if (visual === 'lihua') {
       for (let i = 0; i < 22; i++) {
         const ang = aim + (i - 10.5) * 0.055 + rand(-0.02, 0.02)
         push(ang, 420 + (i % 5) * 12, { radius: 8, life: 0.72, visualOnly: visualOnly || i % 3 !== 0 })
       }
-    } else if (id === 'kongque') {
+    } else if (visual === 'kongque') {
       for (let i = 0; i < 9; i++) {
         const ang = aim + (i - 4) * 0.12
         push(ang, 480, { radius: 11, life: 0.55, visualOnly: visualOnly || i % 2 === 1 })
       }
-    } else if (id === 'xiaoli') {
+    } else if (visual === 'xiaoli') {
       push(aim, 640, { radius: 14, life: 0.46 })
       push(aim - 0.08, 600, { radius: 10, life: 0.4, visualOnly: true })
-    } else if (id === 'bingpo') {
+    } else if (visual === 'bingpo') {
       for (let i = 0; i < 7; i++) {
         const ang = aim + (i - 3) * 0.1
         push(ang, 500, { radius: 10, life: 0.62, curve: (i - 3) * 180, visualOnly: visualOnly || i % 2 === 1 })
@@ -5933,7 +5987,7 @@ export class GameEngine {
     if (!pet?.owned) return
     const cost = feedCost(pet)
     if (this.save.gold < cost.gold || this.save.pills < cost.pills) {
-      this.note('銀兩或進階丹不足')
+      this.note('銀兩或煉骨丹不足')
       this.audio.fail()
       return
     }
@@ -5961,7 +6015,7 @@ export class GameEngine {
     }
     const cost = rankCost(pet)
     if (this.save.gold < cost.gold || this.save.pills < cost.pills) {
-      this.note('銀兩或進階丹不足')
+      this.note('銀兩或煉骨丹不足')
       this.audio.fail()
       return
     }

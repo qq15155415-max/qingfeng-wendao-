@@ -1,7 +1,8 @@
 export type SectId = 'qinglian' | 'cangming' | 'xuanyang' | 'hanshuang'
 export type MapId = 'bamboo' | 'grove' | 'desert' | 'frost' | 'altar' | 'peach' | 'valley' | 'kunlun'
 export type ArtifactId = 'xuanyuan' | 'pangu' | 'donghuang' | 'lianyao' | 'kunlun'
-export type HiddenId = 'lihua' | 'kongque' | 'xiaoli' | 'bingpo' | 'jinshe'
+export type HiddenId = 'jinqian' | 'feihuang' | 'shuaishou' | 'meihua' | 'ziwu' | 'bingpo' | 'kongque'
+export type HiddenVisualId = 'lihua' | 'kongque' | 'xiaoli' | 'bingpo' | 'jinshe'
 export type SlotId = 'weapon' | 'armor' | 'helm' | 'bracer' | 'boots' | 'jade'
 export type RarityId = 'white' | 'green' | 'blue' | 'purple' | 'orange' | 'red'
 export type RealmId = 'houtian' | 'xiantian' | 'zongshi' | 'dazongshi'
@@ -31,7 +32,7 @@ export type NpcMark = '' | '!' | '?'
 export type QuestKind = 'talk' | 'kill' | 'enhance' | 'boss' | 'travel' | 'upgrade' | 'daily'
 export type EnemySprite = 'bandit' | 'serpent' | 'golem' | 'boss' | 'dragon' | 'wolf' | 'phoenix'
 export type AiState = 'idle' | 'patrol' | 'chase' | 'attack' | 'leash' | 'dead'
-export type GemId = 'ruby' | 'jade' | 'sapphire' | 'topaz'
+export type GemId = 'ruby' | 'jade' | 'sapphire' | 'topaz' | 'amethyst' | 'moonstone'
 export type DungeonId = 'combo' | 'maze' | 'beasts'
 export type CartQuality = 'white' | 'green' | 'blue' | 'purple' | 'gold'
 export type BeastId = 'qinglong' | 'baihu' | 'zhuque' | 'xuanwu'
@@ -143,7 +144,7 @@ export interface PetState {
   aptHp: number
 }
 
-export type GemBag = Record<GemId, [number, number, number, number, number]>
+export type GemBag = Record<GemId, [number, number, number, number, number, number]>
 export type SocketGem = { gem: GemId; lv: number } | null
 export type SocketMap = Record<SlotId, SocketGem[]>
 
@@ -197,6 +198,8 @@ export interface PersistState {
   sockets?: SocketMap
   copperMen?: number
   useCopperMan?: boolean
+  copperMenUse?: number
+  meridianRev?: number
   iron?: number
   bowTier?: number
   bowBlessing?: number
@@ -208,8 +211,12 @@ export interface PersistState {
   artifacts?: Partial<Record<ArtifactId, { awakened: boolean; star: number }>>
   artifactEssence?: number
   hiddenId?: HiddenId | null
-  hiddenWeapons?: Partial<Record<HiddenId, { forged: boolean; rank: number }>>
+  hiddenWeapons?: Partial<Record<string, { forged: boolean; rank: number }>>
   hiddenOre?: number
+  hiddenTier?: number
+  hiddenBlessing?: number
+  hiddenRoses?: number
+  hiddenTargets?: number
   worldRev?: number
   titleId?: TitleId
   unlockedTitles?: TitleId[]
@@ -410,6 +417,7 @@ export interface HudSnapshot {
   bossAlive: boolean
   bossTimer: number
   toast: string
+  comboBanner: string
   dead: boolean
   savedAt: number
   px: number
@@ -431,6 +439,7 @@ export interface HudSnapshot {
   sockets: SocketMap
   copperMen: number
   useCopperMan: boolean
+  copperMenUse: number
   iron: number
   bowTier: number
   bowBlessing: number
@@ -445,6 +454,10 @@ export interface HudSnapshot {
   hiddenWeapons: Partial<Record<HiddenId, { forged: boolean; rank: number }>>
   hiddenOre: number
   hiddenName: string
+  hiddenTier: number
+  hiddenBlessing: number
+  hiddenRoses: number
+  hiddenTargets: number
   upgradeDots: {
     character: boolean
     bag: boolean

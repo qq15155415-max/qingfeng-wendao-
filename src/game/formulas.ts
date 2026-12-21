@@ -1,7 +1,11 @@
 import {
   BOWS,
   COMBO_TIERS,
+  COPPER_MAN_BONUS,
+  COPPER_MAN_MAX,
+  MERIDIAN_NODES,
   MERIDIAN_ORDER,
+  MERIDIAN_QI_COST,
   MOUNTS,
   REALM_ORDER,
   SECTS,
@@ -51,7 +55,8 @@ export function comboTier(count: number): number {
 }
 
 export function enhanceMul(enhance: number): number {
-  return 1 + enhance * 0.08 + Math.max(0, enhance - 9) * 0.04
+  const n = Math.max(0, Math.min(10, enhance))
+  return 1 + n * 0.14 + n * n * 0.006
 }
 
 export function itemPower(item: Item): number {
@@ -60,16 +65,18 @@ export function itemPower(item: Item): number {
 }
 
 export function rarityIndex(r: RarityId): number {
-  return { white: 0, green: 1, blue: 2, purple: 3, orange: 4, red: 5 }[r]
+  return { white: 0, blue: 1, green: 2, purple: 3, orange: 4, red: 4 }[r] ?? 0
 }
 
-export function meridianCost(level: number): { qi: number; xiuwei: number } {
-  return { qi: 12 + level * 10, xiuwei: 4 + level * 3 }
+export function meridianCost(_level = 0): { qi: number; xiuwei: number } {
+  return { qi: MERIDIAN_QI_COST, xiuwei: 0 }
 }
 
-export function meridianChance(level: number, copper: boolean): number {
-  if (copper) return 1
-  return clamp(0.92 - level * 0.08, 0.38, 0.92)
+export function meridianChance(level: number, copper: number | boolean, nodes = 24): number {
+  const used = typeof copper === 'boolean' ? (copper ? 1 : 0) : Math.max(0, Math.min(COPPER_MAN_MAX, copper))
+  const t = nodes <= 1 ? 0 : level / (nodes - 1)
+  const base = t <= 0.22 ? 1 : clamp(1 - (t - 0.22) * 1.12, 0.12, 1)
+  return clamp(base + used * COPPER_MAN_BONUS, 0.05, 1)
 }
 
 export function enhanceCost(enhance: number): { stones: number; gold: number } {
@@ -92,7 +99,7 @@ export function bowChance(blessing: number, tier: number): number {
 }
 
 export function realmNeed(realmIndex: number): { meridian: number; xiuwei: number } {
-  return { meridian: 6 + realmIndex * 6, xiuwei: 30 + realmIndex * 50 }
+  return { meridian: 24 + realmIndex * 48, xiuwei: 30 + realmIndex * 50 }
 }
 
 export function totalMeridian(save: PersistState): number {
@@ -127,15 +134,21 @@ export function computeStats(save: PersistState, combo: number): DerivedStats {
     crit += item.crit * m
   }
 
-  maxHp += (mer.ren ?? 0) * 18 + (mer.yinwei ?? 0) * 14 + mount.hp + gems.hp + (bow.hp ?? 0)
-  atk += (mer.du ?? 0) * 2.2 + (mer.yangwei ?? 0) * 1.8 + mount.atk + gems.atk + bow.atk
-  def += (mer.dai ?? 0) * 1.6 + (mer.yinwei ?? 0) * 1.2 + gems.def + (mount.def ?? 0) + (bow.def ?? 0)
-  crit += (mer.chong ?? 0) * 0.008 + (mer.yangwei ?? 0) * 0.006 + gems.crit + (bow.crit ?? 0)
+  maxHp += (mer.dai ?? 0) * 6 + (mer.du ?? 0) * 6 + mount.hp + gems.hp + (bow.hp ?? 0)
+  if ((mer.dai ?? 0) >= MERIDIAN_NODES.dai) maxHp += 160
+  if ((mer.du ?? 0) >= MERIDIAN_NODES.du) maxHp += 192
+  atk += (mer.yangwei ?? 0) * 1 + (mer.yangqiao ?? 0) * 1 + mount.atk + gems.atk + bow.atk
+  if ((mer.yangwei ?? 0) >= MERIDIAN_NODES.yangwei) atk += 48
+  if ((mer.yangqiao ?? 0) >= MERIDIAN_NODES.yangqiao) atk += 48
+  def += (mer.ren ?? 0) * 1 + gems.def + (mount.def ?? 0) + (bow.def ?? 0)
+  if ((mer.ren ?? 0) >= MERIDIAN_NODES.ren) def += 48
+  crit += (mer.chong ?? 0) * 0.002 + gems.crit + (bow.crit ?? 0)
+  if ((mer.chong ?? 0) >= MERIDIAN_NODES.chong) crit += 0.016
   if (save.mountUnlocked && save.mountTier >= 2) crit += 0.04
-  maxMp += (mer.chong ?? 0) * 4
-  dodge += (mer.yangqiao ?? 0) * 0.012 + (mer.yinqiao ?? 0) * 0.008
-  spd += (mer.yangqiao ?? 0) * 2.4
-  qiRegen += (mer.yinqiao ?? 0) * 0.18
+  maxMp += (mer.yinwei ?? 0) * 2 + (gems.mp ?? 0)
+  if ((mer.yinwei ?? 0) >= MERIDIAN_NODES.yinwei) maxMp += 64
+  dodge += (mer.yinqiao ?? 0) * 0.001 + (gems.dodge ?? 0)
+  if ((mer.yinqiao ?? 0) >= MERIDIAN_NODES.yinqiao) dodge += 0.048
 
   const arts = passiveBonuses(save)
   maxHp += arts.hp
@@ -182,7 +195,7 @@ export function computeStats(save: PersistState, combo: number): DerivedStats {
       save.level * 16 +
       save.mountTier * 40 +
       (save.bowTier ?? 0) * 28 +
-      totalMeridian(save) * 8 +
+      totalMeridian(save) * 3 +
       save.qinggongTier * 28 +
       gems.power +
       relics.power +

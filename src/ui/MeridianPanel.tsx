@@ -1,6 +1,13 @@
 import { useMemo, useState } from 'react'
 import { assetUrl } from '../game/assets'
-import { MERIDIAN_BONUS, MERIDIAN_NAMES, MERIDIAN_NODES, MERIDIAN_ORDER } from '../game/data'
+import {
+  COPPER_MAN_MAX,
+  MERIDIAN_BONUS,
+  MERIDIAN_NAMES,
+  MERIDIAN_NODES,
+  MERIDIAN_ORDER,
+  MERIDIAN_TOTAL,
+} from '../game/data'
 import { meridianChance, meridianCost, realmNeed } from '../game/formulas'
 import {
   ACUPOINT_POS,
@@ -19,24 +26,6 @@ import type { HudSnapshot, MeridianId } from '../game/types'
 interface Props {
   hud: HudSnapshot
   engine: GameEngine
-}
-
-function spreadOnBody(points: BodyPoint[]): BodyPoint[] {
-  const seen = new Map<string, number>()
-  return points.map((pt) => {
-    const key = `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`
-    const n = seen.get(key) ?? 0
-    seen.set(key, n + 1)
-    if (n === 0) return pt
-    return { x: pt.x, y: Math.min(78, pt.y + n * 3.2) }
-  })
-}
-
-function labelNudge(i: number, pt: BodyPoint): { dx: number; dy: number } {
-  const side = i % 2 === 0 ? -1 : 1
-  const stagger = (i % 2 === 0 ? -1 : 1) * 4.2
-  const reach = pt.y > 60 ? 14 : 16
-  return { dx: side * reach, dy: stagger }
 }
 
 function curvePath(points: BodyPoint[]): string {
@@ -61,23 +50,27 @@ export function MeridianPanel({ hud, engine }: Props) {
   const [tab, setTab] = useState<MeridianTab>('yinwei')
   const [picked, setPicked] = useState(0)
   const meridian: MeridianId = tab === 'overview' ? 'yinwei' : tab
+  const nodes = MERIDIAN_NODES[meridian]
   const lv = hud.meridians[meridian] ?? 0
-  const nodes = ACUPOINTS[meridian]
-  const selected = nodes[Math.min(picked, nodes.length - 1)]!
+  const acu = ACUPOINTS[meridian]
+  const selected = acu[Math.min(picked, acu.length - 1)]!
   const cost = meridianCost(lv)
-  const chance = meridianChance(lv, hud.useCopperMan && hud.copperMen > 0)
+  const copperUse = hud.copperMenUse ?? 0
+  const chance = meridianChance(lv, copperUse, nodes)
 
   const overviewRows = useMemo(
     () =>
       MERIDIAN_ORDER.map((id) => ({
         id,
         lv: hud.meridians[id] ?? 0,
+        nodes: MERIDIAN_NODES[id],
       })),
     [hud.meridians],
   )
 
-  const plotted = spreadOnBody(ACUPOINT_POS[meridian])
+  const plotted = ACUPOINT_POS[meridian]
   const pathD = curvePath(plotted)
+  const opened = Object.values(hud.meridians).reduce((sum, n) => sum + n, 0)
 
   return (
     <div className="meridian-aojian">
@@ -89,7 +82,7 @@ export function MeridianPanel({ hud, engine }: Props) {
               className={`meridian-tab ${tab === item.id ? 'on' : ''}`}
               onClick={() => {
                 setTab(item.id)
-                setPicked(item.id === 'overview' ? 0 : Math.min(hud.meridians[item.id] ?? 0, MERIDIAN_NODES - 1))
+                setPicked(item.id === 'overview' ? 0 : Math.min(hud.meridians[item.id] ?? 0, MERIDIAN_NODES[item.id] - 1))
               }}
             >
               {item.label}
@@ -99,21 +92,24 @@ export function MeridianPanel({ hud, engine }: Props) {
 
         {tab === 'overview' ? (
           <section className="meridian-overview">
+            <p className="meridian-total">
+              奇經八脈 {opened} / {MERIDIAN_TOTAL}
+            </p>
             {overviewRows.map((row) => (
               <button
                 key={row.id}
                 className="meridian-overview-row"
                 onClick={() => {
                   setTab(row.id)
-                  setPicked(Math.min(row.lv, MERIDIAN_NODES - 1))
+                  setPicked(Math.min(row.lv, row.nodes - 1))
                 }}
               >
                 <b>{MERIDIAN_NAMES[row.id]}</b>
                 <i>
-                  <em style={{ width: `${(row.lv / MERIDIAN_NODES) * 100}%` }} />
+                  <em style={{ width: `${(row.lv / row.nodes) * 100}%` }} />
                 </i>
                 <span>
-                  {row.lv}/{MERIDIAN_NODES}
+                  {row.lv}/{row.nodes}
                 </span>
               </button>
             ))}
@@ -125,30 +121,21 @@ export function MeridianPanel({ hud, engine }: Props) {
               <svg className="meridian-energy" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
                 <path className="meridian-energy-glow" d={pathD} />
                 <path className="meridian-energy-core" d={pathD} />
-                {plotted.map((pt, i) => {
-                const nudge = labelNudge(i, pt)
-                const lx = Math.max(4, Math.min(96, pt.x + nudge.dx))
-                const ly = Math.max(4, Math.min(96, pt.y + nudge.dy))
-                  return (
-                    <g key={`${nodes[i]!.name}-lead`}>
-                      <line className="acu-leader" x1={pt.x} y1={pt.y} x2={lx} y2={ly} />
-                    </g>
-                  )
-                })}
               </svg>
               {plotted.map((pt, i) => {
                 const state = i < lv ? 'on' : i === lv ? 'next' : 'off'
                 const side = i % 2 === 0 ? 'left' : 'right'
+                const showName = picked === i || i === lv
                 return (
                   <button
-                    key={nodes[i]!.name}
-                    className={`body-acu-btn ${state} ${picked === i ? 'picked' : ''} ${side}`}
+                    key={`${acu[i]!.name}-${i}`}
+                    className={`body-acu-btn dense ${state} ${picked === i ? 'picked' : ''} ${side}`}
                     style={{ left: `${pt.x}%`, top: `${pt.y}%` }}
                     onClick={() => setPicked(i)}
-                    title={nodes[i]!.name}
+                    title={`${acu[i]!.name} · ${acu[i]!.bonus}`}
                   >
                     <i className="body-acu-orb" />
-                    <span className="body-acu-name">{nodes[i]!.name}</span>
+                    {showName && <span className="body-acu-name">{acu[i]!.name}</span>}
                   </button>
                 )
               })}
@@ -175,8 +162,8 @@ export function MeridianPanel({ hud, engine }: Props) {
       <footer className="meridian-foot">
         <p className="meridian-lore">
           {tab === 'overview'
-            ? '奇經八脈貫通後可突破境界。本面板依循經典沖穴之法：循經取穴，一穴既開，方可再沖下一穴。'
-            : MERIDIAN_LORE[meridian]}
+            ? `奇經八脈共 ${MERIDIAN_TOTAL} 穴。循經取穴，一穴既開，方可再沖下一穴。每次沖穴消耗 500 真氣。`
+            : `${MERIDIAN_LORE[meridian]} 進度 ${lv} / ${nodes}。`}
         </p>
         <div className="meridian-fields">
           <label>
@@ -189,7 +176,7 @@ export function MeridianPanel({ hud, engine }: Props) {
           </label>
           <label>
             所需真氣
-            <b>{lv < MERIDIAN_NODES ? cost.qi : '已貫通'}</b>
+            <b>{lv < nodes ? cost.qi : '已貫通'}</b>
           </label>
           <label>
             全脈加成
@@ -197,13 +184,19 @@ export function MeridianPanel({ hud, engine }: Props) {
           </label>
         </div>
         <div className="meridian-actions">
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={hud.useCopperMan}
-              onChange={(e) => engine.setUseCopperMan(e.target.checked)}
-            />
-            使用經脈銅人
+          <label className="copper-pick">
+            經脈銅人
+            <select
+              value={copperUse}
+              onChange={(e) => engine.setCopperMenUse(Number(e.target.value))}
+            >
+              {Array.from({ length: COPPER_MAN_MAX + 1 }, (_, i) => (
+                <option key={i} value={i}>
+                  {i} 個（+{i * 5}%）
+                </option>
+              ))}
+            </select>
+            <small>持有 {hud.copperMen}</small>
           </label>
           <button className="btn jade" onClick={() => engine.buyCopperMan()}>
             購買銅人
@@ -213,14 +206,14 @@ export function MeridianPanel({ hud, engine }: Props) {
           </button>
           <button
             className="btn gold meridian-break"
-            disabled={tab !== 'overview' && lv >= MERIDIAN_NODES}
+            disabled={tab !== 'overview' && lv >= nodes}
             onClick={() => {
-              const id = tab === 'overview' ? MERIDIAN_ORDER.find((m) => (hud.meridians[m] ?? 0) < MERIDIAN_NODES) : meridian
+              const id = tab === 'overview' ? MERIDIAN_ORDER.find((m) => (hud.meridians[m] ?? 0) < MERIDIAN_NODES[m]) : meridian
               if (id) engine.upgradeMeridian(id)
             }}
           >
             沖穴
-            {lv < MERIDIAN_NODES && tab !== 'overview' ? ` · ${(chance * 100).toFixed(0)}%` : ''}
+            {lv < nodes && tab !== 'overview' ? ` · ${(chance * 100).toFixed(0)}%` : ''}
           </button>
         </div>
         {REALM_ORDER.indexOf(hud.realm) < REALM_ORDER.length - 1 && (

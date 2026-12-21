@@ -1,7 +1,15 @@
-import type { ArtifactId, HiddenId } from './types'
+import type { ArtifactId, HiddenId, HiddenVisualId } from './types'
 import { clamp } from './formulas'
+import { HIDDEN_VISUAL } from './relics'
 import { assetsReady, img, type AssetPath } from './assets'
 import relicManifest from './relic_vfx_manifest.json'
+
+function hiddenVisual(id: HiddenId | HiddenVisualId | string | undefined): HiddenVisualId {
+  if (!id) return 'jinshe'
+  if (id in HIDDEN_VISUAL) return HIDDEN_VISUAL[id as HiddenId]
+  if (id === 'lihua' || id === 'kongque' || id === 'xiaoli' || id === 'bingpo' || id === 'jinshe') return id
+  return 'jinshe'
+}
 
 export interface RelicFx {
   family: 'artifact' | 'hidden' | 'volley'
@@ -136,7 +144,7 @@ export function drawArtifactProcSheet(ctx: CanvasRenderingContext2D, fx: RelicFx
 }
 
 export function drawHiddenVolleySheet(ctx: CanvasRenderingContext2D, fx: RelicFx): boolean {
-  const def = sheetDef('volley', fx.id)
+  const def = sheetDef('volley', hiddenVisual(fx.id))
   const image = sheetImage(def)
   if (!def || !image) return false
   const ageT = Math.max(0, fx.max - fx.life)
@@ -147,7 +155,7 @@ export function drawHiddenVolleySheet(ctx: CanvasRenderingContext2D, fx: RelicFx
 }
 
 export function volleyDuration(id: string): number {
-  const def = sheetDef('volley', id)
+  const def = sheetDef('volley', hiddenVisual(id))
   if (!def) return 0.8
   return def.frames / def.fps
 }
@@ -548,7 +556,7 @@ function drawKunlunProc(ctx: CanvasRenderingContext2D, fx: RelicFx): void {
 
 export function drawHiddenPassiveHint(
   ctx: CanvasRenderingContext2D,
-  id: HiddenId,
+  id: HiddenId | HiddenVisualId,
   x: number,
   y: number,
   time: number,
@@ -559,10 +567,11 @@ export function drawHiddenPassiveHint(
   ctx.save()
   ctx.globalCompositeOperation = 'lighter'
   ctx.globalAlpha = a
-  if (id === 'lihua') glowOrb(ctx, x, y - 42, 16, 'rgba(255,255,240,0.9)', a * 0.7)
-  else if (id === 'kongque') glowOrb(ctx, x, y - 40, 18, 'rgba(80, 220, 140, 0.85)', a * 0.7)
-  else if (id === 'xiaoli') glowOrb(ctx, x + 10, y - 36, 14, 'rgba(255, 80, 80, 0.85)', a * 0.7)
-  else if (id === 'bingpo') glowOrb(ctx, x, y - 40, 16, 'rgba(140, 220, 255, 0.9)', a * 0.7)
+  const vis = hiddenVisual(id)
+  if (vis === 'lihua') glowOrb(ctx, x, y - 42, 16, 'rgba(255,255,240,0.9)', a * 0.7)
+  else if (vis === 'kongque') glowOrb(ctx, x, y - 40, 18, 'rgba(80, 220, 140, 0.85)', a * 0.7)
+  else if (vis === 'xiaoli') glowOrb(ctx, x + 10, y - 36, 14, 'rgba(255, 80, 80, 0.85)', a * 0.7)
+  else if (vis === 'bingpo') glowOrb(ctx, x, y - 40, 16, 'rgba(140, 220, 255, 0.9)', a * 0.7)
   else glowOrb(ctx, x, y - 38, 16, 'rgba(240, 196, 64, 0.9)', a * 0.7)
   ctx.restore()
   void time
@@ -592,7 +601,8 @@ function drawHiddenImpact(ctx: CanvasRenderingContext2D, fx: RelicFx): void {
   ctx.globalCompositeOperation = 'lighter'
   ctx.globalAlpha = a
   ctx.translate(fx.x, fx.y)
-  if (fx.id === 'lihua') {
+  const vis = hiddenVisual(fx.id)
+  if (vis === 'lihua') {
     for (let i = 0; i < 8; i++) {
       const ang = (i / 8) * Math.PI * 2
       ctx.strokeStyle = i % 2 ? '#fff8e8' : '#ffe7a8'
@@ -602,7 +612,7 @@ function drawHiddenImpact(ctx: CanvasRenderingContext2D, fx: RelicFx): void {
       ctx.lineTo(Math.cos(ang) * (10 + t * 16), Math.sin(ang) * (6 + t * 8))
       ctx.stroke()
     }
-  } else if (fx.id === 'kongque') {
+  } else if (vis === 'kongque') {
     for (let i = 0; i < 7; i++) {
       const ang = -0.9 + i * 0.3
       ctx.save()
@@ -613,7 +623,7 @@ function drawHiddenImpact(ctx: CanvasRenderingContext2D, fx: RelicFx): void {
       ctx.fill()
       ctx.restore()
     }
-  } else if (fx.id === 'xiaoli') {
+  } else if (vis === 'xiaoli') {
     ctx.rotate(fx.facing)
     ctx.strokeStyle = '#fff1f1'
     ctx.lineWidth = 3
@@ -624,7 +634,7 @@ function drawHiddenImpact(ctx: CanvasRenderingContext2D, fx: RelicFx): void {
     ctx.strokeStyle = '#ff5a6a'
     ctx.lineWidth = 1.4
     ctx.stroke()
-  } else if (fx.id === 'bingpo') {
+  } else if (vis === 'bingpo') {
     for (let i = 0; i < 6; i++) {
       const ang = (i / 6) * Math.PI * 2 + t
       ctx.fillStyle = '#d8f6ff'
@@ -651,7 +661,7 @@ function drawHiddenImpact(ctx: CanvasRenderingContext2D, fx: RelicFx): void {
 
 export function drawHiddenProjectile(
   ctx: CanvasRenderingContext2D,
-  id: HiddenId | undefined,
+  id: HiddenId | HiddenVisualId | undefined,
   x: number,
   y: number,
   vx: number,
@@ -660,11 +670,12 @@ export function drawHiddenProjectile(
   time: number,
 ): void {
   const ang = Math.atan2(vy, vx)
+  const vis = hiddenVisual(id)
   ctx.save()
   ctx.translate(x, y - 16)
   ctx.rotate(ang)
   ctx.globalCompositeOperation = 'lighter'
-  if (id === 'lihua') {
+  if (vis === 'lihua') {
     ctx.strokeStyle = 'rgba(255, 250, 230, 0.55)'
     ctx.lineWidth = 2.2
     ctx.beginPath()
@@ -680,7 +691,7 @@ export function drawHiddenProjectile(
     ctx.fill()
     ctx.fillStyle = '#ffe7a8'
     ctx.fillRect(-14, -1.1, 10, 2.2)
-  } else if (id === 'kongque') {
+  } else if (vis === 'kongque') {
     ctx.fillStyle = '#34d399'
     ctx.beginPath()
     ctx.ellipse(0, 0, 11, 3.4, 0, 0, Math.PI * 2)
@@ -698,7 +709,7 @@ export function drawHiddenProjectile(
     ctx.moveTo(-16, 0)
     ctx.quadraticCurveTo(-8, 4, 2, 0)
     ctx.stroke()
-  } else if (id === 'xiaoli') {
+  } else if (vis === 'xiaoli') {
     ctx.fillStyle = '#f4f0ea'
     ctx.beginPath()
     ctx.moveTo(16, 0)
@@ -715,7 +726,7 @@ export function drawHiddenProjectile(
     ctx.moveTo(-14, 0)
     ctx.quadraticCurveTo(-22, 6, -30, 1)
     ctx.stroke()
-  } else if (id === 'bingpo') {
+  } else if (vis === 'bingpo') {
     ctx.rotate(time * 8)
     ctx.fillStyle = 'rgba(186, 236, 255, 0.9)'
     ctx.beginPath()
@@ -730,7 +741,7 @@ export function drawHiddenProjectile(
     ctx.stroke()
     ctx.fillStyle = '#7dd3fc'
     ctx.fillRect(-1, -5, 2, 10)
-  } else if (id === 'jinshe') {
+  } else if (vis === 'jinshe') {
     ctx.strokeStyle = '#f0c35a'
     ctx.lineWidth = 2.4
     ctx.beginPath()
