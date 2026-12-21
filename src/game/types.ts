@@ -609,6 +609,9 @@ export interface Projectile {
   poison?: boolean
   bleed?: boolean
   pet?: boolean
+  visualOnly?: boolean
+  curve?: number
+  age?: number
 }
 
 export interface Telegraph {

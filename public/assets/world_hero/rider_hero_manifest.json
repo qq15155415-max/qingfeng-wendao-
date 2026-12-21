@@ -1,0 +1,97 @@
+{
+  "version": 1,
+  "spriteWidth": 320,
+  "spriteHeight": 384,
+  "seatAnchorX": 0.5,
+  "seatAnchorY": 0.68,
+  "seatAnchorPx": [
+    160,
+    261
+  ],
+  "tiers": [
+    {
+      "tier": 0,
+      "name": "布衣青鋒騎士",
+      "label": "Novice Linen Rider",
+      "file": "rider_hero_tier_0.webp",
+      "width": 320,
+      "height": 384,
+      "seatAnchorX": 0.5,
+      "seatAnchorY": 0.68,
+      "seatAnchorPx": [
+        160,
+        261
+      ],
+      "contentBounds": [
+        26,
+        93,
+        242,
+        380
+      ],
+      "bytes": 15126
+    },
+    {
+      "tier": 1,
+      "name": "玄鐵精甲騎士",
+      "label": "Tempered Iron Rider",
+      "file": "rider_hero_tier_1.webp",
+      "width": 320,
+      "height": 384,
+      "seatAnchorX": 0.5,
+      "seatAnchorY": 0.68,
+      "seatAnchorPx": [
+        160,
+        261
+      ],
+      "contentBounds": [
+        27,
+        93,
+        239,
+        380
+      ],
+      "bytes": 15598
+    },
+    {
+      "tier": 2,
+      "name": "赤霄紫金甲騎士",
+      "label": "Crimson-Gold Tiger Rider",
+      "file": "rider_hero_tier_2.webp",
+      "width": 320,
+      "height": 384,
+      "seatAnchorX": 0.5,
+      "seatAnchorY": 0.68,
+      "seatAnchorPx": [
+        160,
+        261
+      ],
+      "contentBounds": [
+        19,
+        99,
+        250,
+        380
+      ],
+      "bytes": 20620
+    },
+    {
+      "tier": 3,
+      "name": "天罡武聖神裝騎士",
+      "label": "Sovereign Dragon Rider",
+      "file": "rider_hero_tier_3.webp",
+      "width": 320,
+      "height": 384,
+      "seatAnchorX": 0.5,
+      "seatAnchorY": 0.68,
+      "seatAnchorPx": [
+        160,
+        261
+      ],
+      "contentBounds": [
+        19,
+        101,
+        240,
+        378
+      ],
+      "bytes": 25660
+    }
+  ]
+}

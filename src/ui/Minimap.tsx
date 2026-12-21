@@ -318,6 +318,14 @@ export function Minimap({ engine, hud, onOpenMap }: Props) {
         >
           戰
         </button>
+        <div className="aojian-zoom-toggle" role="group" aria-label="鏡頭遠近">
+          <button type="button" className="aojian-zoom-btn" onClick={() => engine.nudgeCamZoom(-1)} title="拉遠鏡頭">
+            −
+          </button>
+          <button type="button" className="aojian-zoom-btn" onClick={() => engine.nudgeCamZoom(1)} title="拉近鏡頭">
+            +
+          </button>
+        </div>
         <div className="aojian-minimap-foot">
           {hud.dungeon
             ? hud.dungeon.stageLabel

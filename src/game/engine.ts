@@ -115,6 +115,14 @@ import { writeSave } from './save'
 import { computeHeroAppearanceTier } from './heroAppearance'
 import { inSafeEllipse } from './mapSpace'
 import {
+  clampCamZoom,
+  defaultCamZoom,
+  readStoredCamZoom,
+  writeStoredCamZoom,
+  CAM_ZOOM_STEP,
+} from './cameraZoom'
+import type { RelicFx } from './relicVfx'
+import {
   PETS,
   ensurePets,
   feedCost,
@@ -331,6 +339,10 @@ export class GameEngine {
   telegraphs: Telegraph[] = []
   afterimages: Afterimage[] = []
   skillFx: SkillFx[] = []
+  relicFx: RelicFx[] = []
+  previewArtifactId: ArtifactId | null = null
+  previewHiddenId: HiddenId | null = null
+  peacockBloom = 0
   brushPops: BrushPop[] = []
   props: WorldProp[] = []
   ambient: AmbientMote[] = []
@@ -378,6 +390,8 @@ export class GameEngine {
   pointerTarget: { x: number; y: number } | null = null
   camX = 0
   camY = 0
+  camZoom = 1
+  userCamZoom: number | null = null
   viewW = 800
   viewH = 600
   dpr = 1
@@ -400,6 +414,7 @@ export class GameEngine {
     ensureDaily(this.save)
     this.petX = this.save.px ?? 1120
     this.petY = this.save.py ?? 780
+    this.userCamZoom = readStoredCamZoom()
     this.stats = computeStats(save, 0)
     this.save.hp = clamp(this.save.hp ?? 1, 1, this.stats.maxHp)
     this.save.mp = clamp(this.save.mp ?? 0, 0, this.stats.maxMp)
@@ -459,6 +474,32 @@ export class GameEngine {
     this.canvas.width = Math.floor(this.viewW * this.dpr)
     this.canvas.height = Math.floor(this.viewH * this.dpr)
     this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0)
+    this.syncCamZoom()
+  }
+
+  worldViewW(): number {
+    return this.viewW / Math.max(0.2, this.camZoom)
+  }
+
+  worldViewH(): number {
+    return this.viewH / Math.max(0.2, this.camZoom)
+  }
+
+  syncCamZoom(): void {
+    const target = this.userCamZoom ?? defaultCamZoom(this.viewW)
+    this.camZoom = clampCamZoom(target, this.viewW, this.viewH, this.worldW(), this.worldH())
+  }
+
+  setCamZoom(zoom: number, persist = true): void {
+    this.userCamZoom = zoom
+    this.syncCamZoom()
+    if (persist) writeStoredCamZoom(this.camZoom)
+    this.updateCamera(1)
+  }
+
+  nudgeCamZoom(dir: number): void {
+    this.setCamZoom(this.camZoom + dir * CAM_ZOOM_STEP)
+    this.audio.ui()
   }
 
   setMove(mx: number, my: number): void {
@@ -563,11 +604,11 @@ export class GameEngine {
   }
 
   screenToWorld(sx: number, sy: number): { x: number; y: number } {
-    return { x: sx + this.camX, y: sy + this.camY }
+    return { x: sx / this.camZoom + this.camX, y: sy / this.camZoom + this.camY }
   }
 
   worldToScreen(x: number, y: number): { x: number; y: number } {
-    return { x: x - this.camX, y: y - this.camY }
+    return { x: (x - this.camX) * this.camZoom, y: (y - this.camY) * this.camZoom }
   }
 
   toggleAuto(): void {
@@ -712,6 +753,7 @@ export class GameEngine {
       return
     }
     this.save.mapId = id
+    this.syncCamZoom()
     const layout = layoutOf(id)
     this.px = arrive?.x ?? layout.spawnX
     this.py = arrive?.y ?? layout.spawnY
@@ -1507,6 +1549,7 @@ export class GameEngine {
       py: this.py,
       camX: this.camX,
       camY: this.camY,
+      camZoom: this.camZoom,
       viewW: this.viewW,
       viewH: this.viewH,
       targetId: this.targetId,
@@ -1536,12 +1579,12 @@ export class GameEngine {
       questAccepted: this.save.questAccepted,
       questKills: this.save.questKills,
       dialogue: this.dialogueNpc?.id ?? null,
-      npcs: this.npcs.map((n) => ({ id: n.id, name: n.name, x: n.x, y: n.y, sx: n.x - this.camX, sy: n.y - this.camY })),
-      portals: this.portals.map((p) => ({ id: p.id, dest: p.dest, x: p.x, y: p.y, sx: p.x - this.camX, sy: p.y - this.camY })),
+      npcs: this.npcs.map((n) => ({ id: n.id, name: n.name, x: n.x, y: n.y, sx: (n.x - this.camX) * this.camZoom, sy: (n.y - this.camY) * this.camZoom })),
+      portals: this.portals.map((p) => ({ id: p.id, dest: p.dest, x: p.x, y: p.y, sx: (p.x - this.camX) * this.camZoom, sy: (p.y - this.camY) * this.camZoom })),
       enemies: this.enemies
         .filter((e) => e.alive)
-        .map((e) => ({ id: e.id, name: e.name, x: e.x, y: e.y, sx: e.x - this.camX, sy: e.y - this.camY, boss: e.boss, campId: e.campId })),
-      loot: this.loot.map((d) => ({ id: d.id, label: d.label, x: d.x, y: d.y, sx: d.x - this.camX, sy: d.y - this.camY })),
+        .map((e) => ({ id: e.id, name: e.name, x: e.x, y: e.y, sx: (e.x - this.camX) * this.camZoom, sy: (e.y - this.camY) * this.camZoom, boss: e.boss, campId: e.campId })),
+      loot: this.loot.map((d) => ({ id: d.id, label: d.label, x: d.x, y: d.y, sx: (d.x - this.camX) * this.camZoom, sy: (d.y - this.camY) * this.camZoom })),
       camps: layoutOf(this.save.mapId).camps,
       jianghu: this.jianghu.map((p) => ({
         name: p.name,
@@ -1758,6 +1801,7 @@ export class GameEngine {
     this.syncAppearancePulse()
     this.tickSafeZoneToast()
     this.hiddenFlash = Math.max(0, this.hiddenFlash - dt)
+    this.peacockBloom = Math.max(0, this.peacockBloom - dt)
     this.rankToastCd = Math.max(0, this.rankToastCd - dt)
     this.portalLock = Math.max(0, this.portalLock - dt)
     this.saveTimer += dt
@@ -3586,10 +3630,18 @@ export class GameEngine {
 
   private updateProjectiles(dt: number): void {
     for (const p of this.projectiles) {
+      p.age = (p.age ?? 0) + dt
+      if (p.curve) {
+        const spd = Math.hypot(p.vx, p.vy) || 1
+        const nx = -p.vy / spd
+        const ny = p.vx / spd
+        p.vx += nx * p.curve * dt
+        p.vy += ny * p.curve * dt
+      }
       p.x += p.vx * dt
       p.y += p.vy * dt
       p.life -= dt
-      if (!p.fromPlayer) continue
+      if (!p.fromPlayer || p.visualOnly) continue
       for (const e of this.enemies) {
         if (!e.alive) continue
         if (dist(p.x, p.y, e.x, e.y) < p.radius + e.radius) {
@@ -3599,6 +3651,21 @@ export class GameEngine {
           if (p.poison) e.poison = Math.max(e.poison ?? 0, 3.2)
           if (p.bleed) e.bleed = Math.max(e.bleed ?? 0, 3.4)
           if (p.bow && (this.save.bowTier ?? 0) >= 2) e.burn = Math.max(e.burn ?? 0, 3)
+          if (p.hidden) {
+            this.relicFx.push({
+              family: 'hidden',
+              id: p.hiddenId ?? 'lihua',
+              x: e.x,
+              y: e.y - 12,
+              tx: e.x,
+              ty: e.y,
+              facing: Math.atan2(p.vy, p.vx),
+              life: 0.32,
+              max: 0.32,
+              size: 80,
+              seed: this.time,
+            })
+          }
           p.life = 0
           break
         }
@@ -3722,6 +3789,8 @@ export class GameEngine {
     this.afterimages = this.afterimages.filter((a) => a.life > 0).slice(-12)
     for (const fx of this.skillFx) fx.life -= dt
     this.skillFx = this.skillFx.filter((fx) => fx.life > 0).slice(-24)
+    for (const fx of this.relicFx) fx.life -= dt
+    this.relicFx = this.relicFx.filter((fx) => fx.life > 0).slice(-28)
     for (const hit of this.impacts) hit.life -= dt
     this.impacts = this.impacts.filter((hit) => hit.life > 0).slice(-18)
     for (const b of this.brushPops) b.life -= dt
@@ -3905,13 +3974,20 @@ export class GameEngine {
   }
 
   private updateCamera(dt: number): void {
+    this.syncCamZoom()
     const worldW = this.worldW()
     const worldH = this.worldH()
-    const tx = worldW <= this.viewW ? (worldW - this.viewW) / 2 : clamp(this.px - this.viewW / 2, 0, worldW - this.viewW)
-    const ty = worldH <= this.viewH ? (worldH - this.viewH) / 2 : clamp(this.py - this.viewH / 2, 0, worldH - this.viewH)
+    const viewW = this.worldViewW()
+    const viewH = this.worldViewH()
+    const tx = worldW <= viewW ? (worldW - viewW) / 2 : clamp(this.px - viewW / 2, 0, worldW - viewW)
+    const ty = worldH <= viewH ? (worldH - viewH) / 2 : clamp(this.py - viewH / 2, 0, worldH - viewH)
     const k = 1 - Math.exp(-9 * dt)
     this.camX += (tx - this.camX) * k
     this.camY += (ty - this.camY) * k
+    if (worldW > viewW) this.camX = clamp(this.camX, 0, worldW - viewW)
+    else this.camX = (worldW - viewW) / 2
+    if (worldH > viewH) this.camY = clamp(this.camY, 0, worldH - viewH)
+    else this.camY = (worldH - viewH) / 2
   }
 
   private slashFx(reach: number, color: string): void {
@@ -4215,8 +4291,8 @@ export class GameEngine {
                 ? 'rgba(230, 196, 130, 0.7)'
                 : 'rgba(255, 140, 60, 0.85)'
       this.ambient.push({
-        x: this.camX + rand(0, this.viewW),
-        y: this.camY + rand(-20, this.viewH),
+        x: this.camX + rand(0, this.worldViewW()),
+        y: this.camY + rand(-20, this.worldViewH()),
         vx: map === 'desert' ? rand(18, 46) : map === 'peach' ? rand(-22, 10) : rand(-16, 16),
         vy: map === 'altar' ? rand(-28, -8) : map === 'kunlun' ? rand(18, 42) : map === 'peach' ? rand(10, 28) : rand(12, 36),
         life: rand(2.4, 5.2),
@@ -4949,9 +5025,11 @@ export class GameEngine {
     const cur = this.save.artifacts?.[id]
     if (cur?.awakened) {
       this.save.artifactId = id
+      this.previewArtifactId = id
       this.refreshStats()
       this.note(`已裝備神器：${def.name}`)
       this.audio.equipGear()
+      this.showcaseArtifact(id)
       this.persist()
       return
     }
@@ -4966,10 +5044,11 @@ export class GameEngine {
     this.save.qi -= cost.qi
     this.save.artifacts = { ...(this.save.artifacts ?? {}), [id]: { awakened: true, star: 1 } }
     this.save.artifactId = id
+    this.previewArtifactId = id
     this.refreshStats()
     this.note(`神器覺醒：${def.name}`)
     this.audio.gearEnhance()
-    this.spawnFx('lotus', this.px, this.py - 8, 180, 0.8, 0)
+    this.showcaseArtifact(id)
     this.persist()
   }
 
@@ -5009,9 +5088,11 @@ export class GameEngine {
     const cur = this.save.hiddenWeapons?.[id]
     if (cur?.forged) {
       this.save.hiddenId = id
+      this.previewHiddenId = id
       this.refreshStats()
       this.note(`已裝備暗器：${def.name}`)
       this.audio.equipGear()
+      this.showcaseHidden(id)
       this.persist()
       return
     }
@@ -5024,9 +5105,11 @@ export class GameEngine {
     this.save.gold -= def.forgeCost.gold
     this.save.hiddenWeapons = { ...(this.save.hiddenWeapons ?? {}), [id]: { forged: true, rank: 1 } }
     this.save.hiddenId = id
+    this.previewHiddenId = id
     this.refreshStats()
     this.note(`暗器鍛成：${def.name}`)
     this.audio.gearEnhance()
+    this.showcaseHidden(id)
     this.persist()
   }
 
@@ -5234,6 +5317,60 @@ export class GameEngine {
     this.emitHud()
   }
 
+  debugWideMounted(tier: 0 | 3): void {
+    this.debugTownShot()
+    this.save.mapId = 'bamboo'
+    this.save.mounted = true
+    this.save.mountUnlocked = true
+    this.save.mountTier = 0
+    this.px = layoutOf('bamboo').spawnX
+    this.py = layoutOf('bamboo').spawnY
+    this.faceRight = true
+    this.moveSpeed = 0
+    if (tier === 3) this.debugVisibleGear(true)
+    else this.debugVisibleGear(false)
+    this.save.mounted = true
+    this.save.mountUnlocked = true
+    this.userCamZoom = null
+    this.syncCamZoom()
+    this.updateCamera(1)
+    this.emitHud()
+  }
+
+  debugArtifactVfx(): void {
+    this.debugRelicTiers()
+    this.debugTownShot()
+    this.save.mounted = false
+    this.save.artifactId = 'xuanyuan'
+    this.hiddenProcCd = 99
+    this.projectiles = []
+    this.previewArtifact('xuanyuan')
+    this.showcaseArtifact('xuanyuan')
+    this.updateCamera(1)
+    this.emitHud()
+  }
+
+  debugHiddenWeaponVfx(): void {
+    this.debugRelicTiers()
+    this.debugTownShot()
+    this.save.mounted = false
+    this.relicFx = []
+    this.artifactProcCd = 99
+    this.save.hiddenId = 'lihua'
+    this.faceRight = true
+    this.facing = 0
+    const dummy = this.enemies.find((e) => e.alive && !e.boss)
+    if (dummy) {
+      dummy.x = this.px + 118
+      dummy.y = this.py - 8
+      this.lockTarget(dummy)
+    }
+    this.previewHidden('lihua')
+    this.showcaseHidden('lihua')
+    this.updateCamera(1)
+    this.emitHud()
+  }
+
   private upgradeDots(): HudSnapshot['upgradeDots'] {
     const merReady = Object.entries(this.save.meridians).some(([, lv]) => {
       if (lv >= MERIDIAN_NODES) return false
@@ -5314,6 +5451,46 @@ export class GameEngine {
     }
   }
 
+  previewArtifact(id: ArtifactId): void {
+    this.previewArtifactId = id
+    this.showcaseArtifact(id)
+  }
+
+  previewHidden(id: HiddenId): void {
+    this.previewHiddenId = id
+    this.showcaseHidden(id)
+  }
+
+  clearRelicPreview(): void {
+    this.previewArtifactId = null
+    this.previewHiddenId = null
+  }
+
+  showcaseArtifact(id: ArtifactId): void {
+    const def = ARTIFACTS[id]
+    this.popBrush(this.px, this.py - 118, `「${def.proc}」`, def.color)
+    this.relicFx.push({
+      family: 'artifact',
+      id,
+      x: this.px,
+      y: this.py,
+      tx: this.px,
+      ty: this.py,
+      facing: this.facing,
+      life: 1.05,
+      max: 1.05,
+      size: 220,
+      seed: this.time,
+    })
+    this.audio.skill(4, 'rain')
+  }
+
+  showcaseHidden(id: HiddenId): void {
+    this.hiddenFlash = 0.28
+    if (id === 'kongque') this.peacockBloom = 0.42
+    this.spawnHiddenVolley(id, true)
+  }
+
   private fireArtifactProc(): void {
     const id = this.save.artifactId
     if (!id) return
@@ -5321,15 +5498,13 @@ export class GameEngine {
     if (!st?.awakened) return
     const def = ARTIFACTS[id]
     this.artifactProcCd = 6.4 - st.star * 0.35
-    this.popBrush(this.px, this.py - 86, `「${def.proc}」`, def.color)
-    this.spawnFx(id === 'pangu' || id === 'donghuang' ? 'shock' : 'swordrain', this.px, this.py - 12, 210, 0.55, this.facing)
+    this.showcaseArtifact(id)
     this.ring(this.px, this.py, 70 + st.star * 8, def.color)
     const targets = this.enemies.filter((e) => e.alive && dist(e.x, e.y, this.px, this.py) < 250)
     for (const t of targets.slice(0, 6)) {
       this.hurtEnemy(t, 0.72 + st.star * 0.08, false)
       if (id === 'kunlun' || id === 'donghuang') t.slow = Math.max(t.slow, 1.6)
     }
-    this.audio.skill(4, 'rain')
   }
 
   private fireHiddenProc(): void {
@@ -5340,27 +5515,79 @@ export class GameEngine {
     const def = HIDDENS[id]
     this.hiddenProcCd = 4.8 - st.rank * 0.18
     this.hiddenFlash = 0.28
+    if (id === 'kongque') this.peacockBloom = 0.42
     this.popBrush(this.px, this.py - 70, `「${def.name}」`, def.color)
-    this.spawnFx('needle', this.px, this.py - 16, 160, 0.4, this.facing)
+    this.spawnHiddenVolley(id, false)
+  }
+
+  private spawnHiddenVolley(id: HiddenId, visualOnly: boolean): void {
+    const st = this.save.hiddenWeapons?.[id]
+    const def = HIDDENS[id]
+    const rank = st?.rank ?? 1
+    const damage = visualOnly ? 0 : this.stats.atk * (0.42 + rank * 0.05 + relicBonuses(this.save).pierce)
     const targets = this.enemies.filter((e) => e.alive && dist(e.x, e.y, this.px, this.py) < 280).slice(0, 7)
-    for (const t of targets) {
-      const ang = Math.atan2(t.y - this.py, t.x - this.px) + rand(-0.18, 0.18)
+    const aim = targets[0]
+      ? Math.atan2(targets[0].y - this.py, targets[0].x - this.px)
+      : this.facing
+    const push = (
+      ang: number,
+      speed: number,
+      extra: Partial<Projectile> = {},
+    ) => {
       this.projectiles.push({
         x: this.px,
         y: this.py,
-        vx: Math.cos(ang) * 520,
-        vy: Math.sin(ang) * 520,
-        life: 0.5,
-        radius: 12,
-        damage: this.stats.atk * (0.42 + st.rank * 0.05 + relicBonuses(this.save).pierce),
+        vx: Math.cos(ang) * speed,
+        vy: Math.sin(ang) * speed,
+        life: extra.life ?? 0.5,
+        radius: extra.radius ?? 12,
+        damage,
         color: def.color,
         fromPlayer: true,
         hidden: true,
         hiddenId: id,
-        poison: def.status === 'poison',
-        bleed: def.status === 'bleed',
-        slow: def.status === 'slow' ? 1.8 : undefined,
+        poison: !visualOnly && def.status === 'poison',
+        bleed: !visualOnly && def.status === 'bleed',
+        slow: !visualOnly && def.status === 'slow' ? 1.8 : undefined,
+        visualOnly,
+        ...extra,
       })
+    }
+    if (id === 'lihua') {
+      for (let i = 0; i < 22; i++) {
+        const ang = aim + (i - 10.5) * 0.055 + rand(-0.02, 0.02)
+        push(ang, 420 + (i % 5) * 12, { radius: 8, life: 0.72, visualOnly: visualOnly || i % 3 !== 0 })
+      }
+    } else if (id === 'kongque') {
+      for (let i = 0; i < 9; i++) {
+        const ang = aim + (i - 4) * 0.12
+        push(ang, 480, { radius: 11, life: 0.55, visualOnly: visualOnly || i % 2 === 1 })
+      }
+    } else if (id === 'xiaoli') {
+      push(aim, 640, { radius: 14, life: 0.46 })
+      push(aim - 0.08, 600, { radius: 10, life: 0.4, visualOnly: true })
+    } else if (id === 'bingpo') {
+      for (let i = 0; i < 7; i++) {
+        const ang = aim + (i - 3) * 0.1
+        push(ang, 500, { radius: 10, life: 0.62, curve: (i - 3) * 180, visualOnly: visualOnly || i % 2 === 1 })
+      }
+    } else {
+      for (let wave = 0; wave < 3; wave++) {
+        for (let i = 0; i < 4; i++) {
+          const ang = aim + (i - 1.5) * 0.08
+          push(ang, 520 + wave * 30, {
+            radius: 10,
+            life: 0.38 + wave * 0.08,
+            visualOnly: visualOnly || wave > 0,
+          })
+        }
+      }
+    }
+    if (!visualOnly) {
+      for (const t of targets) {
+        const ang = Math.atan2(t.y - this.py, t.x - this.px)
+        push(ang, 540, { visualOnly: false, radius: 13 })
+      }
     }
   }
 

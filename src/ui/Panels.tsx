@@ -1,4 +1,4 @@
-import { useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import {
   BAG_CAP,
   BAG_COLS,
@@ -328,6 +328,16 @@ export function Panels({ panel, hud, engine, onClose, onReset, onOpen }: Props) 
   const [bowPreview, setBowPreview] = useState<number | null>(null)
   const [artifactPreview, setArtifactPreview] = useState<ArtifactId | null>(null)
   const [hiddenPreview, setHiddenPreview] = useState<HiddenId | null>(null)
+  useEffect(() => {
+    if (panel === 'artifact') {
+      engine.previewArtifact(artifactPreview ?? hud.artifactId ?? ARTIFACT_ORDER[0]!)
+    } else if (panel === 'hidden') {
+      engine.previewHidden(hiddenPreview ?? hud.hiddenId ?? HIDDEN_ORDER[0]!)
+    } else {
+      engine.clearRelicPreview()
+    }
+    return () => engine.clearRelicPreview()
+  }, [panel, artifactPreview, hiddenPreview, hud.artifactId, hud.hiddenId, engine])
   if (panel === 'none') return null
   if (panel === 'map') return <WorldMap hud={hud} engine={engine} onClose={onClose} />
   if (panel === 'enhance' || panel === 'pet' || panel === 'events') {

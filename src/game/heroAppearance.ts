@@ -50,6 +50,10 @@ export function worldHeroPath(tier: AppearanceTier): `world_hero/world_hero_tier
   return `world_hero/world_hero_tier_${tier}.webp`
 }
 
+export function riderHeroPath(tier: AppearanceTier): `world_hero/rider_hero_tier_${AppearanceTier}.webp` {
+  return `world_hero/rider_hero_tier_${tier}.webp`
+}
+
 export function heroVideoPath(tier: AppearanceTier): string {
   return `hero_appearances/hero_tier_${tier}.mp4`
 }
