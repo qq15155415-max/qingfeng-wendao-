@@ -105,6 +105,7 @@ import {
   hiddenByTier,
 } from './relics'
 import { gaitMoving, makeRibbons, stepRibbon } from './animator'
+import { slashLife } from './slashVfx'
 import { dustColors } from './gearLook'
 import {
   findPath,
@@ -210,6 +211,7 @@ import type {
   RarityId,
   SkillFx,
   SkillFxKind,
+  SlashVfx,
   SlotId,
   Telegraph,
   TitleId,
@@ -341,6 +343,8 @@ export class GameEngine {
   levelUpFx = 0
   comboBanner = ''
   comboBannerLife = 0
+  announceBanner = ''
+  announceBannerLife = 0
 
   enemies: Enemy[] = []
   npcs: NpcActor[] = []
@@ -353,6 +357,7 @@ export class GameEngine {
   telegraphs: Telegraph[] = []
   afterimages: Afterimage[] = []
   skillFx: SkillFx[] = []
+  slashFxList: SlashVfx[] = []
   relicFx: RelicFx[] = []
   previewArtifactId: ArtifactId | null = null
   previewHiddenId: HiddenId | null = null
@@ -421,6 +426,7 @@ export class GameEngine {
     this.ctx = ctx
     this.save = save
     this.audio.setMuted(!!save.muted)
+    this.audio.setVolume(save.audioVolume ?? 1)
     if (!this.save.equipment) this.save.equipment = emptyEquipment()
     else this.save.equipment = { ...emptyEquipment(), ...this.save.equipment }
     this.save.qinggongTier = Math.max(0, Math.min(QINGGONG.length - 1, this.save.qinggongTier ?? 0))
@@ -479,6 +485,7 @@ export class GameEngine {
   stop(): void {
     this.running = false
     cancelAnimationFrame(this.raf)
+    this.audio.setGallop(false)
     this.persist()
   }
 
@@ -741,6 +748,17 @@ export class GameEngine {
     this.persist()
   }
 
+  setAudioVolume(volume: number): void {
+    this.save.audioVolume = Math.max(0, Math.min(1, volume))
+    this.audio.setVolume(this.save.audioVolume)
+    this.persist()
+  }
+
+  showAnnounce(text: string, life = 2.2): void {
+    this.announceBanner = text
+    this.announceBannerLife = life
+  }
+
   toggleMount(): void {
     if (!this.save.mountUnlocked) {
       this.note('尚未獲得坐騎')
@@ -750,6 +768,7 @@ export class GameEngine {
     this.mountFlash = 0.48
     this.note(this.save.mounted ? `翻身上馬：${MOUNTS[this.save.mountTier]!.name}` : '下馬步行')
     this.refreshStats()
+    if (!this.save.mounted) this.audio.setGallop(false)
     if (this.save.mounted) this.audio.mountAdvance()
     else this.audio.ui()
   }
@@ -782,6 +801,7 @@ export class GameEngine {
     this.telegraphs = []
     this.projectiles = []
     this.skillFx = []
+    this.slashFxList = []
     this.targetId = null
     this.pending = null
     this.pointerTarget = null
@@ -796,6 +816,7 @@ export class GameEngine {
       this.escort.cartY = this.py + 18
     }
     this.note(`抵達${MAPS[id].name}`)
+    this.showAnnounce(MAPS[id].name)
     this.pushLog(`穿過傳送陣，抵達${MAPS[id].name}`, 'info')
     this.persist()
     this.audio.ui()
@@ -1072,6 +1093,7 @@ export class GameEngine {
       this.refreshStats()
       this.note(`${MERIDIAN_NAMES[id]}穴位貫通${copper ? `（銅人×${copper}）` : ''}`)
       this.audio.meridianBreakthrough()
+      this.audio.highlight()
     } else {
       this.note(`${MERIDIAN_NAMES[id]}沖穴未成，真氣已耗`)
       this.audio.fail()
@@ -1121,6 +1143,7 @@ export class GameEngine {
     this.refreshStats()
     this.save.hp = this.stats.maxHp
     this.note(`境界突破：${REALM_NAMES[this.save.realm]}`)
+    this.showAnnounce(`突破・${REALM_NAMES[this.save.realm]}`, 2.6)
     this.audio.levelup()
     this.persist()
   }
@@ -1431,6 +1454,8 @@ export class GameEngine {
       autoQuestStatus: this.autoQuestStatus,
       meditating: this.meditating,
       muted: this.save.muted,
+      audioVolume: this.save.audioVolume ?? 1,
+      announceBanner: this.announceBannerLife > 0 ? this.announceBanner : '',
       mounted: this.save.mounted,
       autoMount: this.save.autoMount,
       mountUnlocked: !!this.save.mountUnlocked,
@@ -1689,8 +1714,11 @@ export class GameEngine {
   }
 
   debugCombatShot(): void {
-    const camp = layoutOf(this.save.mapId).camps[0]!
-    const stand = nearestWalkable(this.obstacles, camp.x - 36, camp.y + 42, !!this.dungeon, this.viewMapId())
+    const camp = layoutOf(this.save.mapId).camps[0]
+    const mobHint = this.enemies.find((e) => e.alive && !e.boss)
+    const standX = camp ? camp.x - 36 : (mobHint?.x ?? this.px) - 36
+    const standY = camp ? camp.y + 42 : (mobHint?.y ?? this.py) + 28
+    const stand = nearestWalkable(this.obstacles, standX, standY, !!this.dungeon, this.viewMapId())
     this.px = stand.x
     this.py = stand.y
     this.save.mounted = false
@@ -1699,7 +1727,7 @@ export class GameEngine {
     this.comboTimer = 4
     this.autoBattle = false
     this.faceRight = true
-    const mob = this.enemies.find((e) => e.alive && !e.boss && e.campId === camp.id) ?? this.enemies.find((e) => e.alive && !e.boss)
+    const mob = (camp ? this.enemies.find((e) => e.alive && !e.boss && e.campId === camp.id) : null) ?? this.enemies.find((e) => e.alive && !e.boss)
     if (mob) {
       this.lockTarget(mob)
       this.hurtEnemy(mob, 0.4, false)
@@ -1724,7 +1752,36 @@ export class GameEngine {
       life: 20,
       label: '青鋒長劍',
     })
+    const cx = this.worldW() * 0.5
+    const cy = this.worldH() * 0.48
+    const foe =
+      this.enemies
+        .filter((e) => e.alive && !e.boss)
+        .sort((a, b) => Math.hypot(a.x - cx, a.y - cy) - Math.hypot(b.x - cx, b.y - cy))[0] ??
+      this.enemies.find((e) => e.alive)
+    if (foe) {
+      const stand = nearestWalkable(this.obstacles, foe.x - 42, foe.y + 8, !!this.dungeon, this.viewMapId())
+      this.px = stand.x
+      this.py = stand.y
+      this.facing = Math.atan2(foe.y - this.py, foe.x - this.px)
+      this.faceRight = foe.x >= this.px
+      this.lockTarget(foe)
+    }
+    this.slashFxList = []
+    this.spawnSlashVfx(0, this.px + Math.cos(this.facing) * 40, this.py - 46, this.facing, 2.05, '#9fe7ff', false, 8)
+    this.spawnSlashVfx(2, this.px + Math.cos(this.facing) * 54, this.py - 52, this.facing, 2.15, '#ffe7a8', !this.faceRight, 8)
+    this.spawnSlashVfx(1, this.px + Math.cos(this.facing) * 34, this.py - 38, this.facing, 1.9, '#f4fbff', !this.faceRight, 8)
+    for (const fx of this.slashFxList) fx.life = fx.max * 0.55
+    this.combo = 100
+    this.comboTimer = 6
+    this.comboBanner = '百連斬'
+    this.comboBannerLife = 8
+    this.showAnnounce(MAPS[this.save.mapId].name, 8)
+    this.popBrush(this.px, this.py - 110, '「百連斬」', '#ffe08a')
+    this.attackAnim = HERO_ATTACK_POSE_SEC
     this.updateCamera(1)
+    this.camX = this.px - this.worldViewW() * 0.5
+    this.camY = this.py - this.worldViewH() * 0.42
     this.emitHud()
   }
 
@@ -1889,6 +1946,8 @@ export class GameEngine {
     }
 
     this.readKeys()
+    this.audio.setScene(this.dungeon || !this.inSafeZone(this.px, this.py) ? 'battle' : 'town')
+    this.audio.tick(dt)
     this.refreshStatsSoft()
     this.hitStopCd = Math.max(0, this.hitStopCd - dt)
     this.updateCameraPunch(dt)
@@ -1912,6 +1971,7 @@ export class GameEngine {
     this.unlockMaps()
     if (this.levelUpFx > 0) this.levelUpFx = Math.max(0, this.levelUpFx - dt)
     if (this.comboBannerLife > 0) this.comboBannerLife = Math.max(0, this.comboBannerLife - dt)
+    if (this.announceBannerLife > 0) this.announceBannerLife = Math.max(0, this.announceBannerLife - dt)
 
     this.input.attack = false
     this.input.skill = -1
@@ -2148,6 +2208,7 @@ export class GameEngine {
     this.tickGait(dt)
     if (this.save.mounted && gaitMoving(this.moveSpeed)) this.spawnHoofGallop(mx, my)
     else this.hoofIdleAcc = 0
+    this.audio.setGallop(!!(this.save.mounted && this.save.mountUnlocked && gaitMoving(this.moveSpeed)))
     this.tickAutoPathStuck(dt, wantMove)
     this.clampPlayer()
     if (!(this.autoPathing || this.autoQuest)) this.separatePlayerFromMobs()
@@ -2303,6 +2364,14 @@ export class GameEngine {
     this.spawnAttackAfterimages()
     const slashKind = this.comboStep === 1 ? 'crescent' : this.comboStep === 2 ? 'cross' : 'whirl'
     this.spawnFx(slashKind, this.px + Math.cos(this.facing) * 28, this.py - 18, this.comboStep === 0 ? 190 : 168, 0.32, this.facing)
+    const sheet = (this.comboStep === 1 ? 1 : this.comboStep === 2 ? 2 : 0) as 0 | 1 | 2 | 3
+    this.spawnSlashVfx(sheet, this.px + Math.cos(this.facing) * 34, this.py - 20, this.facing, this.comboStep === 2 ? 1.38 : 1.28, sect.color, !this.faceRight)
+    if (this.comboStep === 2) {
+      this.spawnSlashVfx(3, this.px + Math.cos(this.facing) * 28, this.py - 24, this.facing, 1.05, '#ffe7a8', !this.faceRight)
+    }
+    if (this.combo >= 10) {
+      this.spawnSlashVfx(0, this.px + Math.cos(this.facing) * 22, this.py - 16, this.facing, 0.92, '#7ef0ff', false)
+    }
     if (this.comboStep === 0) {
       this.applyHitFeel(false, this.facing, 0.015, 2.4)
     }
@@ -2369,6 +2438,7 @@ export class GameEngine {
       this.tryQinggong(Math.cos(this.facing), Math.sin(this.facing))
       this.hitArc(skill.radius, dmgMul, 1.4)
       this.spawnFx('blade', this.px, this.py - 24, 150, 0.32, this.facing)
+      this.spawnSlashVfx(2, this.px + Math.cos(this.facing) * 36, this.py - 20, this.facing, 1.08, skill.color, !this.faceRight)
     } else if (skill.shape === 'line') {
       this.projectiles.push({
         x: this.px,
@@ -2384,6 +2454,7 @@ export class GameEngine {
       })
       this.burst(this.px, this.py, skill.color, 12)
       this.spawnFx(def.vfx === 'ice' ? 'ice' : 'blade', this.px + Math.cos(this.facing) * 50, this.py - 20, 150, 0.34, this.facing)
+      this.spawnSlashVfx(1, this.px + Math.cos(this.facing) * 40, this.py - 18, this.facing, 1.05, skill.color, !this.faceRight)
     } else if (skill.shape === 'blink') {
       const target = locked ?? this.nearestEnemy(skill.radius + 40)
       if (target) {
@@ -2395,15 +2466,19 @@ export class GameEngine {
       this.hitArc(90, dmgMul * 0.7, Math.PI)
       this.burst(this.px, this.py, skill.color, 16)
       this.spawnFx('blade', this.px, this.py - 20, 150, 0.3, this.facing + 0.6)
+      this.spawnSlashVfx(2, this.px, this.py - 18, this.facing, 1.1, skill.color, !this.faceRight)
     } else if (skill.shape === 'cone') {
       this.hitArc(skill.radius, dmgMul, 0.9)
       this.burst(this.px + Math.cos(this.facing) * 50, this.py + Math.sin(this.facing) * 50, skill.color, 18)
       this.spawnFx(def.vfx === 'fire' ? 'fire' : 'blade', this.px + Math.cos(this.facing) * 40, this.py - 10, 160, 0.36, this.facing)
+      this.spawnSlashVfx(0, this.px + Math.cos(this.facing) * 28, this.py - 14, this.facing, 1.15, skill.color, false)
     } else if (skill.shape === 'nova' || skill.shape === 'rain') {
       this.hitArc(skill.radius, dmgMul, Math.PI)
       this.ring(this.px, this.py, skill.radius, skill.color)
       this.spawnFx(def.vfx === 'shield' ? 'seal' : def.vfx, this.px, this.py - 8, skill.shape === 'rain' ? 180 : 160, 0.45, 0)
       this.spawnFx('seal', this.px, this.py, 170, 0.5, 0)
+      this.spawnSlashVfx(0, this.px, this.py - 12, this.facing, 1.2, skill.color, false)
+      this.spawnSlashVfx(3, this.px + Math.cos(this.facing) * 30, this.py - 18, this.facing, 1.1, '#ffe7a8', !this.faceRight)
       if (skillId === 'ice-art' || this.save.sect === 'hanshuang') {
         for (const e of this.enemies) {
           if (e.alive && dist(e.x, e.y, this.px, this.py) < skill.radius + e.radius) e.slow = 1.8
@@ -2510,12 +2585,13 @@ export class GameEngine {
       const label = COMBO_TIERS[nowTier]!.label
       this.note(`${label}！${COMBO_TIERS[nowTier]!.bonus}`)
       this.audio.combo()
+      if (nowTier >= 5) this.audio.gong()
       this.applyHitFeel(true, this.facing, 0.03, nowTier >= 4 ? 5 : 3.6)
-      const brush = nowTier >= 7 ? '「無敵」' : nowTier >= 6 ? '「如麻」' : nowTier >= 5 ? '「百連」' : nowTier >= 4 ? '「破竹」' : '「斬」'
+      const brush = nowTier >= 7 ? '「無敵」' : nowTier >= 6 ? '「如麻」' : nowTier >= 5 ? '「百連斬」' : nowTier >= 4 ? '「破竹」' : '「斬」'
       const color = nowTier >= 7 ? '#ff4d4d' : nowTier >= 5 ? '#ffe08a' : '#ffd27a'
       this.popBrush(this.px, this.py - 90, brush, color)
       if (nowTier >= 5) {
-        this.comboBanner = label
+        this.comboBanner = '百連斬'
         this.comboBannerLife = 1.8
       }
       if (nowTier >= 6) {
@@ -2524,7 +2600,7 @@ export class GameEngine {
         this.popBrush(this.px, this.py - 120, '「如麻」', '#ff6a3a')
       }
       if (nowTier >= 7) {
-        this.comboBanner = '無敵'
+        this.comboBanner = '五百連斬・無敵'
         this.comboBannerLife = 2.8
         this.popBrush(this.px, this.py - 148, '「無敵」', '#ff3b3b')
       }
@@ -2795,6 +2871,7 @@ export class GameEngine {
       this.save.hp = this.stats.maxHp
       this.save.mp = this.stats.maxMp
       this.note(`境界提升，等級 ${this.save.level}`)
+      this.showAnnounce(`境界提升・${this.save.level}`, 2.4)
       this.audio.levelup()
       this.levelUpFx = 1.35
       this.spawnFx('lotus', this.px, this.py - 10, 220, 1.2, 0)
@@ -3849,6 +3926,8 @@ export class GameEngine {
     this.afterimages = this.afterimages.filter((a) => a.life > 0).slice(-12)
     for (const fx of this.skillFx) fx.life -= dt
     this.skillFx = this.skillFx.filter((fx) => fx.life > 0).slice(-24)
+    for (const fx of this.slashFxList) fx.life -= dt
+    this.slashFxList = this.slashFxList.filter((fx) => fx.life > 0).slice(-16)
     if (this.relicFxHold <= 0) {
       for (const fx of this.relicFx) fx.life -= dt
     }
@@ -4120,6 +4199,20 @@ export class GameEngine {
         color: i % 2 ? '#7fe7ff' : '#ffe08a',
       })
     }
+  }
+
+  spawnSlashVfx(
+    sheet: 0 | 1 | 2 | 3,
+    x: number,
+    y: number,
+    facing: number,
+    scale: number,
+    tint: string,
+    flip = false,
+    life?: number,
+  ): void {
+    const dur = life ?? slashLife(sheet)
+    this.slashFxList.push({ sheet, x, y, facing, life: dur, max: dur, scale, tint, flip })
   }
 
   private spawnFx(kind: SkillFxKind, x: number, y: number, size: number, life: number, facing: number): void {
@@ -4533,6 +4626,7 @@ export class GameEngine {
     this.comboTimer = 0
     this.loadMapActors()
     this.note(`進入${def.name}`)
+    this.showAnnounce(def.name)
     this.pushLog(`進入副本：${def.name}`, 'quest')
     this.audio.boss()
   }
@@ -4556,6 +4650,7 @@ export class GameEngine {
     this.targetId = null
     this.autoBattle = false
     this.loadMapActors()
+    this.showAnnounce(MAPS[run.returnMap].name)
     this.note(cleared ? `副本告捷，返回${MAPS[run.returnMap].name}` : `退出副本，返回${MAPS[run.returnMap].name}`)
     this.pushLog(cleared ? `通關${DUNGEONS[run.id].name}` : `離開${DUNGEONS[run.id].name}`, 'quest')
     this.persist()

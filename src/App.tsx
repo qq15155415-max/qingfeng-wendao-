@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { assetLoadTotal, loadAssets } from './game/assets'
+import { unlockBrowserAudio } from './game/audio'
 import { clearSave, createNewSave, hasSave, loadSave, writeSave } from './game/save'
 import type { PersistState, SectId } from './game/types'
 import { CreateScreen } from './ui/CreateScreen'
@@ -13,6 +14,16 @@ export default function App() {
   const [loaded, setLoaded] = useState(0)
   const [ready, setReady] = useState(false)
   const [loadError, setLoadError] = useState('')
+
+  useEffect(() => {
+    const unlock = () => unlockBrowserAudio()
+    window.addEventListener('pointerdown', unlock)
+    window.addEventListener('keydown', unlock)
+    return () => {
+      window.removeEventListener('pointerdown', unlock)
+      window.removeEventListener('keydown', unlock)
+    }
+  }, [])
 
   useEffect(() => {
     let alive = true

@@ -225,6 +225,10 @@ export const ASSET_PATHS = [
   'maps/occlusions/flame_peak_fp2.webp',
   'maps/occlusions/flame_peak_fp3.webp',
   'maps/occlusions/flame_peak_fp4.webp',
+  'polish/vfx/slash_vfx_0.webp',
+  'polish/vfx/slash_vfx_1.webp',
+  'polish/vfx/slash_vfx_2.webp',
+  'polish/vfx/slash_vfx_3.webp',
 ] as const
 
 export type AssetPath = (typeof ASSET_PATHS)[number]
@@ -236,7 +240,7 @@ export interface AssetBank {
 let bank: AssetBank | null = null
 let loading: Promise<AssetBank> | null = null
 
-export const ASSET_CACHE = 'v31'
+export const ASSET_CACHE = 'v32'
 
 export function depthPathFromColor(colorPath: string): string {
   const file = colorPath.split('/').pop() ?? colorPath

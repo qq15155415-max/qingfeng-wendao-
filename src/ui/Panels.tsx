@@ -1165,6 +1165,26 @@ export function Panels({ panel, hud, engine, onClose, onReset, onOpen }: Props) 
                 重置進度
               </button>
             </div>
+            <label className="audio-volume">
+              音量
+              <input
+                type="range"
+                min={0}
+                max={100}
+                value={Math.round((hud.audioVolume ?? 1) * 100)}
+                onChange={(e) => engine.setAudioVolume(Number(e.target.value) / 100)}
+              />
+              <span>{Math.round((hud.audioVolume ?? 1) * 100)}</span>
+            </label>
+            <section className="credits-block">
+              <h3>開源素材鳴謝 / Credits</h3>
+              <ul>
+                <li>Qingfeng Brush（衍生自莫大毛筆 Bakudai，SIL OFL 1.1）</li>
+                <li>古琴《平沙落雁》：Charlie Huang（CC BY 2.5）</li>
+                <li>馬蹄奔馳：Alan McKinney（CC BY 3.0）</li>
+                <li>Horde War Drums 與 Slash Effect Collection（CC0）</li>
+              </ul>
+            </section>
             <div className="help">
               <p>電腦：左鍵點地移動、點 NPC 對話、點怪鎖定。WASD 亦可移動。1/2/3/4 施展已裝配武學，J 普攻，C 角色，B 背包，N 沖穴，T 坐騎，G 神器，H 暗器，R 排行，K 武學，U 強化，M 世界地圖，Tab 切換目標，Z 掛機，X 打坐，F 拾取，空白鍵輕功。</p>
               <p>手機：左下搖桿移動，點擊地面與目標。右下快捷欄可施展已裝配武學、打坐。頂部「自動任務」可一鍵跑主線與懸賞。</p>

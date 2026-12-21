@@ -52,6 +52,7 @@ export function createNewSave(name: string, sect: SectId, portraitId = 0): Persi
     mounted: true,
     autoMount: true,
     muted: false,
+    audioVolume: 1,
     playTime: 0,
     claimedQuests: [],
     mpPotions: 4,
@@ -186,6 +187,8 @@ function migrate(data: PersistState): PersistState {
   if (!data.realm) data.realm = 'houtian'
   data.qinggongTier = Math.max(0, Math.min(QINGGONG.length - 1, data.qinggongTier ?? 0))
   if (data.muted == null) data.muted = false
+  if (data.audioVolume == null || !Number.isFinite(data.audioVolume)) data.audioVolume = 1
+  data.audioVolume = Math.max(0, Math.min(1, data.audioVolume))
   if (data.playTime == null) data.playTime = 0
   if (data.autoMount == null) data.autoMount = true
   if (data.mountBlessing == null) data.mountBlessing = 0

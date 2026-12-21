@@ -1,0 +1,159 @@
+{
+  "pack": "qf-opensource-polish",
+  "game": "青鋒問道",
+  "repo": "qq15155415-max/qingfeng-wendao-",
+  "created": "2026-12-21 Asia/Taipei",
+  "files": [
+    {
+      "path": "fonts/QingfengBrush-subset.woff2",
+      "bytes": 1890668,
+      "type": "font/woff2",
+      "family": "Qingfeng Brush",
+      "original": "莫大毛筆字體 Bakudai Regular 1.48",
+      "author": "Chun yu Yao (max32002)",
+      "source": "https://github.com/max32002/bakudaifont",
+      "license": "SIL OFL 1.1",
+      "modifications": "subset to WOFF2; renamed because Reserved Font Name is Bakudai",
+      "coverage": "Taiwan MOE 4808 common characters + ASCII + punctuation + Qingfeng Wendao v30 source characters",
+      "missingInOriginalFont": [
+        "廄"
+      ]
+    },
+    {
+      "path": "licenses/OFL-1.1-Bakudai.txt",
+      "bytes": 4302,
+      "type": "text/plain",
+      "license": "SIL OFL 1.1"
+    },
+    {
+      "path": "bgm/bgm_town.mp3",
+      "bytes": 975247,
+      "title": "平沙落雁 Pingsha Luoyan (guqin)",
+      "author": "Charlie Huang",
+      "source": "https://commons.wikimedia.org/wiki/File:Pingsha_Luoyan.ogg",
+      "license": "CC BY 2.5",
+      "durationSec": 81.241,
+      "loudnessLUFS": -18.4,
+      "bitrate": "96 kbps mono",
+      "fades": "1.5s in / 1.5s out"
+    },
+    {
+      "path": "bgm/bgm_battle.mp3",
+      "bytes": 823632,
+      "title": "Horde War Drums loop",
+      "author": "William Hector",
+      "source": "https://opengameart.org/content/horde-war-drums-loop",
+      "license": "CC0",
+      "durationSec": 58.802,
+      "loudnessLUFS": -17.4,
+      "bitrate": "112 kbps stereo",
+      "loop": "loop seam crossfaded; sample jump at boundary about 0.006"
+    },
+    {
+      "path": "sfx/sfx_sword_clash.mp3",
+      "bytes": 10492,
+      "title": "sword_clash.4",
+      "author": "StarNinjas",
+      "source": "https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes",
+      "license": "CC0",
+      "durationSec": 0.627,
+      "loudnessLUFS": -14.9,
+      "peakDbFS": -1.3
+    },
+    {
+      "path": "sfx/sfx_gong.mp3",
+      "bytes": 70260,
+      "title": "Temple Gong 2",
+      "author": "kerozenne",
+      "source": "https://freesound.org/people/kerozenne/sounds/803159/",
+      "license": "CC0",
+      "durationSec": 4.362,
+      "loudnessLUFS": -14.4,
+      "peakDbFS": -2.6
+    },
+    {
+      "path": "sfx/sfx_guzheng_chime.mp3",
+      "bytes": 30972,
+      "title": "LOVELY CHINESE GUZHENG PLUCKED (single pluck)",
+      "author": "Pufermufin",
+      "source": "https://freesound.org/people/Pufermufin/sounds/396868/",
+      "license": "CC0",
+      "durationSec": 1.907,
+      "loudnessLUFS": -16.5,
+      "peakDbFS": -1.9,
+      "note": "peak-limited; left channel used because stereo channels are partly out of phase"
+    },
+    {
+      "path": "sfx/sfx_gallop.mp3",
+      "bytes": 97009,
+      "title": "Horse Gallop Loop gallop_02",
+      "author": "Alan McKinney",
+      "uploader": "AntumDeluge",
+      "source": "https://opengameart.org/content/horse-gallop-loop",
+      "license": "CC BY 3.0",
+      "durationSec": 6.034,
+      "loudnessLUFS": -26.4,
+      "peakDbFS": -2.0,
+      "note": "integrated loudness stays low because of natural gaps between stride groups; peak is already near -2 dBFS"
+    },
+    {
+      "path": "vfx/slash_vfx_0.webp",
+      "bytes": 7880,
+      "title": "Slash Effect Collection circular sweep",
+      "author": "MetaShinryu",
+      "source": "https://opengameart.org/content/slash-effect-collection",
+      "license": "CC0",
+      "frames": 3,
+      "frameWidth": 196,
+      "frameHeight": 183
+    },
+    {
+      "path": "vfx/slash_vfx_1.webp",
+      "bytes": 5776,
+      "title": "Slash Effect Collection downward arc",
+      "author": "MetaShinryu",
+      "source": "https://opengameart.org/content/slash-effect-collection",
+      "license": "CC0",
+      "frames": 5,
+      "frameWidth": 108,
+      "frameHeight": 114
+    },
+    {
+      "path": "vfx/slash_vfx_2.webp",
+      "bytes": 6864,
+      "title": "Slash Effect Collection rising arc",
+      "author": "MetaShinryu",
+      "source": "https://opengameart.org/content/slash-effect-collection",
+      "license": "CC0",
+      "frames": 6,
+      "frameWidth": 157,
+      "frameHeight": 133
+    },
+    {
+      "path": "vfx/slash_vfx_3.webp",
+      "bytes": 4528,
+      "title": "Slash Effect Collection vertical crescent",
+      "author": "MetaShinryu",
+      "source": "https://opengameart.org/content/slash-effect-collection",
+      "license": "CC0",
+      "frames": 4,
+      "frameWidth": 90,
+      "frameHeight": 132
+    },
+    {
+      "path": "vfx/slash_vfx_manifest.json",
+      "bytes": 2132,
+      "type": "application/json"
+    },
+    {
+      "path": "CREDITS.md",
+      "bytes": 4599,
+      "type": "text/markdown"
+    },
+    {
+      "path": "manifest.json",
+      "bytes": 4794,
+      "type": "application/json"
+    }
+  ]
+}
