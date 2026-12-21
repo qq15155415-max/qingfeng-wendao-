@@ -44,6 +44,7 @@ function hudUnchanged(a: HudSnapshot, b: HudSnapshot): boolean {
     a.bestRank === b.bestRank &&
     a.power === b.power &&
     a.qi === b.qi &&
+    a.comboBanner === b.comboBanner &&
     a.artifactId === b.artifactId &&
     a.mountTier === b.mountTier &&
     a.activePetId === b.activePetId &&
@@ -201,9 +202,9 @@ export function GameScreen({ save, onReset }: Props) {
 
   const expPct = hud ? (hud.exp / hud.expNeed) * 100 : 0
   const comboPct = hud && hud.combo > 0 ? (hud.comboTimer / hud.comboMax) * 100 : 0
-  const qiPct = hud ? Math.min(100, (hud.qi / 80) * 100) : 0
+  const qiPct = hud ? Math.min(100, (hud.qi / 4000) * 100) : 0
   const targetPct = hud?.target ? (hud.target.hp / hud.target.maxHp) * 100 : 0
-  const comboWord = hud && hud.combo >= 200 ? '斬如麻' : hud && hud.combo >= 100 ? '百連斬' : '連斬'
+  const comboWord = hud && hud.combo >= 500 ? '無敵' : hud && hud.combo >= 200 ? '斬如麻' : hud && hud.combo >= 100 ? '百連斬' : '連斬'
   const activeQuest = hud?.quests.find((q) => !q.claimed) ?? hud?.quests[0]
   const dialogue = hud?.dialogue
 
@@ -515,6 +516,7 @@ export function GameScreen({ save, onReset }: Props) {
             <span>EXP {Math.round(expPct)}%</span>
           </div>
 
+          {hud.comboBanner && <div className={`combo-banner ornate ${hud.comboBanner === '無敵' ? 'wudi' : ''}`}>{hud.comboBanner}</div>}
           {hud.toast && <div className="toast ornate">{hud.toast}</div>}
           {hud.dead && <div className="toast dead ornate">正在調息回營……</div>}
 

@@ -1718,7 +1718,7 @@ img { display: block; max-width: 100%; }
   display: grid;
   grid-template-columns: 108px 1fr;
   gap: 10px;
-  min-height: 360px;
+  min-height: 280px;
 }
 .meridian-stage:has(.meridian-overview) {
   grid-template-columns: 108px minmax(180px, 240px) 1fr;
@@ -1741,7 +1741,7 @@ img { display: block; max-width: 100%; }
 .meridian-body-stage {
   display: grid;
   place-items: center;
-  min-height: 360px;
+  min-height: 280px;
   border: 1px solid #3d6a62;
   border-radius: 10px;
   background: radial-gradient(circle at 50% 20%, rgba(80, 180, 170, 0.12), rgba(8, 16, 18, 0.92));
@@ -1796,6 +1796,42 @@ img { display: block; max-width: 100%; }
   border: 0;
   background: transparent;
   z-index: 2;
+}
+.body-acu-btn.dense {
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+}
+.body-acu-btn.dense .body-acu-orb {
+  width: 8px;
+  height: 8px;
+  margin: 2px;
+}
+.meridian-total { margin: 0 0 4px; color: #ffe7a8; font-size: 13px; }
+.copper-pick { display: flex; gap: 6px; align-items: center; color: #d8efe4; font-size: 12px; }
+.copper-pick select { background: #102220; color: #ffe7a8; border: 1px solid #3d6a62; border-radius: 6px; padding: 4px 6px; }
+.combo-banner {
+  position: absolute;
+  left: 50%;
+  top: 18%;
+  transform: translateX(-50%);
+  z-index: 8;
+  padding: 10px 28px;
+  border: 2px solid #f0d9a0;
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(80, 24, 12, 0.92), rgba(24, 8, 6, 0.94));
+  color: #ffe7a8;
+  font-family: "Noto Serif TC", serif;
+  font-size: 28px;
+  letter-spacing: 0.28em;
+  text-shadow: 0 0 12px rgba(255, 180, 80, 0.8);
+  pointer-events: none;
+}
+.combo-banner.wudi {
+  border-color: #ff6a4a;
+  color: #ffd0c4;
+  font-size: 34px;
+  box-shadow: 0 0 28px rgba(255, 70, 40, 0.55);
 }
 .body-acu-orb {
   display: block;
@@ -2296,7 +2332,9 @@ img { display: block; max-width: 100%; }
   .panel-head {
     padding-top: max(12px, env(safe-area-inset-top));
   }
-  .meridian-body-lock { width: min(100%, 280px); }
+  .meridian-body-lock { width: min(100%, 240px); }
+  .meridian-stage { min-height: 0; }
+  .meridian-body-stage { min-height: 0; }
   .body-acu-name { font-size: 10px; }
 }
 
@@ -2706,7 +2744,7 @@ img { display: block; max-width: 100%; }
 }
 .relic-slot-strip {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(7, 1fr);
   gap: 6px;
 }
 .relic-slot {

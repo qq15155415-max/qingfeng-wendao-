@@ -1,5 +1,5 @@
-import { BOWS, CART_ORDER, MAP_ORDER, MERIDIAN_ORDER, MOUNTS, QINGGONG, SAVE_KEY, SECTS, WORLD_H, WORLD_W, worldSizeFor } from './data'
-import { emptyArtifacts, emptyHiddens } from './relics'
+import { BOWS, CART_ORDER, MAP_ORDER, MERIDIAN_NODES, MERIDIAN_ORDER, MOUNTS, QINGGONG, SAVE_KEY, SECTS, WORLD_H, WORLD_W, worldSizeFor } from './data'
+import { emptyArtifacts, emptyHiddens, hiddenByTier, HIDDEN_ORDER, HIDDENS } from './relics'
 import { emptyEquipment, makeStarterArmor, makeStarterWeapon } from './formulas'
 import { emptyGemBag, emptySockets, ensureGems } from './gems'
 import { defaultHotbar, defaultLearnedSkills, ensureSkillSave } from './skills'
@@ -28,11 +28,11 @@ export function createNewSave(name: string, sect: SectId, portraitId = 0): Persi
     exp: 0,
     hp: 160,
     mp: 60,
-    gold: 80,
-    qi: 20,
+    gold: 2400,
+    qi: 1200,
     xiuwei: 8,
     stones: 6,
-    pills: 1,
+    pills: 6,
     potions: 5,
     kills: 0,
     bosses: 0,
@@ -72,8 +72,10 @@ export function createNewSave(name: string, sect: SectId, portraitId = 0): Persi
     hotbarSkills: defaultHotbar(),
     gems: emptyGemBag(),
     sockets: emptySockets(),
-    copperMen: 2,
+    copperMen: 4,
     useCopperMan: false,
+    copperMenUse: 0,
+    meridianRev: 2,
     iron: 0,
     bowTier: 0,
     bowBlessing: 0,
@@ -84,9 +86,13 @@ export function createNewSave(name: string, sect: SectId, portraitId = 0): Persi
     artifactId: null,
     artifacts: emptyArtifacts(),
     artifactEssence: 2,
-    hiddenId: null,
+    hiddenId: 'jinqian',
     hiddenWeapons: emptyHiddens(),
-    hiddenOre: 2,
+    hiddenOre: 24,
+    hiddenTier: 0,
+    hiddenBlessing: 0,
+    hiddenRoses: 8,
+    hiddenTargets: 40,
     worldRev: 4,
     titleId: 'churu',
     unlockedTitles: ['churu'],
@@ -106,6 +112,56 @@ export function createNewSave(name: string, sect: SectId, portraitId = 0): Persi
   }
 }
 
+function migrateRarity(r: string | undefined): PersistState['inventory'][number]['rarity'] {
+  if (r === 'red') return 'orange'
+  if (r === 'white' || r === 'blue' || r === 'green' || r === 'purple' || r === 'orange') return r
+  return 'white'
+}
+
+function migrateGearRarity(data: PersistState): void {
+  for (const item of data.inventory ?? []) {
+    if (item?.rarity) item.rarity = migrateRarity(item.rarity)
+  }
+  for (const slot of Object.keys(data.equipment ?? {}) as (keyof PersistState['equipment'])[]) {
+    const item = data.equipment[slot]
+    if (item?.rarity) item.rarity = migrateRarity(item.rarity)
+  }
+}
+
+function migrateHidden(data: PersistState): void {
+  const old = data.hiddenWeapons ?? {}
+  const hadLegacy =
+    ['lihua', 'xiaoli', 'jinshe'].some((id) => !!old[id]?.forged) ||
+    ['lihua', 'xiaoli', 'jinshe'].includes(String(data.hiddenId ?? '')) ||
+    (data.hiddenTier == null && (!!old.kongque?.forged || !!old.bingpo?.forged || String(data.hiddenId) === 'kongque' || String(data.hiddenId) === 'bingpo'))
+  let tier = Math.max(0, Math.min(6, data.hiddenTier ?? 0))
+  if (hadLegacy) {
+    if (old.lihua?.forged) tier = Math.max(tier, Math.min(3, Math.max(1, old.lihua.rank ?? 1)))
+    if (old.xiaoli?.forged) tier = Math.max(tier, 2)
+    if (old.jinshe?.forged) tier = Math.max(tier, 4)
+    if (old.bingpo?.forged) tier = Math.max(tier, 5)
+    if (old.kongque?.forged) tier = Math.max(tier, 6)
+    if (String(data.hiddenId) === 'kongque') tier = Math.max(tier, 6)
+    if (String(data.hiddenId) === 'bingpo') tier = Math.max(tier, 5)
+    if (String(data.hiddenId) === 'jinshe') tier = Math.max(tier, 4)
+    if (String(data.hiddenId) === 'lihua') tier = Math.max(tier, 3)
+    if (String(data.hiddenId) === 'xiaoli') tier = Math.max(tier, 2)
+  } else if (data.hiddenId && HIDDENS[data.hiddenId]) {
+    tier = Math.max(tier, HIDDENS[data.hiddenId].tier)
+  }
+  data.hiddenTier = tier
+  const next: PersistState['hiddenWeapons'] = {}
+  for (let i = 0; i <= tier; i++) {
+    const id = HIDDEN_ORDER[i]!
+    next[id] = { forged: true, rank: 1 }
+  }
+  data.hiddenWeapons = next
+  data.hiddenId = hiddenByTier(tier)
+  if (data.hiddenTargets == null) data.hiddenTargets = Math.max(8, data.hiddenOre ?? 0)
+  if (data.hiddenRoses == null) data.hiddenRoses = 4
+  if (data.hiddenBlessing == null) data.hiddenBlessing = 0
+}
+
 function migrate(data: PersistState): PersistState {
   if (!data.name?.trim()) data.name = '無名俠客'
   if (data.level == null || data.level < 1) data.level = 1
@@ -114,6 +170,10 @@ function migrate(data: PersistState): PersistState {
   if (data.mp == null) data.mp = 60
   if (data.gold == null) data.gold = 80
   if (data.qi == null) data.qi = 20
+  if (!Number.isFinite(data.gold)) data.gold = 80
+  if (!Number.isFinite(data.qi)) data.qi = 20
+  if (!Number.isFinite(data.hp)) data.hp = 160
+  if (!Number.isFinite(data.mp)) data.mp = 60
   if (data.xiuwei == null) data.xiuwei = 8
   if (data.stones == null) data.stones = 0
   if (data.pills == null) data.pills = 0
@@ -185,11 +245,22 @@ function migrate(data: PersistState): PersistState {
     data.hotbarSkills = ['sect-starter', 'earth-slash', 'flame-palm', 'basic-strike', null]
   }
   const mer = emptyMeridians()
-  for (const id of MERIDIAN_ORDER) mer[id] = data.meridians?.[id] ?? 0
+  const oldMer = data.meridians ?? emptyMeridians()
+  const legacyMeridian = (data.meridianRev ?? 1) < 2 && MERIDIAN_ORDER.every((id) => (oldMer[id] ?? 0) <= 6)
+  for (const id of MERIDIAN_ORDER) {
+    const raw = Math.max(0, oldMer[id] ?? 0)
+    const cap = MERIDIAN_NODES[id]
+    mer[id] = legacyMeridian ? Math.min(cap, Math.round((raw / 6) * cap)) : Math.min(cap, raw)
+  }
   data.meridians = mer
+  data.meridianRev = 2
   ensureGems(data)
   if (data.copperMen == null) data.copperMen = 1
   if (data.useCopperMan == null) data.useCopperMan = false
+  if (data.copperMenUse == null) data.copperMenUse = data.useCopperMan ? 1 : 0
+  data.copperMenUse = Math.max(0, Math.min(9, data.copperMenUse ?? 0))
+  migrateGearRarity(data)
+  migrateHidden(data)
   if (data.iron == null) data.iron = 0
   if (data.bowTier == null) data.bowTier = 0
   if (data.bowBlessing == null) data.bowBlessing = 0
@@ -203,9 +274,13 @@ function migrate(data: PersistState): PersistState {
   if (data.artifactId === undefined) data.artifactId = null
   if (!data.artifacts) data.artifacts = emptyArtifacts()
   if (data.artifactEssence == null) data.artifactEssence = 1
-  if (data.hiddenId === undefined) data.hiddenId = null
+  if (data.hiddenId === undefined) data.hiddenId = hiddenByTier(data.hiddenTier ?? 0)
   if (!data.hiddenWeapons) data.hiddenWeapons = emptyHiddens()
   if (data.hiddenOre == null) data.hiddenOre = 1
+  if (data.hiddenTier == null) data.hiddenTier = 0
+  if (data.hiddenBlessing == null) data.hiddenBlessing = 0
+  if (data.hiddenRoses == null) data.hiddenRoses = 4
+  if (data.hiddenTargets == null) data.hiddenTargets = Math.max(8, data.hiddenOre ?? 0)
   if (!data.titleId) data.titleId = 'churu'
   if (!data.unlockedTitles?.length) data.unlockedTitles = ['churu']
   if (data.bestRank == null) data.bestRank = 99

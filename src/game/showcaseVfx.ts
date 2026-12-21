@@ -40,11 +40,13 @@ export const ARTIFACT_VFX_STYLE: Record<ArtifactId, ShowcaseVfxStyle> = {
 }
 
 export const HIDDEN_VFX_STYLE: Record<HiddenId, ShowcaseVfxStyle> = {
-  lihua: 'needle_fan_barrage',
-  kongque: 'peacock_iridescent_fan',
-  xiaoli: 'crimson_flash_slash',
+  jinqian: 'golden_serpent_arc',
+  feihuang: 'crimson_flash_slash',
+  shuaishou: 'crimson_flash_slash',
+  meihua: 'needle_fan_barrage',
+  ziwu: 'needle_fan_barrage',
   bingpo: 'icicle_chill_mist',
-  jinshe: 'golden_serpent_arc',
+  kongque: 'peacock_iridescent_fan',
 }
 
 export const MOUNT_VFX_STYLE: ShowcaseVfxStyle[] = [

@@ -1,37 +1,53 @@
 import { GEM_MAX_LV, GEM_ORDER, SLOT_ORDER, SOCKET_CAP } from './data'
 import type { GemBag, GemId, PersistState, SlotId, SocketMap } from './types'
 
+const EMPTY_ROW = (): [number, number, number, number, number, number] => [0, 0, 0, 0, 0, 0]
+
 export function emptyGemBag(): GemBag {
   return {
-    ruby: [0, 0, 0, 0, 0],
-    jade: [0, 0, 0, 0, 0],
-    sapphire: [0, 0, 0, 0, 0],
-    topaz: [0, 0, 0, 0, 0],
+    ruby: EMPTY_ROW(),
+    jade: EMPTY_ROW(),
+    sapphire: EMPTY_ROW(),
+    topaz: EMPTY_ROW(),
+    amethyst: EMPTY_ROW(),
+    moonstone: EMPTY_ROW(),
   }
 }
 
 export function emptySockets(): SocketMap {
   return {
-    weapon: [null, null, null],
-    armor: [null, null, null],
-    helm: [null, null],
-    bracer: [null, null],
-    boots: [null, null],
-    jade: [null, null, null],
+    weapon: [null, null, null, null, null],
+    armor: [null, null, null, null, null],
+    helm: [null, null, null, null, null],
+    bracer: [null, null, null, null, null],
+    boots: [null, null, null, null, null],
+    jade: [null, null, null, null, null],
   }
+}
+
+function padRow(row: number[] | undefined): [number, number, number, number, number, number] {
+  const next = EMPTY_ROW()
+  if (!row) return next
+  for (let i = 0; i < GEM_MAX_LV; i++) next[i] = Math.max(0, row[i] ?? 0)
+  return next
 }
 
 export function ensureGems(save: PersistState): void {
   if (!save.gems) save.gems = emptyGemBag()
   for (const gem of GEM_ORDER) {
-    const row = save.gems[gem]
-    if (!row || row.length !== 5) save.gems[gem] = [0, 0, 0, 0, 0]
+    save.gems[gem] = padRow(save.gems[gem] as number[] | undefined)
   }
   if (!save.sockets) save.sockets = emptySockets()
   for (const slot of SLOT_ORDER) {
     const cap = SOCKET_CAP[slot]
     const cur = save.sockets[slot] ?? []
-    const next = Array.from({ length: cap }, (_, i) => cur[i] ?? null)
+    const next = Array.from({ length: cap }, (_, i) => {
+      const sock = cur[i] ?? null
+      if (!sock) return null
+      const lv = Math.max(1, Math.min(GEM_MAX_LV, sock.lv ?? 1))
+      const gem = GEM_ORDER.includes(sock.gem) ? sock.gem : 'ruby'
+      return { gem, lv }
+    })
     save.sockets[slot] = next
   }
 }
@@ -55,17 +71,30 @@ export function takeGem(save: PersistState, gem: GemId, lv: number, n = 1): bool
   return true
 }
 
-export function gemBonus(gem: GemId, lv: number): { atk: number; hp: number; def: number; crit: number } {
+export function gemBonus(
+  gem: GemId,
+  lv: number,
+): { atk: number; hp: number; def: number; crit: number; mp: number; dodge: number } {
   const t = Math.max(1, lv)
-  if (gem === 'ruby') return { atk: 3 * t, hp: 0, def: 0, crit: 0 }
-  if (gem === 'jade') return { atk: 0, hp: 16 * t, def: 0, crit: 0 }
-  if (gem === 'sapphire') return { atk: 0, hp: 0, def: 2.2 * t, crit: 0 }
-  return { atk: 0, hp: 0, def: 0, crit: 0.006 * t }
+  if (gem === 'ruby') return { atk: 3 * t, hp: 0, def: 0, crit: 0, mp: 0, dodge: 0 }
+  if (gem === 'jade') return { atk: 0, hp: 16 * t, def: 0, crit: 0, mp: 0, dodge: 0 }
+  if (gem === 'sapphire') return { atk: 0, hp: 0, def: 2.2 * t, crit: 0, mp: 0, dodge: 0 }
+  if (gem === 'amethyst') return { atk: 0, hp: 0, def: 0, crit: 0, mp: 8 * t, dodge: 0 }
+  if (gem === 'moonstone') return { atk: 0, hp: 0, def: 0, crit: 0, mp: 0, dodge: 0.004 * t }
+  return { atk: 0, hp: 0, def: 0, crit: 0.006 * t, mp: 0, dodge: 0 }
 }
 
-export function socketBonuses(save: PersistState): { atk: number; hp: number; def: number; crit: number; power: number } {
+export function socketBonuses(save: PersistState): {
+  atk: number
+  hp: number
+  def: number
+  crit: number
+  mp: number
+  dodge: number
+  power: number
+} {
   ensureGems(save)
-  const out = { atk: 0, hp: 0, def: 0, crit: 0, power: 0 }
+  const out = { atk: 0, hp: 0, def: 0, crit: 0, mp: 0, dodge: 0, power: 0 }
   for (const slot of SLOT_ORDER) {
     for (const sock of save.sockets![slot] ?? []) {
       if (!sock) continue
@@ -74,7 +103,9 @@ export function socketBonuses(save: PersistState): { atk: number; hp: number; de
       out.hp += b.hp
       out.def += b.def
       out.crit += b.crit
-      out.power += Math.floor(b.atk * 8 + b.def * 6 + b.hp * 0.35 + b.crit * 220)
+      out.mp += b.mp
+      out.dodge += b.dodge
+      out.power += Math.floor(b.atk * 8 + b.def * 6 + b.hp * 0.35 + b.crit * 220 + b.mp * 2 + b.dodge * 180)
     }
   }
   return out

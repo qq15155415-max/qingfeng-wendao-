@@ -4,11 +4,10 @@ import type { Item, PersistState, RarityId } from './types'
 
 export function rollRarity(boss: boolean, luck: number): RarityId {
   const r = Math.random() + luck + (boss ? 0.18 : 0)
-  if (r > 0.985) return 'red'
   if (r > 0.95) return 'orange'
   if (r > 0.86) return 'purple'
-  if (r > 0.68) return 'blue'
-  if (r > 0.42) return 'green'
+  if (r > 0.68) return 'green'
+  if (r > 0.42) return 'blue'
   return 'white'
 }
 
