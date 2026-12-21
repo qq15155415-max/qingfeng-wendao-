@@ -1,0 +1,122 @@
+{
+  "version": 1,
+  "game": "青鋒問道",
+  "style": "classic-2011-chinese-2.5d-wuxia-mmorpg-aojian",
+  "backgroundHex": "#0c1518",
+  "heroTiers": [
+    {
+      "tier": 0,
+      "id": "hero_tier_0",
+      "name": "初入江湖（布衣青鋒裝）",
+      "image": "hero_tier_0.webp",
+      "video": "hero_tier_0.mp4",
+      "imageSize": [
+        512,
+        680
+      ],
+      "videoSize": [
+        480,
+        640
+      ],
+      "fps": 24,
+      "durationSec": 5.04,
+      "seamlessLoop": true
+    },
+    {
+      "tier": 1,
+      "id": "hero_tier_1",
+      "name": "玄鐵精甲（進階戰甲）",
+      "image": "hero_tier_1.webp",
+      "video": "hero_tier_1.mp4",
+      "imageSize": [
+        512,
+        680
+      ],
+      "videoSize": [
+        480,
+        640
+      ],
+      "fps": 24,
+      "durationSec": 5.04,
+      "seamlessLoop": true
+    },
+    {
+      "tier": 2,
+      "id": "hero_tier_2",
+      "name": "赤霄紫金甲（史詩神裝）",
+      "image": "hero_tier_2.webp",
+      "video": "hero_tier_2.mp4",
+      "imageSize": [
+        512,
+        680
+      ],
+      "videoSize": [
+        480,
+        640
+      ],
+      "fps": 24,
+      "durationSec": 5.04,
+      "seamlessLoop": true
+    },
+    {
+      "tier": 3,
+      "id": "hero_tier_3",
+      "name": "天罡武聖神裝（傳說滿階）",
+      "image": "hero_tier_3.webp",
+      "video": "hero_tier_3.mp4",
+      "imageSize": [
+        512,
+        680
+      ],
+      "videoSize": [
+        480,
+        640
+      ],
+      "fps": 24,
+      "durationSec": 5.04,
+      "seamlessLoop": true
+    }
+  ],
+  "helmetIcons": [
+    {
+      "tier": 0,
+      "id": "helm_0",
+      "name": "布巾玉簪冠",
+      "image": "helm_0.webp",
+      "size": [
+        256,
+        256
+      ]
+    },
+    {
+      "tier": 1,
+      "id": "helm_1",
+      "name": "玄鐵兜鍪",
+      "image": "helm_1.webp",
+      "size": [
+        256,
+        256
+      ]
+    },
+    {
+      "tier": 2,
+      "id": "helm_2",
+      "name": "赤金虎紋盔",
+      "image": "helm_2.webp",
+      "size": [
+        256,
+        256
+      ]
+    },
+    {
+      "tier": 3,
+      "id": "helm_3",
+      "name": "天罡龍皇冠",
+      "image": "helm_3.webp",
+      "size": [
+        256,
+        256
+      ]
+    }
+  ]
+}

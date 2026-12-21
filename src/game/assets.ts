@@ -45,6 +45,14 @@ export const ASSET_PATHS = [
   'icons/acc_t1.webp',
   'icons/acc_t2.webp',
   'icons/acc_t3.webp',
+  'hero_appearances/helm_0.webp',
+  'hero_appearances/helm_1.webp',
+  'hero_appearances/helm_2.webp',
+  'hero_appearances/helm_3.webp',
+  'hero_appearances/hero_tier_0.webp',
+  'hero_appearances/hero_tier_1.webp',
+  'hero_appearances/hero_tier_2.webp',
+  'hero_appearances/hero_tier_3.webp',
   'v3/map_city_plaza.webp',
   'v3/map_desert_camp.webp',
   'v3/map_dungeon_arena.webp',
@@ -182,7 +190,7 @@ export interface AssetBank {
 let bank: AssetBank | null = null
 let loading: Promise<AssetBank> | null = null
 
-export const ASSET_CACHE = 'aojian-25d-anim-20261220'
+export const ASSET_CACHE = 'aojian-hero-appearances-20261221'
 
 export function depthPathFromColor(colorPath: string): string {
   const file = colorPath.split('/').pop() ?? colorPath

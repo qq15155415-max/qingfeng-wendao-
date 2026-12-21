@@ -659,7 +659,7 @@ img { display: block; max-width: 100%; }
   border-radius: 10px;
   background: #1a140f;
 }
-.gear-preview { width: 112px; height: 132px; border-radius: 0; background: #0c1619; border: 1px solid #8b6d35; overflow: hidden; }
+.gear-preview { width: 112px; height: 132px; border-radius: 0; background: #0c1518; border: 1px solid #8b6d35; overflow: hidden; }
 .gear-preview .live-hero-preview { width: 100%; height: 100%; }
 .gear-preview-copy { display: grid; gap: 4px; }
 .gear-preview-copy b { color: var(--gold-2); }
@@ -3024,7 +3024,7 @@ img { display: block; max-width: 100%; }
   display: grid;
   grid-template-rows: 1fr auto;
   min-height: 300px;
-  background: #0c1619;
+  background: #0c1518;
   border: 1px solid #8b6d35;
   box-shadow: inset 0 0 0 1px #2a3330;
 }
@@ -3039,25 +3039,67 @@ img { display: block; max-width: 100%; }
 .aojian-hero-well {
   position: relative;
   display: grid;
-  place-items: end center;
+  place-items: stretch;
   overflow: hidden;
-  background: #0c1619;
+  background: #0c1518;
 }
 .live-hero-preview {
   position: relative;
   z-index: 1;
+  display: grid;
+  grid-template-rows: 1fr auto;
   width: 100%;
   height: 100%;
   min-height: 240px;
+  background: #0c1518;
 }
-.live-hero-preview canvas {
+.hero-appearance-stage {
+  position: relative;
+  display: grid;
+  place-items: end center;
+  min-height: 0;
+  padding: 22px 10px 6px;
+  background: #0c1518;
+  overflow: hidden;
+}
+.hero-appearance-media {
   display: block;
-  width: 100%;
+  width: auto;
   height: 100%;
-  cursor: grab;
-  touch-action: none;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  object-position: center bottom;
+  background: transparent;
+  pointer-events: none;
+  -webkit-mask-image: radial-gradient(ellipse 78% 88% at 50% 48%, #000 58%, rgba(0, 0, 0, 0.72) 76%, transparent 100%);
+  mask-image: radial-gradient(ellipse 78% 88% at 50% 48%, #000 58%, rgba(0, 0, 0, 0.72) 76%, transparent 100%);
 }
-.live-hero-preview.compact { min-height: 0; }
+.hero-appearance-caption {
+  margin: 0;
+  padding: 2px 8px 8px;
+  color: #d8c9a4;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-align: center;
+  line-height: 1.3;
+  background: #0c1518;
+}
+.live-hero-preview.compact {
+  min-height: 0;
+  grid-template-rows: 1fr;
+}
+.live-hero-preview.compact .hero-appearance-stage {
+  padding: 4px 2px 2px;
+}
+.live-hero-preview.gear-shimmer .hero-appearance-media {
+  animation: hero-gear-shimmer 0.56s ease;
+}
+@keyframes hero-gear-shimmer {
+  0% { opacity: 0.78; transform: scale(0.986); filter: brightness(1); }
+  42% { opacity: 1; transform: scale(1.014); filter: brightness(1.1) sepia(0.16); }
+  100% { opacity: 1; transform: scale(1); filter: none; }
+}
 .live-hero-stance {
   position: absolute;
   left: 50%;
@@ -3537,6 +3579,8 @@ img { display: block; max-width: 100%; }
   .aojian-rank-table header span:nth-child(4),
   .aojian-rank-row span:nth-child(4) { display: none; }
   .live-hero-preview { min-height: 200px; }
+  .hero-appearance-stage { padding: 26px 6px 4px; }
+  .hero-appearance-caption { font-size: 10px; padding-bottom: 6px; }
 }
 
 /* ===== 1:1 傲劍 創建角色 / 靈寵 / 煉製 / 活動 ===== */
@@ -3569,6 +3613,10 @@ img { display: block; max-width: 100%; }
   position: absolute;
   inset: 0;
   pointer-events: none;
+}
+.create-mist {
+  -webkit-mask-image: radial-gradient(ellipse 70% 76% at 50% 58%, #000 38%, rgba(0, 0, 0, 0.55) 64%, transparent 82%);
+  mask-image: radial-gradient(ellipse 70% 76% at 50% 58%, #000 38%, rgba(0, 0, 0, 0.55) 64%, transparent 82%);
 }
 .create-wind {
   background: linear-gradient(90deg, transparent, rgba(220, 228, 220, 0.05), transparent);

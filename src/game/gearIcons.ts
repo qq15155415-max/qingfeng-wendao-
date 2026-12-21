@@ -1,5 +1,6 @@
 import type { Item, RarityId, SlotId } from './types'
 import { rarityIndex } from './formulas'
+import { helmIconPath } from './heroAppearance'
 
 export type GearIconPath =
   | 'icons/weapon_t0.webp'
@@ -18,6 +19,10 @@ export type GearIconPath =
   | 'icons/acc_t1.webp'
   | 'icons/acc_t2.webp'
   | 'icons/acc_t3.webp'
+  | 'hero_appearances/helm_0.webp'
+  | 'hero_appearances/helm_1.webp'
+  | 'hero_appearances/helm_2.webp'
+  | 'hero_appearances/helm_3.webp'
 
 export const GEAR_ICON_PATHS: GearIconPath[] = [
   'icons/weapon_t0.webp',
@@ -36,12 +41,17 @@ export const GEAR_ICON_PATHS: GearIconPath[] = [
   'icons/acc_t1.webp',
   'icons/acc_t2.webp',
   'icons/acc_t3.webp',
+  'hero_appearances/helm_0.webp',
+  'hero_appearances/helm_1.webp',
+  'hero_appearances/helm_2.webp',
+  'hero_appearances/helm_3.webp',
 ]
 
-function familyOf(slot: SlotId): 'weapon' | 'armor' | 'boots' | 'acc' {
+function familyOf(slot: SlotId): 'weapon' | 'armor' | 'boots' | 'acc' | 'helm' {
   if (slot === 'weapon') return 'weapon'
   if (slot === 'boots') return 'boots'
   if (slot === 'jade' || slot === 'bracer') return 'acc'
+  if (slot === 'helm') return 'helm'
   return 'armor'
 }
 
@@ -56,6 +66,7 @@ export function gearTier(item: Pick<Item, 'rarity' | 'level' | 'enhance'>): 0 | 
 export function gearIconPath(item: Pick<Item, 'slot' | 'rarity' | 'level' | 'enhance'>): GearIconPath {
   const family = familyOf(item.slot)
   const tier = gearTier(item)
+  if (family === 'helm') return helmIconPath(tier)
   return `icons/${family}_t${tier}.webp` as GearIconPath
 }
 
